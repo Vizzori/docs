@@ -1,0 +1,25 @@
+// plow: a team runs no daemon. Its scheduled pipeline calls the sweep, which
+// reconciles a merge no webhook announced and applies a /plow command a person
+// wrote since the last sweep, then restarts the released task's pipeline.
+
+specification {
+  tag req-PLOW-SWEEP
+}
+
+views {
+  dynamic view uc_plow_sweep {
+    #req-PLOW-SWEEP
+    title 'Flows / plow: without the daemon, a scheduled sweep catches up'
+
+    svc_plow.client -> svc_plow.core 'sweepProject: the project, from a job of its scheduled pipeline'
+    svc_plow.core -> svc_plow.journal 'reads the merges, attempts, commands and waits already handled'
+    svc_plow.core -> svc_plow.reconciler 'reconcile each merge into the project that is not reconciled yet'
+    svc_plow.reconciler -> gitlab 'reads who merged, the source head at merge, the approvers and the review threads'
+    svc_plow.core <- svc_plow.reconciler 'match: the source head is the commit the bot-applier made from the verdict'
+    svc_plow.core -> svc_plow.journal 'records the reconciliation; every unit is done, so the task is done'
+    svc_plow.core -> gitlab 'reads the /plow comments and plow labels since the last sweep, with their authors and roles'
+    svc_plow.core -> svc_plow.journal 'applies /plow budget +5 from a member with the right; the waiting task is open again'
+    svc_plow.core -> gitlab 'restarts that task pipeline through the pipeline account, which holds no Maintainer role'
+    svc_plow.client <- svc_plow.core 'sweepProject: 200, one reconciliation and one command applied, its pipeline restarted'
+  }
+}

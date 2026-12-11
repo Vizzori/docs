@@ -22,6 +22,17 @@ info:
     person. The core never trusts the caller: it takes identity from the caller's token, and it
     reads facts such as who wrote a comment or what was merged from GitLab itself.
 
+    Two reads, `getTask` and `getAttempt`, let a driver see where a task and an attempt stand
+    without changing them. `sweepProject` is the scheduled call: it does for one project what
+    webhooks and timers do when the daemon runs, so that the same steps work without it.
+
+    Every operation here except `receiveGitlabEvent` is one command of the steps CLI. The CLI
+    prints the response body as JSON on standard output and exits with one of four outcomes:
+    done (a 2xx answer), refused (an `Error` with `waitingForPerson` false, or a malformed command
+    line, which calls nothing), waiting for a person (an `Error` with `waitingForPerson` true, or a
+    2xx answer whose task now waits for a person), and core unreachable (no answer). The numbers
+    of those exit codes are published with the core's steps-protocol schema.
+
 servers:
   - url: http://localhost:7400
     description: The core, which serves the steps API. Replace with the address where the core is installed.
@@ -36,6 +47,7 @@ tags:
   - name: Review and merge
   - name: People and config
   - name: Events
+  - name: Reads and sweep
 
 paths:
   /v1/tasks:
@@ -78,8 +90,106 @@ paths:
         "409":
           description: |
             `precondition_failed`: the SHA is not on a protected branch of the project, the
-            adapter's output does not match its schema, or the source text changed after a person
-            approved it and needs a new approval.
+            adapter's output does not match its schema or names a spec tool version other than
+            the one the version set pins, or the source text changed after a person approved it
+            and needs a new approval.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}:
+    get:
+      operationId: getTask
+      tags: [Reads and sweep]
+      summary: Read a task as it stands
+      description: |
+        The task's state, what it waits for and who is asked, its units, its budget, its stage
+        counters and its merge request. Reading changes nothing. A driver reads the task to decide
+        its next step; the core decides nothing on the strength of what a driver read.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      responses:
+        "200":
+          description: The task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the task's project (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/attempts/{attemptId}:
+    get:
+      operationId: getAttempt
+      tags: [Reads and sweep]
+      summary: Read an attempt as it stands
+      description: |
+        The attempt's state and, once its job has ended, how it ended. When the attempt is still
+        recorded as preparing or running, the core first reads its job in the attempts project
+        from GitLab and records the job's end if it has ended: this is how a driver without the
+        daemon learns that the VM is done. Reading the same ended attempt again returns the same
+        answer.
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the task's project (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /v1/projects/{projectId}/sweep:
+    post:
+      operationId: sweepProject
+      tags: [Reads and sweep]
+      summary: Catch up on one project, as webhooks and timers would
+      description: |
+        A driver calls this on a schedule: a scheduled pipeline of the project, a cron script
+        through its service account, or the daemon. For the project's tasks, the core reconciles
+        every merge that is not reconciled yet, records the end of every attempt whose job has
+        ended, applies every `/plow` command and plow label that people wrote since the last
+        sweep, sends the reminders and escalations that are due, and stops every task whose
+        deadline has passed. Each item is handled as the matching step would handle it, and an
+        item already handled is not handled again. An item the core cannot handle now, because
+        GitLab or the gateway does not answer, is left for the next sweep and listed as deferred.
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          description: The GitLab project id of the target repository
+          schema:
+            type: string
+      responses:
+        "200":
+          description: What the sweep did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SweepResult"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller is neither a job of the project's own pipeline, nor a service account or daemon the config allows for the project (`not_permitted`)
           content:
             application/json:
               schema:
@@ -91,10 +201,14 @@ paths:
       tags: [Attempts]
       summary: Start an attempt of one kind, plan, tests or code
       description: |
-        Before the attempt starts, the core checks the task budget, the team's daily ceiling and
-        the task's progress, and records the attempt in the same transaction. The attempt then
-        runs in a fresh, disposable VM. A call repeated with the same idempotency key, such as a
-        CI job retried after a timeout, returns the same attempt and reserves nothing new.
+        Before the attempt starts, the core checks the task budget, the team's daily ceiling, the
+        stage limits and the task's progress, and records the attempt in the same transaction. It
+        then registers the attempt with the gateway, which reserves the attempt key's full budget;
+        when the gateway refuses, no attempt is left recorded. The core then starts the attempt's
+        pipeline in the attempts project through the launcher account, binds the attempt's job
+        with the gateway, which issues the attempt key to that job only, and the attempt runs in a
+        fresh, disposable VM. A call repeated with the same idempotency key, such as a CI job
+        retried after a timeout, returns the same attempt and reserves nothing new.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -126,18 +240,23 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: |
-            `precondition_failed`: the task waits for a person or was stopped, the step is out of
-            the order the profile requires, or the spend of a finished attempt of the team is not
-            yet known, so the daily ceiling cannot be checked.
+            `precondition_failed`: the task waits for a person, was stopped or is done; an attempt
+            of the task is still preparing or running; the step is out of the order the profile
+            requires; the team already has as many tasks with a running attempt as its profile
+            allows; the spend of a finished attempt of the team is not yet known, so the daily
+            ceiling cannot be checked; or the gateway does not answer, so nothing can be reserved.
+            Only the first of these leaves the task waiting for a person; a driver may call again
+            later for the others.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
           description: |
-            `budget_exceeded`: the task budget or the team's daily ceiling would be passed.
-            `no_progress`: the last attempt repeated the one before it, or a stage used its
-            attempt limit. Either way the task waits for a person.
+            `budget_exceeded`: the task budget, the team's daily ceiling or the team's monthly
+            budget on the gateway would be passed. `no_progress`: the last attempt repeated the
+            one before it, a stage used its attempt limit, or the task used its rounds to fix a
+            failed CI pipeline. Either way the task waits for a person.
           content:
             application/json:
               schema:
@@ -259,7 +378,9 @@ paths:
           $ref: "#/components/responses/IdentityInvalid"
         "409":
           description: |
-            `precondition_failed`: the attempt has not finished, or the artifact was not produced
+            `precondition_failed`: the attempt has not finished; it ended without a patch (it
+            failed, was stopped, or its report says it is blocked or cannot do the work, and the
+            task then waits for a person as `waitingFor` says); or the artifact was not produced
             by the attempt's own CI job, as that job's identity token proves.
           content:
             application/json:
@@ -269,7 +390,8 @@ paths:
           description: |
             The patch is refused and nothing is signed. `protected_path`: it touches a protected
             path. `patch_refused`: another check refused it; `details` names the check and the
-            reason. A missing or invalid model verdict is a refusal too.
+            reason. A missing or invalid model verdict is a refusal too. Either way the task waits for
+            a person: plow starts no new attempt after a refusal.
           content:
             application/json:
               schema:
@@ -447,8 +569,10 @@ paths:
       summary: Compare a merge with the recorded verdict and review
       description: |
         The caller names the merge; the core reads the merged head, the approvals and the review
-        threads from GitLab itself. A mismatch calls a person. Reconciling the same merge again
-        returns the same reconciliation.
+        threads from GitLab itself. A mismatch calls a person: the bot-applier opens an issue,
+        plow merge pauses for the team, and for a mismatch of the merge itself, as opposed to one
+        of the review, the bot-applier also opens a revert merge request, which plow never merges.
+        Reconciling the same merge again returns the same reconciliation and opens nothing new.
       requestBody:
         required: true
         content:
@@ -478,7 +602,10 @@ paths:
       summary: Apply a person's /plow command
       description: |
         The caller names the comment; the core reads its author and text from GitLab and checks
-        the author's right for that command. A command never widens an agent's rights.
+        the author's right for that command. A command never widens an agent's rights. The daemon
+        calls this for each comment webhook; without the daemon, `sweepProject` applies the
+        commands it finds. When a command releases a waiting task, the core restarts the task's
+        pipeline through its pipeline account. The same comment posted again returns the same result.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -565,7 +692,9 @@ paths:
       description: |
         After a deploy that the team's pipeline runs, the metrics gate reports each query and its
         value. The core records a fail when any query has no value, whatever outcome the gate
-        reports.
+        reports. On a fail the bot-applier opens a revert merge request of the task's merge,
+        which plow never merges, and the task waits for a person. The same result reported
+        again changes nothing.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -693,6 +822,13 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    NotFound:
+      description: |
+        `not_found`: no task or attempt has this id, or it belongs to no project the core serves.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
 
   schemas:
     Error:
@@ -713,9 +849,11 @@ components:
             - protected_path
             - no_progress
             - patch_refused
+            - not_found
           description: |
             - `identity_invalid` (401): no token, or a token or signature that does not verify.
             - `not_permitted` (403): the identity is known and has no right for this call.
+            - `not_found` (404): no task or attempt has the id the call names.
             - `precondition_failed` (409): a precondition of the step does not hold, or the core cannot check it.
             - `verdict_missing` (409): no valid signed verdict for the patch digest and base SHA.
             - `budget_exceeded` (422): the task budget or the team's daily ceiling would be passed.
@@ -728,6 +866,8 @@ components:
         waitingForPerson:
           type: boolean
           description: True when the task now waits for a person, and the driver should stop calling steps for it
+        waitingFor:
+          $ref: "#/components/schemas/WaitingFor"
         details:
           type: array
           description: For a refused patch, one entry per check that refused it
@@ -816,6 +956,19 @@ components:
         state:
           type: string
           enum: [open, waiting_for_person, stopped, done]
+          description: |
+            - `open`: attempts and steps may run.
+            - `waiting_for_person`: no step but a person's answer moves the task; `waitingFor` says why and who is asked.
+            - `stopped`: final. A person stopped it, or its deadline passed.
+            - `done`: final. Its merge request was merged and reconciled as a match, and every unit is done.
+        stopReason:
+          type: string
+          enum: [person, deadline]
+          description: Present when the task is stopped
+        deadline:
+          type: string
+          format: date-time
+          description: The task deadline the profile set at intake; absent when the profile sets none
         source:
           $ref: "#/components/schemas/SourceKind"
         change:
@@ -845,17 +998,95 @@ components:
         mergeRequest:
           $ref: "#/components/schemas/MergeRequestRef"
         waitingFor:
+          $ref: "#/components/schemas/WaitingFor"
+        counters:
           type: object
-          description: Present while the task waits for a person
+          description: What the task has used of its profile's limits
           properties:
-            kind:
-              type: string
-              description: The kind of block, for example budget, no_progress, protected_path or gate_failed
-            reason:
-              type: string
+            attemptsByStage:
+              type: object
+              description: Attempts that count against each stage's limit, by stage (plan, tests, code)
+              additionalProperties:
+                type: integer
+            fixCiRounds:
+              type: integer
+            deepReviews:
+              type: integer
+              description: Deep reviews of the merge request so far
         gate:
           type: string
           enum: [not_run, passed, failed]
+        revertMergeRequest:
+          $ref: "#/components/schemas/MergeRequestRef"
+
+    WaitingFor:
+      type: object
+      required: [kind, addressee, since]
+      description: Why a task waits for a person, and who is asked
+      properties:
+        kind:
+          type: string
+          enum:
+            - blocked
+            - cannot_do
+            - budget
+            - protected_path
+            - patch_refused
+            - no_progress
+            - attempt_limit
+            - review
+            - human_verify
+            - approval
+            - orphan
+            - reconcile_mismatch
+            - gate_failed
+            - probe
+            - infrastructure
+          description: |
+            - `blocked`: the agent's report says it lacks something; `block` says what.
+            - `cannot_do`: the agent's report says it cannot do the work. This ends the work on the units; it is not a reason to retry.
+            - `budget`: the task budget, the team's daily ceiling or the team's monthly budget on the gateway is reached.
+            - `protected_path`: the patch touches a protected path; a person makes that change, and no comment opens the path to the agent.
+            - `patch_refused`: the validate step refused the patch for another check, such as test weakening, a secret or hidden characters; `reason` names the check.
+            - `no_progress`: the last attempt repeated the one before it.
+            - `attempt_limit`: a stage used its attempt limit, or the task used its rounds to fix a failed CI pipeline.
+            - `review`: a deep review failed, had no money or passed its deadline, or a third deep review is called for.
+            - `human_verify`: the repository has no runnable tests, so a person records the verification.
+            - `approval`: a plan, tests or an issue text waits for a person's approval, or changed after it.
+            - `orphan`: the units left the source without a merged merge request; that is not done.
+            - `reconcile_mismatch`: a merge did not match the record.
+            - `gate_failed`: the metrics gate failed after a deploy.
+            - `probe`: the attempt tried to read secrets, leave its working copy or write a protected path. The merge request is on hold; only the security owner releases it.
+            - `infrastructure`: the attempt's VM, the gateway or the key broker failed twice in a row.
+        block:
+          type: string
+          enum: [content, code, capability, package]
+          description: |
+            For `blocked`, what the agent lacks: `content` (what the task means), `code` (a decision
+            about code it may not touch), `capability` (a command or a network host) or `package`
+            (a dependency missing from the mirror).
+        addressee:
+          type: string
+          enum: [requester, codeowners, platform, mirror_owners, member, team_lead, security_owner, platform_on_call, team]
+          description: |
+            Who is asked first, by the routing the core applies to each kind: `requester` for
+            content, then the feature's owner; `codeowners` for code, then the team lead; `platform`
+            for a capability; `mirror_owners` for a package; `member` for a protected path or money,
+            `team_lead` above the team's threshold; `security_owner` for a probe, who is also
+            alerted on a review mismatch; `platform_on_call` for infrastructure; `team` for every other kind.
+        reason:
+          type: string
+          description: The reason for a person, with what the agent or the check said
+        since:
+          type: string
+          format: date-time
+        remindedAt:
+          type: string
+          format: date-time
+        escalatedAt:
+          type: string
+          format: date-time
+          description: When the team lead was asked, after the configured wait
 
     AttemptRequest:
       type: object
@@ -868,9 +1099,19 @@ components:
           type: array
           items:
             type: string
+        reason:
+          type: string
+          enum: [implement, fix_ci]
+          default: implement
+          description: |
+            Why this attempt runs. `fix_ci` is a round that fixes a failed CI pipeline of the
+            task's merge request and counts against the task's fix rounds.
+        pipeline:
+          type: integer
+          description: For `fix_ci`, the failed pipeline of the merge request; its failed job logs go into the inputs
         idempotencyKey:
           type: string
-          description: The same key returns the same attempt; a CI driver passes its job id
+          description: The same key returns the same attempt; a CI driver passes a key that a retried job keeps, such as its pipeline id with its job name
 
     Artifact:
       type: object
@@ -898,7 +1139,46 @@ components:
           description: Set by the core from the caller's identity, never from the artifact's content
         state:
           type: string
-          enum: [preparing, running, finished, validated, refused, verified, applied]
+          enum: [preparing, running, finished, failed, stopped, validated, refused, applied, verified]
+          description: |
+            - `preparing`: recorded, its key budget reserved and its pipeline started; the VM installs dependencies and may fetch its inputs once.
+            - `running`: the inputs were given and the VM is in its agent phase.
+            - `finished`: the job ended and left its artifact; `ending` says whether it holds a patch.
+            - `failed`: the job ended with no usable artifact, because the VM, the gateway or the key broker failed, or the job timed out.
+            - `stopped`: the agent image stopped it at the third denied action or at a probe, or a person stopped the task while it ran.
+            - `validated` or `refused`: the validate step signed a verdict for its patch, or refused it.
+            - `applied`: the bot-applier pushed the patch with its verdict.
+            - `verified`: the isolated verify run passed for its patch digest.
+        reason:
+          type: string
+          enum: [implement, fix_ci]
+        ending:
+          type: object
+          description: How the attempt's job ended, recorded once
+          required: [outcome]
+          properties:
+            outcome:
+              type: string
+              enum: [patch, blocked, cannot_do, budget, denials, probe, timeout, infrastructure, stopped_by_person]
+              description: |
+                `patch`, `blocked` and `cannot_do` come from the agent's report;
+                `budget` means the gateway refused the key's next request for its budget; the
+                rest come from the agent image, the job or a person.
+            block:
+              type: string
+              enum: [content, code, capability, package]
+            detail:
+              type: string
+        job:
+          type: object
+          description: The attempt's job in the attempts project, which the key broker matches against plow's record
+          properties:
+            project:
+              type: string
+            pipeline:
+              type: integer
+            job:
+              type: integer
         baseSha:
           type: string
         units:
@@ -931,7 +1211,17 @@ components:
         bundle:
           $ref: "#/components/schemas/FileRef"
         brief:
-          $ref: "#/components/schemas/FileRef"
+          allOf:
+            - $ref: "#/components/schemas/FileRef"
+          description: |
+            The brief: the units with their acceptance criteria and, when there is one, the answer a
+            person gave to the task's last wait.
+            Text from issues, merge requests and comments comes only from authors with at least
+            the Developer role in the target project, never from a bot.
+        ciLogs:
+          allOf:
+            - $ref: "#/components/schemas/FileRef"
+          description: For a `fix_ci` attempt, the logs of the failed jobs, without the project's CI variables
         rulePacks:
           type: array
           items:
@@ -1160,6 +1450,68 @@ components:
         issue:
           type: integer
           description: The issue opened for a mismatch
+        revertMergeRequest:
+          type: integer
+          description: The revert merge request the bot-applier opened for a mismatch of the merge itself; only a person merges it
+
+    SweepResult:
+      type: object
+      required: [project, reconciliations, attemptsEnded, commands, reminders, stopped, orphaned, webhook, deferred]
+      properties:
+        project:
+          type: string
+        webhook:
+          type: string
+          enum: [on, off, none]
+          description: Whether the project's webhook to the daemon is on; `off` when GitLab turned it off, `none` when the project has none
+        orphaned:
+          type: array
+          description: Tasks this sweep found orphaned, because their units left the source without a merged merge request
+          items:
+            type: string
+        reconciliations:
+          type: array
+          description: Merges reconciled by this sweep
+          items:
+            $ref: "#/components/schemas/Reconciliation"
+        attemptsEnded:
+          type: array
+          description: Attempts whose job end this sweep recorded
+          items:
+            type: string
+        commands:
+          type: array
+          description: Commands and plow labels this sweep applied or ignored
+          items:
+            $ref: "#/components/schemas/CommandResult"
+        reminders:
+          type: array
+          description: Reminders and escalations this sweep sent
+          items:
+            type: object
+            required: [taskId, to]
+            properties:
+              taskId:
+                type: string
+              to:
+                type: string
+                enum: [addressee, team_lead]
+        stopped:
+          type: array
+          description: Tasks this sweep stopped because their deadline passed
+          items:
+            type: string
+        deferred:
+          type: array
+          description: Items left for the next sweep, because GitLab or the gateway did not answer
+          items:
+            type: object
+            required: [item, reason]
+            properties:
+              item:
+                type: string
+              reason:
+                type: string
 
     Command:
       type: object
@@ -1178,12 +1530,18 @@ components:
       properties:
         command:
           type: string
-          description: The command as parsed, for example `review skip` or `budget`
+          enum: [budget, retry, stop, review_deep, review_skip, wontfix, fix, label]
+          description: The command as parsed; `label` is a plow label a person set or removed
+        taskId:
+          type: string
         outcome:
           type: string
           enum: [applied, ignored]
         reason:
           type: string
+        pipelineRestarted:
+          type: boolean
+          description: True when the command released a waiting task and the core restarted its pipeline
 
     ConfigValue:
       type: object

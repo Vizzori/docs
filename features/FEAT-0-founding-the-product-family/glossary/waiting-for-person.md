@@ -1,0 +1,16 @@
+# Waiting for a person
+
+The state of a [task](task.md) that plow cannot carry further alone. plow starts no new
+[attempt](attempt.md), keeps no virtual machine (VM) and reserves no money while a task waits.
+
+A wait has a kind, which says why: the agent is blocked or cannot do the work, the budget is
+reached, the patch was refused or touched a [protected path](protected-path.md), the task made no
+progress or used a limit, a deep review needs a person, a merge did not match the record, the
+metrics gate failed, an attempt probed, or its infrastructure failed twice. The kind decides who is
+asked. The [bot-applier](bot-applier.md) labels the merge request `plow::needs-human` and with the
+kind, and mentions that person; the team's chat gets a digest.
+
+Only a person's answer ends a wait: a `/plow` command, a plow label or an approval, from someone
+with the right for it. Without an answer plow reminds, then asks the team lead, and at the task's
+deadline stops the task with a report. The answer reaches the agent only through the next
+attempt's brief, and never widens its rights.

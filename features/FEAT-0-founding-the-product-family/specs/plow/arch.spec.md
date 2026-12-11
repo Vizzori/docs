@@ -204,6 +204,7 @@ Nothing an attempt changes can change what it is judged by. It keeps the obligat
 - The resolver SHALL match a team by its GitLab group id, never by its path.
 - A tightened company bound and a revoked or expired waiver SHALL apply at once, to tasks in flight too, and SHALL be checked again at every privileged step: signing, applying and merging.
 - loam and the other spec tools' command-line programs SHALL run in a separate process with no network, no signing key and no bot token; plow SHALL take only their JavaScript Object Notation (JSON) output, checked against its schema, and SHALL refuse on a parse error.
+- Each spec tool SHALL run only at the version the [version set](../../glossary/version-set.md) pins, with its integrity checked before it runs; output that names another version of the tool SHALL be refused like output that does not match the schema.
 
 Covers: svc_plow.config, svc_plow.inputs, plow -> gitlab, plow -> loam
 
@@ -227,6 +228,12 @@ Covers: svc_plow.config, svc_plow.inputs, plow -> gitlab, plow -> loam
 - **When** plumb's loam adapter runs loam for plow
 - **Then** loam runs with no network, no signing key and no bot token
 - **And** output that does not match the schema refuses the intake instead of giving a task with no units
+
+#### Scenario: Output of an unpinned spec tool version is refused
+- **Given** a version set that pins one loam version, and a loam envelope whose `version` names another
+- **When** plumb's loam adapter hands that envelope to plow at intake
+- **Then** plow refuses the intake with the code precondition_failed
+- **And** no task is recorded
 
 ### Requirement: The journal is append-only and a step it cannot record fails
 Requirement-ID: PLOW-ARCH-JOURNAL
@@ -268,8 +275,9 @@ and the invariants live in the core. See
 - The driver SHALL set which [steps](../../glossary/step.md) run and in what order: the team's CI pipeline, a Jenkinsfile, a cron script, or the daemon.
 - The stage limits, the no-progress check and the team's daily ceiling SHALL be preconditions in the core, so that a team cannot bypass them by changing its pipeline.
 - A cron script with no CI identity SHALL call only unprivileged steps, through a service account with no more rights than those steps, and its attempts SHALL get keys only through one-time tickets.
-- The same steps SHALL work with and without the daemon, which SHALL be a switch in the core's deployment.
+- The same steps SHALL work with and without the daemon, which SHALL be a switch in the core's deployment. Without the daemon, a scheduled call of the [sweep](../../glossary/sweep.md) SHALL stand in for webhooks and timers; see [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md).
 - When a label or a comment restarts a team's pipeline, the core SHALL check through the GitLab API who set it and whether that person has the right.
+- The core SHALL start each attempt's pipeline through a launcher account that holds a role in the attempts project only, and SHALL restart a team's pipeline through a pipeline account that holds no Maintainer role in the target project. Neither account SHALL write code, merge requests, comments or labels; those stay with the bot-applier.
 
 Covers: svc_plow.client, teamCi -> plow, gitlab -> plow
 
@@ -288,6 +296,17 @@ Covers: svc_plow.client, teamCi -> plow, gitlab -> plow
 - **Given** the same task run once by a team pipeline and once by the daemon
 - **When** both runs finish
 - **Then** the journal holds the same sequence of steps and results for both, apart from who called them
+
+#### Scenario: A team without the daemon still catches up
+- **Given** a deployment with the daemon switched off, and a project whose scheduled pipeline runs `plow sweep`
+- **When** a person merges a task's merge request and another member comments `/plow retry` on a waiting task
+- **Then** the next sweep reconciles the merge and applies the command
+- **And** the core restarts the waiting task's pipeline through the pipeline account
+
+#### Scenario: The launcher account cannot write to a target project
+- **Given** the launcher account the core starts attempt pipelines with
+- **When** its roles are listed
+- **Then** it holds a role in the attempts project only, and none in any target project
 
 ### Requirement: The metrics gate fails closed
 Requirement-ID: PLOW-ARCH-GATE
@@ -346,10 +365,11 @@ Requirement-ID: PLOW-ARCH-RECONCILE
 Any developer can set a status check or resolve a thread in GitLab, so the record is checked after
 every merge.
 
-- The post-merge reconciler SHALL read the merged head, the approvals and the review threads from GitLab for every merge into a target project, whether a webhook announced it or the scheduled reconciliation found it.
+- The post-merge reconciler SHALL read the merged head, the approvals and the review threads from GitLab for every merge into a target project, whether a webhook announced it or the scheduled [sweep](../../glossary/sweep.md) found it.
 - When the team turned plow merge on, the reconciliation SHALL run for every merge.
 - A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot.
-- On a mismatch, the reconciler SHALL call a person and pause plow merge for the team until a person resolves it.
+- On a mismatch, the core SHALL call a person and pause plow merge for the team until a person resolves it, and the bot-applier SHALL open an issue. For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert merge request; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert.
+- plow SHALL never merge a revert merge request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-merge-request-a-person-merges.md).
 
 Covers: svc_plow.reconciler, plow -> gitlab
 
@@ -364,13 +384,20 @@ Covers: svc_plow.reconciler, plow -> gitlab
 - **Then** the outcome is mismatch, naming the thread
 - **And** plow merge is paused for the team
 
-### Requirement: plow sees the gateway only through a thin adapter: teams, tickets, spend, revoke
+#### Scenario: A revert merge request waits for a person
+- **Given** a merge whose only approver requested the task, and the revert merge request the bot-applier opened for it
+- **When** the revert merge request's pipeline turns green
+- **Then** plow does not merge it
+- **And** it stays open until a person merges it or closes it
+
+### Requirement: plow sees the gateway only through a thin adapter: teams, attempts, tickets, spend, revoke
 Requirement-ID: PLOW-ARCH-GATEWAY-ADAPTER
 
 The model gateway can change without changing the core. See
 [the own narrow gateway decision](../../../../architecture/adrs/0007-own-narrow-gateway.md).
 
-- plow SHALL reach the model gateway's admin side only through one thin adapter with four calls: create or update a team, issue a one-time ticket, read an attempt's spend, and revoke an attempt key.
+- plow SHALL reach the model gateway's admin side only through one thin adapter with five calls: create or update a team; register an attempt, which reserves its key budget before its pipeline starts and binds its job once the pipeline exists; issue a one-time ticket, for a caller with no CI identity; read an attempt's spend; and revoke an attempt key.
+- The gateway SHALL reserve an attempt's full key budget when plow registers the attempt, and SHALL issue the key only to the job plow bound to it; no reservation, no key.
 - The config resolver SHALL create and update each team on the gateway, with its budget, models and limits, from the config.
 - The core SHALL read each attempt's spend from the gateway after the attempt, and SHALL revoke the attempt's key when the task stops.
 - The LiteLLM pilot bridge and sluice SHALL be two implementations of that adapter, and the same contract tests SHALL run against both.
@@ -383,6 +410,12 @@ Covers: plow -> sluice
 - **When** a person comments `/plow stop` on the task
 - **Then** plow revokes the attempt key on the gateway
 - **And** the gateway refuses the attempt's next model request
+
+#### Scenario: A job plow did not register gets no key
+- **Given** an attempt plow registered with the gateway for one job of the attempts project
+- **When** another job of the same pipeline exchanges its identity token for that attempt's key
+- **Then** the gateway refuses the exchange
+- **And** the registered job still gets the key with the reserved budget
 
 #### Scenario: Both gateway adapters pass the same contract tests
 - **Given** the gateway adapter for the LiteLLM bridge and the gateway adapter for sluice

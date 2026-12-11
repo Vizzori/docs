@@ -213,11 +213,11 @@ model {
     }
     reconciler = container 'Post-merge reconciler' {
       #FEAT-0
-      description 'Sealed core. Compares each merge, read from GitLab, with the recorded verdict and review the core hands it. On a mismatch the core has a deep review run and asks the bot-applier to open an issue that calls a person'
+      description 'Sealed core. Compares each merge, read from GitLab, with the recorded verdict and review the core hands it. On a mismatch the core asks the bot-applier to open an issue that calls a person and, when the merge itself does not match, a revert merge request that only a person merges; when the review does not match, it has a deep review run'
     }
     client = container 'Client' {
       #FEAT-0
-      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon that reacts to GitLab webhooks. Holds no rights: it only asks the core'
+      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon that reacts to GitLab webhooks and calls the sweep on a schedule. Holds no rights: it only asks the core'
     }
     image = container 'Agent image' {
       #FEAT-0 #obl-no-key-in-vm
@@ -274,6 +274,18 @@ model {
     #FEAT-0
     metadata { op 'explainConfig' }
   }
+  svc_plow.client -[calls]-> svc_plow.core 'getTask' {
+    #FEAT-0
+    metadata { op 'getTask' }
+  }
+  svc_plow.client -[calls]-> svc_plow.core 'getAttempt' {
+    #FEAT-0
+    metadata { op 'getAttempt' }
+  }
+  svc_plow.client -[calls]-> svc_plow.core 'sweepProject' {
+    #FEAT-0
+    metadata { op 'sweepProject' }
+  }
   svc_plow.image -[calls]-> svc_plow.inputs 'getAttemptInputs' {
     #FEAT-0
     metadata { op 'getAttemptInputs' }
@@ -320,13 +332,24 @@ model {
   svc_plow.validator -[calls]-> gitlab 'Downloads the attempt patch and report artifact' {
     #FEAT-0
   }
-  svc_plow.core -[calls]-> svc_plumb 'Submits the merge request for review and reads the verdict and flag' {
+  svc_plow.core -[calls]-> svc_plumb "Submits the merge request for review and reads the verdict and flag; reads a change's units through plumb's spec-source adapters, in process" {
     #FEAT-0
   }
   svc_plow.core -[calls]-> svc_loam "Reads the next units of a feature as tasks at the base SHA, through plumb's loam adapter" {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.core -[calls]-> svc_sluice 'Reads what an attempt spent, revokes its key when the task stops, and issues one-time tickets' {
+  svc_plow.core -[calls]-> svc_sluice 'Registers each attempt with its key budget, which sluice reserves in full, and issues one-time tickets; reads what the attempt spent, and revokes its key when the task stops' {
+    #FEAT-0
+  }
+  svc_plow.image -[calls]-> svc_sluice 'createMessage' {
+    #FEAT-0
+    metadata { op 'createMessage' }
+  }
+  svc_plow.core -[calls]-> svc_sluice 'getAttemptSpend' {
+    #FEAT-0
+    metadata { op 'getAttemptSpend' }
+  }
+  svc_plow.core -[calls]-> gitlab "Starts each attempt's pipeline in the attempts project through the launcher account, restarts a released task's pipeline through the pipeline account, which holds no Maintainer role, reads attempt jobs, and reads comments, labels, roles and approvals with their authors" {
     #FEAT-0
   }
   svc_plow.config -[calls]-> svc_sluice 'Creates and updates each team: budget, models, limits' {
@@ -338,7 +361,7 @@ model {
   svc_plow.inputs -[calls]-> gitlab 'Reads the files an attempt needs at the pinned base SHA' {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.applier -[calls]-> gitlab 'Pushes agent branches, opens and updates merge requests, writes comments, labels and status checks; merges only when the team turned plow merge on' {
+  svc_plow.applier -[calls]-> gitlab "Pushes agent branches, opens and updates merge requests, opens issues and revert merge requests, writes comments, labels and status checks; merges only when the team turned plow merge on" {
     #FEAT-0 #obl-single-writer #obl-no-approval
   }
   svc_plow.applier -[calls]-> secrets 'Gets a short-lived bot token for each write' {
@@ -473,6 +496,18 @@ model {
   teamCi -[calls]-> svc_plow 'reconcileMerge' {
     #FEAT-0
     metadata { op 'reconcileMerge' }
+  }
+  teamCi -[calls]-> svc_plow 'sweepProject' {
+    #FEAT-0
+    metadata { op 'sweepProject' }
+  }
+  teamCi -[calls]-> svc_plow 'getTask' {
+    #FEAT-0
+    metadata { op 'getTask' }
+  }
+  teamCi -[calls]-> svc_plow 'getAttempt' {
+    #FEAT-0
+    metadata { op 'getAttempt' }
   }
   gitlab -[calls]-> svc_plow 'receiveGitlabEvent' {
     #FEAT-0

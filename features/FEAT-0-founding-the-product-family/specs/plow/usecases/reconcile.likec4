@@ -1,6 +1,7 @@
 // plow: every merge is compared with the record. The caller only names the
 // merge; the reconciler reads what was merged, who approved it and how the
-// review threads were resolved from GitLab itself. A mismatch calls a person.
+// review threads were resolved from GitLab itself. A mismatch calls a person,
+// with an issue and a revert merge request that only a person merges.
 
 specification {
   tag req-PLOW-RECONCILE
@@ -16,9 +17,9 @@ views {
     svc_plow.reconciler -> gitlab 'reads who merged, the source head at merge, the approvers and the review threads'
     svc_plow.core <- svc_plow.reconciler 'mismatch: the source head is not the commit the bot-applier made from the verdict'
     svc_plow.core -> svc_plow.journal 'records the mismatch, marks the task as waiting for a person and pauses plow merge for the team'
-    svc_plow.core -> svc_plow.applier 'open an issue that names the mismatch and calls a person'
+    svc_plow.core -> svc_plow.applier 'open an issue that names the mismatch, and a revert merge request of the merge, which plow never merges'
     svc_plow.applier -> secrets 'a short-lived bot token for this write'
-    svc_plow.applier -> gitlab 'opens the issue in the target project'
+    svc_plow.applier -> gitlab 'opens the issue and the revert merge request in the target project, labelled plow::needs-human'
     svc_plow.client <- svc_plow.core 'reconcileMerge: 200, outcome mismatch'
   }
 }

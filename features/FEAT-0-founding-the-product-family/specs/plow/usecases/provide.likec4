@@ -1,0 +1,26 @@
+// plow: a person does the plan stage instead of an agent. The plan is recorded
+// as an attempt of provenance human, taken from the caller's identity and
+// frozen by its hash, and the next attempt of the task receives it.
+
+specification {
+  tag req-PLOW-PROVIDE
+}
+
+views {
+  dynamic view uc_plow_provide {
+    #req-PLOW-PROVIDE
+    title 'Flows / plow: a person supplies the plan'
+
+    svc_plow.client -> svc_plow.core 'provideArtifact: stage plan for two units, the plan file, with the person own token'
+    svc_plow.core -> gitlab 'reads the person role in the target project'
+    svc_plow.core -> svc_plow.config 'the task profile gives the plan stage to a person'
+    svc_plow.core -> svc_plow.journal 'records an attempt of kind plan and provenance human, frozen by the hash of the plan'
+    svc_plow.client <- svc_plow.core 'provideArtifact: 201, the attempt with the plan hash'
+    svc_plow.client -> svc_plow.core 'createAttempt: kind tests for the same units'
+    svc_plow.core -> svc_plow.journal 'the plan stage is done; checks the budget, the ceiling and the limits, and records the attempt'
+    svc_plow.client <- svc_plow.core 'createAttempt: 201, the tests attempt'
+    svc_plow.image -> svc_plow.inputs 'getAttemptInputs: with the attempt own token, in the preparation phase'
+    svc_plow.inputs -> svc_plow.journal 'reads the frozen plan by its hash'
+    svc_plow.image <- svc_plow.inputs 'getAttemptInputs: 200, the bundle at the base SHA, the brief and the plan the person provided'
+  }
+}
