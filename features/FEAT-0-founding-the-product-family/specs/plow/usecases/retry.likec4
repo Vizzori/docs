@@ -1,0 +1,30 @@
+// plow: an attempt whose infrastructure fails gets one more attempt without a
+// person; a second failure in a row makes the task wait for the platform's
+// on-call. The driver learns each end by reading the attempt.
+
+specification {
+  tag req-PLOW-ATTEMPT-STATES
+}
+
+views {
+  dynamic view uc_plow_retry {
+    #req-PLOW-ATTEMPT-STATES
+    title 'Flows / plow: a retry after an attempt failed'
+
+    svc_plow.client -> svc_plow.core 'getAttempt: the attempt is still running in the journal'
+    svc_plow.core -> gitlab 'reads the attempt job in the attempts project: it ended with no artifact, its VM did not start'
+    svc_plow.core -> svc_plow.journal 'records the attempt as failed for its infrastructure, the first failure in a row'
+    svc_plow.client <- svc_plow.core 'getAttempt: 200, failed; the task is still open'
+    svc_plow.client -> svc_plow.core 'createAttempt: the same units, from a new job of the team pipeline with a new idempotency key'
+    svc_plow.core -> svc_plow.journal 'one retry after an infrastructure failure needs no person; checks the budget, the ceiling and the limits, and records the attempt; the gateway reserves its key budget'
+    svc_plow.core -> gitlab 'starts the attempt pipeline in the attempts project through the launcher account'
+    svc_plow.client <- svc_plow.core 'createAttempt: 201, the new attempt'
+    svc_plow.client -> svc_plow.core 'getAttempt: has the new attempt ended'
+    svc_plow.core -> gitlab 'reads the job: it failed again, the key broker did not answer'
+    svc_plow.core -> svc_plow.journal 'records the second infrastructure failure in a row; the task waits for the platform on-call'
+    svc_plow.core -> svc_plow.applier 'label the merge request plow::needs-human and infrastructure, and mention the platform on-call'
+    svc_plow.applier -> secrets 'a short-lived bot token for this write'
+    svc_plow.applier -> gitlab 'writes the labels and the mention'
+    svc_plow.client <- svc_plow.core 'getAttempt: 200, failed; the task waits for a person'
+  }
+}
