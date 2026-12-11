@@ -20,7 +20,13 @@ under another would be judged by rules nobody chose for it.
   protected branches at that pinned SHA.
 - The trusted side reads the spec at the base SHA, never from the attempt's tree. plumb's loam
   adapter runs loam on a checkout at that SHA.
-- The inputs server serves an attempt only files at the base SHA.
+- The inputs server serves an attempt only files at the base SHA. The one exception is the code a
+  review attempt reviews: the merge request at its head SHA. Everything the review judges that code
+  by (the spec, the brief, the rule packs and the config) is still read at the base SHA, and so are
+  the files on protected paths that judge the agent or govern review, such as agent instruction
+  files, spec folders, plumb rule files and plow's config files: the review attempt's bundle holds
+  them as they were at the base SHA, and a change the merge request makes to them reaches the review
+  only as data in its brief.
 - Spec folders and plow's config files are protected paths ([0009](0009-validate-before-push.md)),
   so an attempt cannot even propose to change them.
 - A task whose source changed after intake (for example a regenerated `tasks.md`) is stale and is

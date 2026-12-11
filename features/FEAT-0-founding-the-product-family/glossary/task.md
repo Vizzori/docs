@@ -7,7 +7,8 @@ A task comes from a [spec-source adapter](spec-source-adapter.md) as `{source, c
 and is split into units, each with its own text and acceptance criteria. At intake it is pinned to
 a base commit hash (SHA), the config's SHA and a profile, and it is judged by what was read there,
 never by what an attempt changes. A task has one branch and one merge request, a budget shared by
-all its [attempts](attempt.md), and a record of every [step](step.md) in plow's
+its plan, tests and code [attempts](attempt.md) (a deep review is charged to a review budget of its own per
+merge request, or to the team's budget when the reconcile step has it run), and a record of every [step](step.md) in plow's
 [journal](journal.md).
 
 A task is judged by what its source said at intake. When its units leave the source before its merge request is merged, it waits for a person (`orphan`); an approved text edited later needs a new approval.

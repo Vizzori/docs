@@ -185,7 +185,7 @@ model {
   // ── plow: from a task to a merge request ───────────────────────────────────────────────────
   svc_plow = softwareSystem 'plow' {
     #FEAT-0
-    description 'Takes a task from any spec source to a merge request, and to a merge when the team allows it. A sealed, passive core that holds the invariants; steps that a driver calls in its own order; and a disposable virtual machine (VM) for every attempt, in which the agent only proposes a patch'
+    description 'Takes a task from any spec source to a merge request, and to a merge when the team allows it. A sealed, passive core that holds the invariants; steps that a driver calls in its own order; and a disposable virtual machine (VM) for every attempt, in which the agent only proposes a patch, or in a deep review only writes a report'
     metadata { service 'plow' }
 
     core = container 'Core' {
@@ -202,7 +202,7 @@ model {
     }
     inputs = container 'Inputs server' {
       #FEAT-0
-      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only"
+      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the merge request's head SHA"
     }
     validator = container 'Validator' {
       #FEAT-0 #obl-verdict-before-push #obl-protected-paths
@@ -367,7 +367,7 @@ model {
   svc_plow.config -[calls]-> gitlab 'Reads the config layers from protected branches at the pinned base SHA' {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.inputs -[calls]-> gitlab 'Reads the files an attempt needs at the pinned base SHA' {
+  svc_plow.inputs -[calls]-> gitlab 'Reads the files an attempt needs at the pinned base SHA, and the merge request head that a review attempt reviews' {
     #FEAT-0 #obl-read-from-base
   }
   svc_plow.applier -[calls]-> gitlab "Pushes agent branches, opens and updates merge requests, opens issues and revert merge requests, writes comments, labels and status checks; merges only when the team turned plow merge on" {
@@ -455,7 +455,7 @@ model {
   svc_plow -[calls]-> gitlab 'Bot-applier writes: branches, merge requests, comments; the only write path into target projects' {
     #FEAT-0 #obl-single-writer
   }
-  svc_plow -[calls]-> gitlab 'Reads issues, files at the pinned base SHA, pipelines and job artifacts' {
+  svc_plow -[calls]-> gitlab 'Reads issues, files at the pinned base SHA and the merge request head that a review attempt reviews, pipelines and job artifacts' {
     #FEAT-0
   }
   svc_plow -[calls]-> mirror 'Installs dependencies for an attempt, without credentials' {

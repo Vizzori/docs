@@ -33,7 +33,8 @@ provider key, no sluice key, no write right and no GitLab access**.
   leave through the attempt edge, which checks and meters them. Nothing else leaves.
 - **The attempt's key** is issued by sluice's key broker for one continuous integration (CI) job, after it checks the job's
   OpenID Connect (OIDC) id_token, or a one-time ticket where the CI has no usable id_token. Its
-  budget is the smaller of the attempt limit and what is left of the task's budget, and it lives no
+  budget is the smaller of the attempt limit and what is left of the task's budget (for a review
+  attempt, no more than what is left of the budget its deep review is charged to), and it lives no
   longer than the job. sluice cannot see plow's record of the attempt, so plow registers the
   attempt before its job can have a key: through `registerAttempt`, naming that budget, the key's
   lifetime and the CI job, on the id_token path, and through the one-time ticket otherwise. sluice
@@ -50,7 +51,9 @@ provider key, no sluice key, no write right and no GitLab access**.
 ## Consequences
 
 - A leaked environment leaks no key and no write right. The worst a hijacked attempt can do is
-  spend its own budget and propose a bad patch, which the validator and people then see.
+  spend its own budget and propose a bad patch, which the validator and people then see; a hijacked
+  review attempt can spend its own budget and write a misleading report, which stays advisory, as
+  every review level is.
 - The code arrives as a bundle with no Git remote and no token. Anything the agent needs beyond its
   inputs, it must ask for in its report.
 - Agent transcripts are not a third channel today; whether to add one, with a schema and a limit,

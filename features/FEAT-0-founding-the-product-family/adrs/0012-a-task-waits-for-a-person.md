@@ -19,7 +19,9 @@ needs to tell "refused, try something else" from "stop and wait".
   the code owners, a capability to the platform, a package to the mirror's owners, money to a
   member or above a threshold to the team lead, a probe to the security owner, infrastructure to
   the platform's on-call.
-- While a task waits, plow keeps no VM, reserves nothing and starts no attempt. The merge request
+- While a task waits, plow keeps no VM, reserves nothing and starts no attempt, apart from the deep
+  review of merged code that the reconcile step has run after a mismatch of the review, which the
+  team's budget pays. The merge request
   is labelled `plow::needs-human` and with the kind, the person asked is mentioned, and the team's
   chat gets a digest.
 - Only a person's answer, a `/plow` command, a plow label or an approval from someone with the

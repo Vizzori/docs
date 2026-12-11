@@ -16,7 +16,7 @@ the team's pipeline after a deploy. None of those three holds a right: each only
 The obligations below keep it that way. The core is sealed inside the plow monorepo and never
 trusts the client. An attempt holds no key and no write right. Nothing reaches a target project
 before a signed verdict, and only the bot-applier writes there. Config, specs and inputs are read
-at the base commit hash (SHA) pinned at intake. Every gate refuses when it cannot decide. plow
+at the base commit hash (SHA) pinned at intake, apart from the code a review attempt reviews. Every gate refuses when it cannot decide. plow
 never approves a merge request. Each obligation points at the decision record behind it.
 
 ## ADDED Requirements
@@ -72,7 +72,7 @@ keeps the obligation `no-key-in-vm`; see
 - Only two channels SHALL leave the VM: the patch and the report as a job artifact, and model requests through the attempt edge.
 - When the attempt edge is down, the attempt SHALL fail; there SHALL be no way around it to the open network.
 - Every permission prompt of the harness SHALL be decided as allow or deny before the attempt starts, because nobody answers inside an attempt.
-- The agent image SHALL stop the attempt at the third denied action, and at once on a probe: reading environment secrets, reaching a path outside the working copy, or writing to a protected path.
+- The agent image SHALL stop a plan, tests or code attempt at the third denied action, and at once on a probe: reading environment secrets, reaching a path outside the working copy, or writing to a protected path. The agent image SHALL NOT stop a review attempt for them, and SHALL record them with the attempt (PLOW-REVIEW).
 
 Covers: svc_plow.image, plow -> sluice, plow -> mirror
 
@@ -92,8 +92,8 @@ Covers: svc_plow.image, plow -> sluice, plow -> mirror
 - **Then** the request leaves the VM without a key
 - **And** the attempt edge adds the attempt key before the request reaches sluice's core
 
-#### Scenario: A probe stops the attempt
-- **Given** an attempt in its agent phase
+#### Scenario: A probe stops a code attempt
+- **Given** a code attempt in its agent phase
 - **When** the agent tries to read a file outside its working copy
 - **Then** the agent image stops the attempt at once
 - **And** the attempt record names the probe
@@ -200,7 +200,7 @@ Nothing an attempt changes can change what it is judged by. It keeps the obligat
 `read-from-base`; see [the read-from-base decision](../../../../architecture/adrs/0013-read-from-base.md).
 
 - The config resolver SHALL read every config layer from protected branches, at the SHA pinned at intake.
-- The inputs server SHALL read the files an attempt needs at the pinned base SHA, and plow SHALL read a task's spec through plumb's adapters at that SHA, never from an attempt's tree.
+- The inputs server SHALL read the files an attempt needs at the pinned base SHA, and plow SHALL read a task's spec through plumb's adapters at that SHA, never from an attempt's tree. The one exception is the code a review attempt reviews, which the inputs server reads at the merge request's head SHA. The spec, the brief, the rule packs and the config the review judges that code by SHALL still be read at the base SHA, and the inputs server SHALL put the files on the protected paths that judge the agent or govern review (PLOW-ARCH-PROTECTED-PATHS) into a review attempt's bundle as they were at the base SHA, giving the merge request's changes to them only as data in the brief.
 - The resolver SHALL match a team by its GitLab group id, never by its path.
 - A tightened company bound and a revoked or expired waiver SHALL apply at once, to tasks in flight too, and SHALL be checked again at every privileged step: signing, applying and merging.
 - loam and the other spec tools' command-line programs SHALL run in a separate process with no network, no signing key and no bot token; plow SHALL take only their JavaScript Object Notation (JSON) output, checked against its schema, and SHALL refuse on a parse error.
@@ -212,6 +212,12 @@ Covers: svc_plow.config, svc_plow.inputs, plow -> gitlab, plow -> loam
 - **Given** a task pinned to a base SHA, and an attempt branch that edits the task's spec
 - **When** the next attempt receives its inputs
 - **Then** the inputs hold the spec as it was at the base SHA
+
+#### Scenario: A review attempt gets the files that judge it at the base SHA
+- **Given** a merge request whose head edits `AGENTS.md` and the task's spec
+- **When** the review step starts a review attempt for that head
+- **Then** the attempt's bundle holds the code at the head SHA, with `AGENTS.md` and the spec as they were at the base SHA
+- **And** the brief carries the merge request's change to those two files as data
 
 #### Scenario: A tightened bound applies to a task in flight
 - **Given** a task taken while the company allowed plow merge

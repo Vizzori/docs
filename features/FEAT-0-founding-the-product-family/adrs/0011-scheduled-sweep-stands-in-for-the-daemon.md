@@ -18,13 +18,15 @@ repeated failed deliveries. A team may also run no daemon at all.
   would. The design notes decide the pieces: reconciliation on a schedule as well as by webhook,
   a cron script with its own service account, and a label or comment that restarts a pipeline
   after a rights check. Gathering them into one scheduled call is this feature's own choice. It reconciles unreconciled merges, records ended attempts, applies new commands and
-  labels, sends due reminders and escalations, stops tasks past their deadline, finds orphaned
+  labels, sends due reminders and escalations, stops tasks past their deadline, starts deep
+  reviews held over by the team's daily ceiling once the next day has begun, finds orphaned
   units, and reports a webhook that GitLab turned off.
 - A driver calls the sweep on a schedule: a scheduled pipeline of the project, a cron script
   through its service account, or the daemon's timer. The daemon calls it too, so that a missed
   webhook delays an action but never loses it.
-- The sweep handles no item twice and takes no artifact from its caller. It starts no attempt,
-  pushes nothing and merges nothing; every write it causes is one the core would make for the
+- The sweep handles no item twice and takes no artifact from its caller. It starts no plan, tests
+  or code attempt, pushes nothing and merges nothing; every write it causes, a deep review that a
+  reconciliation or a command it applies has run included, is one the core would make for the
   matching webhook.
 - When a command releases a waiting task, the core restarts the task's pipeline through a pipeline
   account that holds no Maintainer role in the target project, after it checked the person's right

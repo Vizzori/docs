@@ -13,7 +13,8 @@ issues no identity token sluice can trust. The family's design asks three things
    the account that launched it, its pipeline source and the CI configuration it runs. A token that
    passes a general claim policy but belongs to some other job of the same attempts project must buy
    nothing.
-2. The key's budget is the smaller of the attempt limit and what is left of the task's budget,
+2. The key's budget is the smaller of the attempt limit and what is left of the task's budget, or
+   for a review attempt no more than what is left of the budget its deep review is charged to,
    which only plow knows.
 3. The attempt's whole budget is reserved when the attempt is created: no reservation, no attempt
    and no key.

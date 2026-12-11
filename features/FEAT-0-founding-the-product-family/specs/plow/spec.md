@@ -37,7 +37,7 @@ and a model check of the patch, refuses a patch that touches a
 signed and bound to the patch digest. Only the [bot-applier](../../glossary/bot-applier.md) writes
 to target projects, and only a patch with a valid verdict reaches it. plumb reviews every merge
 request with a cheap model, which is [review level](../../glossary/review-level.md) 0; plow decides
-when a deeper level runs, as a read-only attempt. A person approves, and by default a person also
+when a deeper level runs, as an attempt of the kind review, which reads and leaves no patch. A person approves, and by default a person also
 merges.
 
 plow's [rig](../../glossary/rig.md) runs plow with loam, plumb and sluice and tags a
@@ -101,10 +101,11 @@ Operations: createAttempt, getAttemptInputs
 
 An attempt is one agent run, and everything it may read is handed to it before it starts.
 
-- plow SHALL start each attempt for named units of a task, with exactly one kind: plan, tests or code.
-- plow SHALL record why each attempt runs: to implement its units, or as a round that fixes a failed CI pipeline of the task's merge request.
-- plow SHALL run each attempt in a fresh, disposable VM, at the task's base SHA, in a pipeline of the team's attempts project that the core starts through a launcher account, which holds a role in the attempts project only and none in target projects.
-- plow SHALL give an attempt its inputs only during the VM's preparation phase, only once, and only to that attempt's own identity. The inputs are the code bundle at the base SHA, the brief, the rule packs at their pinned versions, the harness profile and, for an issue, the approved snapshot of its text and attachments.
+- plow SHALL start each attempt with exactly one kind. An attempt of the kind plan, tests or code is for named units of a task, and starts when a driver asks for it through createAttempt. An attempt of the kind review is a deep review: plow SHALL start one only itself, when PLOW-REVIEW, a command PLOW-COMMANDS names or PLOW-RECONCILE calls for one, and SHALL NOT start one for a driver's createAttempt call.
+- A review attempt SHALL read the merge request's code at its head SHA, SHALL leave a report and no patch, SHALL be charged to the merge request's review budget (PLOW-REVIEW) or to the team's budget when the reconcile step has it run (PLOW-RECONCILE), never to the task budget, and SHALL count against no stage's attempt limit. Denied actions and probes SHALL NOT stop it (PLOW-ATTEMPT-STATES).
+- plow SHALL record why each attempt of the kind plan, tests or code runs: to implement its units, or as a round that fixes a failed CI pipeline of the task's merge request.
+- plow SHALL run each attempt in a fresh, disposable VM, at the task's base SHA or, for a review attempt, at the merge request's head SHA, in a pipeline of the team's attempts project that the core starts through a launcher account, which holds a role in the attempts project only and none in target projects.
+- plow SHALL give an attempt its inputs only during the VM's preparation phase, only once, and only to that attempt's own identity. The inputs are the code bundle at the SHA the attempt runs at (for a review attempt, with the files PLOW-ARCH-READ-FROM-BASE names as they were at the base SHA), the brief, the rule packs at their pinned versions, the harness profile and, for an issue, the approved snapshot of its text and attachments.
 - The brief SHALL carry the answer a person gave to the task's last wait, when there is one; a round that fixes a failed CI pipeline SHALL also get the logs of the failed jobs, and never the project's CI variables or secrets.
 - plow SHALL put text from issues, merge requests and comments into the inputs only from authors with at least the Developer role in the target project, and never from a bot, the bot-applier included.
 - An attempt requested again with the same idempotency key, such as a CI job retried after a timeout, SHALL return the same attempt and SHALL reserve no new budget.
@@ -119,7 +120,7 @@ An attempt is one agent run, and everything it may read is handed to it before i
 - **And** the journal records the pipeline and job that called the step
 
 #### Scenario: The inputs are given in the preparation phase
-- **Given** an attempt whose VM is in its preparation phase
+- **Given** a code attempt whose VM is in its preparation phase
 - **When** the agent image calls getAttemptInputs with the attempt's own token
 - **Then** the inputs server answers 200 with the bundle at the base SHA, the brief, the pinned rule packs and the profile
 
@@ -177,16 +178,16 @@ An attempt is one agent run, and everything it may read is handed to it before i
 
 ### Requirement: A task budget and a team daily ceiling are checked before an attempt starts
 Requirement-ID: PLOW-BUDGETS
-Operations: createAttempt
+Operations: createAttempt, reviewChange, reconcileMerge, postCommand
 
 The gateway knows only attempt keys, so plow holds the money a task and a team may spend.
 
-- Before an attempt starts, plow SHALL check what is left of the task budget, and SHALL give the attempt key a budget equal to the smaller of the per-attempt limit and that remainder.
+- Before an attempt of the kind plan, tests or code starts, plow SHALL check what is left of the task budget, and SHALL give the attempt key a budget equal to the smaller of the per-attempt limit and that remainder. A review attempt's key SHALL get no more than what is left of the budget PLOW-ATTEMPT charges it to; how much one deep review may spend is not decided here.
 - When it records an attempt, and before it starts the attempt's pipeline, plow SHALL register the attempt with the gateway: the team that pays, the attempt's key budget, and the key's lifetime, which is the job's timeout. The gateway SHALL reserve that budget in full. Once the pipeline exists, plow SHALL bind the attempt to its job: the project, pipeline and job in the attempts project, the account that launched it, its pipeline source and the SHA of the CI configuration it runs. The gateway SHALL issue the attempt's key only to that job.
 - When the gateway refuses or does not answer the registration, plow SHALL record no attempt and start no pipeline: no reservation, no key.
-- After an attempt, plow SHALL charge the task with the spend sluice metered for the attempt's key.
+- After an attempt, plow SHALL charge the spend sluice metered for the attempt's key to the task budget or, for a review attempt, to the budget PLOW-ATTEMPT charges it to.
 - plow SHALL set each team's monthly budget on the gateway as a hard limit, from the config. plow SHALL alert the team from its own accounting when the team's spend in the month reaches each threshold the config sets, by default 50, 80 and 100 percent of that budget. A raise of the monthly budget SHALL need a manager's approval of the config change.
-- Before an attempt starts, plow SHALL check the team's daily ceiling against the sum of three amounts: the team's spend already charged that day; the full budgets of the attempts and checks whose spend is not yet charged; and the new attempt's budget with its model patch check.
+- Before an attempt starts, plow SHALL check the team's daily ceiling against the sum of three amounts: the team's spend already charged that day; the full budgets of the attempts and checks whose spend is not yet charged; and the new attempt's budget, with its model patch check when it can leave a patch.
 - plow SHALL make that check and record the attempt in one transaction, one attempt of a team after another, so that parallel attempts cannot pass the ceiling together.
 - While the spend of any finished attempt of a team is unknown, plow SHALL start no new attempt for that team.
 - A task refused for its budget SHALL wait for a person, and nothing SHALL be reserved while it waits.
@@ -372,6 +373,7 @@ Every patch is checked outside the VM before anything can be pushed.
   | the call carries no valid token | 401 | identity_invalid |
   | the attempt has not finished | 409 | precondition_failed |
   | the attempt ended without a patch: its report says blocked or cannot do | 409 | precondition_failed |
+  | the attempt is a review attempt, which leaves a report and no patch | 409 | precondition_failed |
   | the artifact comes from a job other than the attempt's own | 409 | precondition_failed |
 
 - **Then** plow refuses each call with the status and code its row names
@@ -430,9 +432,10 @@ plumb judges the change; plow decides how much more review the change needs.
 - plow SHALL decide the review level by its own rules: plumb's "uncertain" flag SHALL only raise the level, a missing verdict SHALL raise it, and nothing in the diff SHALL lower it.
 - When plumb gives no verdict within the configured time after the pipeline turns green, plow SHALL record no verdict.
 - When plumb is silent on many merge requests, plow SHALL raise the level for no more than the configured number of them per team per day, SHALL hold the rest with the reason "plumb unavailable", and SHALL submit them again when plumb answers.
-- A deep review SHALL be a read-only attempt. plow SHALL run at most one deep review per head SHA and at most two per merge request; a third and later deep review SHALL run only on `/plow review deep` from a member who did not request the task, recorded in the journal.
-- A deep review SHALL have its own budget per merge request, apart from the task budget, and SHALL NOT start when what is left of it is less than one review. A deep review that failed, found no money, passed its deadline or would be the third on the merge request SHALL make the task wait for a person with the kind `review`, unless the review ran only as a sample. A person answers with `/plow budget +N`, which adds to the review budget, `/plow retry`, which also starts a review the team's daily ceiling held back once the next day begins, `/plow review skip` or `/plow review deep`.
+- A deep review SHALL be an attempt of the kind review (PLOW-ATTEMPT), which plow starts at the head SHA and names in the review. While the task waits for a person, plow SHALL start no deep review for it other than the deep review of merged code that PLOW-RECONCILE has run (PLOW-WAITING): the review records the level it decided, and the deep review that level calls for starts when a person's answer opens the task again, if the review limits and the review budget still allow it. plow SHALL run at most one deep review per head SHA and at most two per merge request; a third and later deep review SHALL run only on `/plow review deep` from a member who did not request the task, recorded in the journal.
+- A deep review that the review step or a command starts SHALL be charged to a review budget of its own per merge request, apart from the task budget, and SHALL NOT start when what is left of it is less than one review. Such a deep review that failed, found no money, passed its deadline or would be the third on the merge request SHALL make the task wait for a person with the kind `review`, unless the review ran only as a sample. A deep review the reconcile step has run is charged to the team's budget, is outside the merge request's limit, and leaves the task at the kind `reconcile_mismatch` (PLOW-RECONCILE, PLOW-ATTEMPT-STATES). A person answers with `/plow budget +N`, which adds to the review budget, `/plow retry`, which also starts a review the team's daily ceiling held back once the next day begins, `/plow review skip` or `/plow review deep`.
 - Denied actions and probes SHALL NOT stop a review attempt, because text in the merge request could cause them on purpose; they are recorded with the attempt.
+- plow SHALL take a review attempt's report only from its own job artifact, checked against the report schema, as for any attempt (PLOW-ATTEMPT-STATES). When a deep review that the review step or a command started ends with its report, the bot-applier SHALL write its findings on the merge request as review threads, cleaned as PLOW-APPLY cleans the agent's text; the findings of one the reconcile step has run go into its issue (PLOW-RECONCILE).
 - Reviewing the same head SHA again SHALL return the same review.
 
 #### Scenario: plumb's verdict is recorded
@@ -469,6 +472,12 @@ plumb judges the change; plow decides how much more review the change needs.
 - **When** the review level calls for a deep review
 - **Then** no deep review starts and the task waits for a person with the kind review
 - **And** after a member comments `/plow budget +N` for the review budget, the deep review starts
+
+#### Scenario: A deep review runs as a review attempt at the head SHA
+- **Given** a merge request whose review budget has enough left for one deep review, and whose head SHA has had no deep review
+- **When** the driver calls reviewChange for that head and the review level calls for a deep review
+- **Then** the review's deepReview names an attempt of the kind review whose headSha is that head
+- **And** its spend is charged to the review budget, and the task budget and the attempts counted against each stage's limit are unchanged
 
 #### Scenario: Calls that the review step refuses
 - **Given** a task that is open
@@ -569,6 +578,7 @@ A person merges by default; a team may hand merging to plow, under stricter cond
   | a person pushed a commit to the source branch | 403 | not_permitted |
   | the task has no test and no check command | 409 | precondition_failed |
   | a changed file is outside the allowed paths | 409 | precondition_failed |
+  | plumb's verdict does not meet the profile's level, or cannot be compared with it | 409 | precondition_failed |
   | the approvals of the merge request cannot be read | 409 | precondition_failed |
   | GitLab refuses because the source head is not the verdict's commit | 409 | precondition_failed |
 
@@ -585,7 +595,7 @@ Status checks and threads can be bypassed in GitLab, so plow checks every merge 
 - plow SHALL read the merged head, the approvals and the threads from GitLab itself, never from the caller.
 - On any mismatch, plow SHALL record it in the journal, mark the task as waiting for a person with the kind `reconcile_mismatch`, have the bot-applier label the merge request `plow::needs-human` and open an issue that names the mismatch, and pause plow merge for the team until a person resolves it.
 - A mismatch of the merge itself, which is who merged, the source head or the base SHA of a merge by the bot, or an approver who requested the task or is a bot, SHALL also have the bot-applier open a revert merge request of the merge. plow SHALL never merge a revert merge request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-merge-request-a-person-merges.md).
-- A mismatch of the review SHALL NOT open a revert merge request; a person decides whether the merge is reverted. A mismatch of the review is a merge whose review was needed, by the same rule as on its head, without a completed review of that SHA or of the same diff and without `/plow review skip` from a member who did not request the task; a review thread that is not in order; or a merge made before plow's review decision. For it, plow SHALL alert the security owner, and SHALL have a deep review of the merged code run if none ran, outside the merge request's limit of deep reviews and charged to the team's budget, and the next day when the team's daily ceiling holds it back; its findings SHALL go into the issue.
+- A mismatch of the review SHALL NOT open a revert merge request; a person decides whether the merge is reverted. A mismatch of the review is a merge whose review was needed, by the same rule as on its head, without a completed review of that SHA or of the same diff (where the review level called for a deep review, a review is completed only once that deep review has ended with its report) and without `/plow review skip` from a member who did not request the task; a review thread that is not in order; or a merge made before plow's review decision. For it, plow SHALL alert the security owner, and SHALL have a deep review of the merged code run if none ran, outside the merge request's limit of deep reviews and charged to the team's budget, and the next day when the team's daily ceiling holds it back; its findings SHALL go into the issue.
 - A review that ran only as a sample and did not start, failed or did not end before the merge SHALL NOT be a mismatch; the threads of a sample review that ended are checked like any other.
 - Reconciling the same merge again SHALL return the same reconciliation and open no second issue and no second revert merge request.
 
@@ -608,7 +618,7 @@ Status checks and threads can be bypassed in GitLab, so plow checks every merge 
 - **And** the bot-applier opens a revert merge request, which plow does not merge
 
 #### Scenario: A review mismatch calls a person and reverts nothing
-- **Given** a merge request whose deep review thread the task's requester resolved before a person merged it
+- **Given** a merge request on which no deep review ran, whose review thread the task's requester resolved before a person merged it
 - **When** the driver calls reconcileMerge for that merge
 - **Then** plow answers 200 with the outcome mismatch, naming the thread, and the security owner is alerted
 - **And** plow opens an issue and has the merged code reviewed in depth, and opens no revert merge request
@@ -837,11 +847,11 @@ catches up. See [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-f
 - The sweep SHALL reconcile every merge into the project that is not reconciled yet, as reconcileMerge would.
 - The sweep SHALL record the end of every attempt of the project whose job has ended, as getAttempt would.
 - The sweep SHALL apply every `/plow` command and every plow label that people wrote on the project's tasks since the last sweep, as postCommand would, checking each author's right through the GitLab API.
-- The sweep SHALL send the reminders and escalations that are due, and SHALL stop each task whose deadline has passed, with a report.
+- The sweep SHALL send the reminders and escalations that are due, SHALL stop each task whose deadline has passed, with a report, and SHALL start each deep review held over until what held it back has passed, such as the team's daily ceiling once the next day has begun (PLOW-REVIEW, PLOW-RECONCILE).
 - The sweep SHALL read again the units of each open task through its adapter, and SHALL make a task whose units left the source without a merged merge request wait for a person with the kind `orphan`; units that left after their merge request was merged are done.
 - The sweep SHALL check that the project's webhook is on, and SHALL report a webhook that GitLab turned off.
 - The sweep SHALL handle no item twice, whether a webhook or an earlier sweep handled it. An item it cannot handle because GitLab or the gateway does not answer SHALL be left for the next sweep and listed as deferred.
-- The sweep SHALL take no artifact from its caller and SHALL start no attempt, push nothing and merge nothing; every write it causes is one the core would make for the matching webhook.
+- The sweep SHALL take no artifact from its caller and SHALL start no attempt of the kind plan, tests or code, push nothing and merge nothing; every write it causes, a deep review that a reconciliation or a command it applies has run included, is one the core would make for the matching webhook.
 
 #### Scenario: A merge the webhook missed is reconciled
 - **Given** a team that runs no daemon, and a task whose merge request a person merged at the commit the bot-applier made from the verdict
@@ -958,7 +968,7 @@ and never from text the agent wrote elsewhere.
 
   | From | Event | To |
   |---|---|---|
-  | none | createAttempt records it, the gateway reserves its key budget and its pipeline starts | preparing |
+  | none | createAttempt records it, or plow records a review attempt for a deep review; the gateway reserves its key budget and its pipeline starts | preparing |
   | none | provideArtifact records a person's artifact, which runs in no VM | finished |
   | preparing | the inputs server gives it its inputs | running |
   | preparing or running | its job ends and leaves its artifact | finished |
@@ -970,11 +980,11 @@ and never from text the agent wrote elsewhere.
   | validated | the bot-applier pushes the patch | applied |
   | applied | the isolated verify run passes for its patch digest | verified |
 
-- plow SHALL record how the attempt ended once, from its job in the attempts project and from the report in its own job artifact, checked against the report schema: with a patch, blocked with its block kind, cannot do, budget, denials, probe, timeout, infrastructure, or stopped by a person.
-- A probe is reading environment variables or secrets, reaching a path outside the working copy, or writing a protected path. A probe SHALL also be reported to the security owner, and the task's merge request SHALL be held until the security owner releases it.
+- plow SHALL record how the attempt ended once, from its job in the attempts project and from the report in its own job artifact, checked against the report schema: with a patch, with a review report and no patch, blocked with its block kind, cannot do, budget, denials, probe, timeout, infrastructure, or stopped by a person.
+- A probe is reading environment variables or secrets, reaching a path outside the working copy, or writing a protected path. A probe SHALL also be reported to the security owner, and the task's merge request SHALL be held until the security owner releases it. A probe in a review attempt that the review step or a command started, which goes on, SHALL hold the merge request from when that attempt ends, and the task SHALL then wait for a person with the kind `probe`.
 - A review attempt SHALL NOT be stopped by denied actions or probes; they are recorded with it.
-- An attempt that ended blocked, cannot do or at a probe SHALL make the task wait for a person. "Cannot do" SHALL end the work on those units; it is not a reason for another attempt.
-- After an attempt failed for its VM, the gateway or the key broker, plow SHALL allow one more attempt for the same units without a person. When that attempt fails the same way, the task SHALL wait for the platform's on-call.
+- An attempt of the kind plan, tests or code that ended blocked, cannot do or at a probe SHALL make the task wait for a person. "Cannot do" SHALL end the work on those units; it is not a reason for another attempt. A review attempt whose report says blocked or cannot do SHALL end no unit's work: it is a deep review that failed (PLOW-REVIEW). For one the reconcile step has run, the failure goes into the issue and the task keeps the kind `reconcile_mismatch`.
+- After an attempt of the kind plan, tests or code failed for its VM, the gateway or the key broker, plow SHALL allow one more attempt for the same units without a person. When that attempt fails the same way, the task SHALL wait for the platform's on-call.
 - When an attempt is still preparing or running in the journal, getAttempt SHALL first read its job from GitLab and record its end if it has ended. Reading an attempt that has ended SHALL change nothing.
 - When a person stops the task, plow SHALL revoke the key of an attempt that is preparing or running.
 
@@ -1032,7 +1042,7 @@ Requirement-ID: PLOW-WAITING
 plow never asks a person inside an attempt; it stops, says why, and waits. See
 [the waiting decision](../../adrs/0012-a-task-waits-for-a-person.md).
 
-- When a task starts to [wait for a person](../../glossary/waiting-for-person.md), plow SHALL record the kind of wait, the reason and who is asked, SHALL keep no VM and reserve nothing while it waits, and SHALL start no new attempt.
+- When a task starts to [wait for a person](../../glossary/waiting-for-person.md), plow SHALL record the kind of wait, the reason and who is asked, and while it waits SHALL keep no VM, reserve nothing and start no new attempt, apart from the deep review of merged code that PLOW-RECONCILE has run after a mismatch of the review, whose VM and key budget the team's budget pays.
 - The bot-applier SHALL label the task's merge request `plow::needs-human` and with a label for the kind, and SHALL mention the person asked in it. plow SHALL send a digest of the tasks that wait to the team's chat channel the config names.
 - plow SHALL ask by the kind of wait:
 

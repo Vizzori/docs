@@ -308,8 +308,8 @@ paths:
       description: |
         For a continuous integration (CI) system whose jobs carry an identity token sluice can
         trust. plow registers each attempt before its job can exchange that token: the team that
-        pays, the attempt's budget (the smaller of the attempt limit and what is left of the
-        task's budget), the lifetime of its key (the job's timeout) and the job it runs as. The
+        pays, the attempt's budget (which plow works out, for example the smaller of the
+        attempt limit and what is left of the task's budget), the lifetime of its key (the job's timeout) and the job it runs as. The
         whole budget is reserved from the team's monthly budget before the registration exists;
         when it cannot be, nothing is registered.
 
@@ -901,8 +901,8 @@ components:
         budget:
           $ref: "#/components/schemas/Money"
           description: |
-            The attempt's budget: the smaller of the attempt limit and what is left of the task's
-            budget. No larger than the team's attempt budget.
+            The attempt's budget, which plow works out: for example the smaller of the attempt limit
+            and what is left of the task's budget. No larger than the team's attempt budget.
         keyTimeToLive:
           type: integer
           minimum: 1

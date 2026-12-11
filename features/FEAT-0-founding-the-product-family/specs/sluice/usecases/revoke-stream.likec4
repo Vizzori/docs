@@ -26,6 +26,6 @@ views {
     svc_sluice.edge <- svc_sluice.core '401 key_invalid: final'
     svc_sluice.core -> svc_sluice.store 'nothing of the key is in flight: returns what it did not spend to the team, and marks its spend final'
     svc_plow -> svc_sluice 'getAttemptSpend: the attempt'
-    svc_plow <- svc_sluice 'getAttemptSpend: the metered spend, final, which plow charges to the task'
+    svc_plow <- svc_sluice 'getAttemptSpend: the metered spend, final, which plow charges to the budget it keeps for the attempt'
   }
 }

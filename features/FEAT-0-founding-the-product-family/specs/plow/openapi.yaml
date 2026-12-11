@@ -168,8 +168,8 @@ paths:
         through its service account, or the daemon. For the project's tasks, the core reconciles
         every merge that is not reconciled yet, records the end of every attempt whose job has
         ended, applies every `/plow` command and plow label that people wrote since the last
-        sweep, sends the reminders and escalations that are due, and stops every task whose
-        deadline has passed. Each item is handled as the matching step would handle it, and an
+        sweep, sends the reminders and escalations that are due, stops every task whose deadline
+        has passed, and starts the deep reviews held over until what held them back has passed, such as the team's daily ceiling once the next day has begun. Each item is handled as the matching step would handle it, and an
         item already handled is not handled again. An item the core cannot handle now, because
         GitLab or the gateway does not answer, is left for the next sweep and listed as deferred.
       parameters:
@@ -273,7 +273,8 @@ paths:
       tags: [Attempts]
       summary: Give an attempt its inputs, in the preparation phase only
       description: |
-        The inputs are the code bundle at the base SHA, the brief, the rule packs at their pinned
+        The inputs are the code bundle at the SHA the attempt runs at (for a review attempt, with the
+        protected-path files PLOW-ARCH-READ-FROM-BASE names as they were at the base SHA), the brief, the rule packs at their pinned
         versions, the harness profile and, for an issue, the approved snapshot of its text and
         attachments. They are given once, and only to the attempt's own identity.
       security:
@@ -378,7 +379,8 @@ paths:
           $ref: "#/components/responses/IdentityInvalid"
         "409":
           description: |
-            `precondition_failed`: the attempt has not finished; it ended without a patch (it
+            `precondition_failed`: the attempt has not finished; it is a review attempt, which leaves
+            a report and no patch; it ended without a patch (it
             failed, was stopped, or its report says it is blocked or cannot do the work, and the
             task then waits for a person as `waitingFor` says); or the artifact was not produced
             by the attempt's own CI job, as that job's identity token proves.
@@ -445,7 +447,13 @@ paths:
         The core submits the merge request at its head SHA to plumb (`submitReview`) with the spec
         context the adapter gives, and reads plumb's verdict and its "uncertain" flag from plumb's
         API (`getReview`), never from a status check or a comment. The core, not plumb, decides
-        the review level. The same head SHA reviewed again returns the same review.
+        the review level. When that level calls for a deep review that the review limits and the
+        merge request's review budget allow, the core starts an attempt of the kind review at the
+        head SHA. It checks the team's daily ceiling, registers the attempt with the gateway and
+        starts its pipeline as createAttempt does, but charges the review budget, not the task
+        budget, and counts against no stage limit; the review's `deepReview` names it. While the
+        task waits for a person no deep review starts: it starts when a person's answer opens the
+        task again. The same head SHA reviewed again returns the same review.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -572,6 +580,8 @@ paths:
         threads from GitLab itself. A mismatch calls a person: the bot-applier opens an issue,
         plow merge pauses for the team, and for a mismatch of the merge itself, as opposed to one
         of the review, the bot-applier also opens a revert merge request, which plow never merges.
+        For a mismatch of the review, when no deep review ran, the core has one run on the merged
+        code as an attempt of the kind review, which the reconciliation's `deepReview` names.
         Reconciling the same merge again returns the same reconciliation and opens nothing new.
       requestBody:
         required: true
@@ -1132,7 +1142,14 @@ components:
           type: string
         kind:
           type: string
-          enum: [plan, tests, code]
+          enum: [plan, tests, code, review]
+          description: |
+            `review` is a deep review, which plow starts itself for the review step (PLOW-REVIEW), a
+            `/plow` command (PLOW-COMMANDS) or the reconcile step (PLOW-RECONCILE); a driver cannot
+            ask for one through createAttempt.
+            It reads the merge request at its head SHA, leaves a report and no patch, and is charged
+            to the merge request's review budget, or to the team's budget when the reconcile step
+            has it run, never to the task budget.
         provenance:
           type: string
           enum: [agent, human, tool]
@@ -1152,6 +1169,7 @@ components:
         reason:
           type: string
           enum: [implement, fix_ci]
+          description: Why an attempt of the kind plan, tests or code runs; absent for a review attempt
         ending:
           type: object
           description: How the attempt's job ended, recorded once
@@ -1159,9 +1177,10 @@ components:
           properties:
             outcome:
               type: string
-              enum: [patch, blocked, cannot_do, budget, denials, probe, timeout, infrastructure, stopped_by_person]
+              enum: [patch, report, blocked, cannot_do, budget, denials, probe, timeout, infrastructure, stopped_by_person]
               description: |
-                `patch`, `blocked` and `cannot_do` come from the agent's report;
+                `patch`, `report`, `blocked` and `cannot_do` come from the agent's report; `report`
+                is how a review attempt ends when it completes, with no patch;
                 `budget` means the gateway refused the key's next request for its budget; the
                 rest come from the agent image, the job or a person.
             block:
@@ -1181,13 +1200,17 @@ components:
               type: integer
         baseSha:
           type: string
+          description: The task's base SHA
+        headSha:
+          type: string
+          description: For a review attempt, the merge request's head SHA it reads; the reviewed head (Review.headSha) for the review step, the merged head for the reconcile step
         units:
           type: array
           items:
             type: string
         keyBudget:
           type: number
-          description: The attempt key's budget, the smaller of the per-attempt limit and the task's remainder
+          description: The attempt key's budget, the smaller of the per-attempt limit and the task's remainder; for a review attempt, no more than what is left of the budget its deep review is charged to (PLOW-BUDGETS)
         deadline:
           type: string
           format: date-time
@@ -1208,6 +1231,9 @@ components:
           type: string
         baseSha:
           type: string
+        headSha:
+          type: string
+          description: For a review attempt, the merge request's head SHA, where its code bundle is taken, apart from the protected-path files that judge the agent or govern review, which stay as at baseSha (PLOW-ARCH-READ-FROM-BASE)
         bundle:
           $ref: "#/components/schemas/FileRef"
         brief:
@@ -1366,6 +1392,9 @@ components:
           minimum: 0
           maximum: 2
           description: The review level plow decided
+        deepReview:
+          type: string
+          description: The id of the deep review plow started for this review's head, by the review step itself or on a command (`/plow review deep`, `/plow budget +N`, `/plow retry`); getAttempt reads it
         reasons:
           type: array
           items:
@@ -1453,6 +1482,9 @@ components:
         revertMergeRequest:
           type: integer
           description: The revert merge request the bot-applier opened for a mismatch of the merge itself; only a person merges it
+        deepReview:
+          type: string
+          description: The id of the review attempt the reconcile step had run on the merged code for a mismatch of the review; getAttempt reads it
 
     SweepResult:
       type: object

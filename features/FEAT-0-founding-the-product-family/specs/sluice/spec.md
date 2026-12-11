@@ -242,7 +242,7 @@ sluice cannot see plow's record of an attempt, so plow tells sluice about each a
 job asks for a key: which team pays, how much the attempt may spend, how long its key may live,
 and which CI job it runs as.
 
-- sluice SHALL register an attempt through `registerAttempt` on the admin listener, with the team that pays, the attempt's budget (the smaller of the attempt limit and what is left of the task's budget, which plow works out), the key's lifetime in seconds (the job's timeout), and the CI job: its project, pipeline, job, the user that launched it, its pipeline source and the SHA of the CI configuration it runs.
+- sluice SHALL register an attempt through `registerAttempt` on the admin listener, with the team that pays, the attempt's budget (which plow works out, for example the smaller of the attempt limit and what is left of the task's budget), the key's lifetime in seconds (the job's timeout), and the CI job: its project, pipeline, job, the user that launched it, its pipeline source and the SHA of the CI configuration it runs.
 - Before the registration exists, sluice SHALL reserve the attempt's whole budget from the team's monthly budget; when it cannot, it SHALL answer 422 `budget_exceeded` and register nothing.
 - sluice SHALL answer 400 `request_refused` for a budget above the team's attempt budget or a job whose project is not one of the team's attempts projects, 404 `team_unknown` for a team it does not hold, and 503 `store_unavailable` when the budget store cannot be reached.
 - Registering SHALL be idempotent: the same registration sent again SHALL answer 200, unchanged, and reserve nothing more. A registration made without its job SHALL take the job from a later registration that differs only by adding it, so plow can reserve before it creates the pipeline and bind the job after. Any other difference, or an attempt that already has a ticket, SHALL be answered 409 `attempt_exists`, and nothing changes.
@@ -428,8 +428,8 @@ parameters. How it reaches the edge is OQ-34 in [FEAT-0's intent](../../intent.m
 Requirement-ID: SLUICE-ATTEMPT-SPEND
 Operations: getAttemptSpend
 
-sluice knows keys, not tasks: plow reads what each attempt spent and charges it to the task
-itself.
+sluice knows keys, not tasks: plow reads what each attempt spent and charges it itself, to the
+budget it keeps for that attempt.
 
 - sluice SHALL answer `getAttemptSpend` with the attempt's budget, its metered spend, what requests still in flight hold, its tokens by class (input, output, cache read, cache write), its request count, its state (`registered`, `ticketed`, `active`, `expired` or `revoked`) and when its registration, ticket or key lapses.
 - sluice SHALL write spend when each request settles, so the answer is current.

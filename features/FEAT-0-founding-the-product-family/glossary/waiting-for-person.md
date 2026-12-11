@@ -1,7 +1,9 @@
 # Waiting for a person
 
 The state of a [task](task.md) that plow cannot carry further alone. plow starts no new
-[attempt](attempt.md), keeps no virtual machine (VM) and reserves no money while a task waits.
+[attempt](attempt.md), keeps no virtual machine (VM) and reserves no money while a task waits, apart
+from the deep review of merged code that the reconcile step has run after a mismatch of the review,
+which the team's budget pays.
 
 A wait has a kind, which says why: the agent is blocked or cannot do the work, the budget is
 reached, the patch was refused or touched a [protected path](protected-path.md), the task made no
