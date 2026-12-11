@@ -119,7 +119,7 @@ model {
     }
     broker = container 'Key broker' {
       #FEAT-0
-      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Checks a GitLab job's id_token against GitLab's JSON Web Key Set (JWKS), or a one-time ticket, and refuses pipelines from forks. Issues a key for one attempt with a budget and a time to live; one key per job"
+      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Checks a GitLab job's id_token against GitLab's JSON Web Key Set (JWKS) and against the attempt plow registered for that job, or a one-time ticket, and refuses pipelines from forks. Issues a key for one registered attempt, with its budget and a time to live no longer than the job; one key per job"
     }
     core = container 'Core' {
       #FEAT-0 #obl-fail-closed
@@ -127,7 +127,7 @@ model {
     }
     store = database 'Budget store' {
       #FEAT-0
-      description "Postgres: keys, teams, reservations, spend and the request log. Its tables belong to sluice's own database role"
+      description "Postgres: teams, attempt registrations, ticket hashes, keys, reservations, spend, the request log and the admin log. Its tables belong to sluice's own database role"
     }
     mock = container 'Mock provider' {
       #FEAT-0
@@ -170,7 +170,7 @@ model {
   svc_plow -[calls]-> svc_sluice.trustedEdge 'The validator sends the model patch check here' {
     #FEAT-0
   }
-  svc_plow -[calls]-> svc_sluice.core 'Manages teams, one-time tickets, attempt spend and key revocation on the admin listener' {
+  svc_plow -[calls]-> svc_sluice.core 'Manages teams, registers attempts and their one-time tickets, reads attempt spend and revokes keys, on the admin listener' {
     #FEAT-0
   }
   svc_plumb -[calls]-> svc_sluice.trustedEdge 'Sends review prompts here' {
@@ -390,6 +390,10 @@ model {
   svc_plow -[calls]-> svc_sluice 'createTicket' {
     #FEAT-0
     metadata { op 'createTicket' }
+  }
+  svc_plow -[calls]-> svc_sluice 'registerAttempt' {
+    #FEAT-0
+    metadata { op 'registerAttempt' }
   }
   svc_plow -[calls]-> svc_sluice 'getAttemptSpend' {
     #FEAT-0

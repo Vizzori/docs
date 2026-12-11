@@ -1,19 +1,25 @@
-// sluice: the key broker turns a verified CI job into one attempt key, which only the attempt
+// sluice: plow registers the attempt, which reserves its whole budget; then the key broker turns
+// the verified CI job the attempt was registered for into one attempt key, which only the attempt
 // edge ever holds. The attempt VM sends its requests without a key.
 
 specification {
   tag req-SLUICE-ATTEMPT-KEY
+  tag req-SLUICE-REGISTER
 }
 
 views {
   dynamic view uc_sluice_attempt_key {
-    #req-SLUICE-ATTEMPT-KEY
-    title 'Flows / sluice: one key for one attempt'
+    #req-SLUICE-ATTEMPT-KEY #req-SLUICE-REGISTER
+    title 'Flows / sluice: one key for one registered attempt'
 
-    svc_sluice.edge -> svc_sluice.broker 'the job id_token the attempt handed over, over mTLS'
+    svc_plow -> svc_sluice 'registerAttempt: the attempt, its team, its budget and its key lifetime, before the pipeline exists'
+    svc_sluice.core -> svc_sluice.store 'reserves the whole attempt budget from the team monthly budget; no reservation, no registration'
+    svc_plow -> svc_sluice 'registerAttempt: the same attempt again, now bound to its project, pipeline, job and launching account'
+    svc_sluice.core -> svc_sluice.store 'binds the job to the registration; nothing more is reserved'
+    svc_sluice.edge -> svc_sluice.broker 'the job id_token the VM presented, over mTLS'
     svc_sluice.broker -> gitlab 'reads the JWKS and verifies the RS256 signature'
-    svc_sluice.broker -> svc_sluice.core 'the claims pass the policy (no fork, attempts project, protected ref, agent runner): issue one key for this job id'
-    svc_sluice.core -> svc_sluice.store 'reserves the attempt budget and records the key against the job id'
+    svc_sluice.broker -> svc_sluice.core 'the claims pass the policy (no fork, attempts project, protected ref, agent runner) and equal the registered job: issue the attempt key'
+    svc_sluice.core -> svc_sluice.store 'records the key against the attempt and its job; one key per job'
     svc_sluice.edge <- svc_sluice.broker 'the attempt key, to the edge only, never to the VM'
     svc_sluice.edge -> svc_sluice.core 'each model request of the attempt, with the attempt key added outside the VM'
   }

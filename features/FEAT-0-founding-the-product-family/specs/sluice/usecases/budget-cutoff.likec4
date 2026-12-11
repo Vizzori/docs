@@ -1,0 +1,30 @@
+// sluice: a team's monthly budget runs out. From then on every key of the team is refused with a
+// final 422, through either edge, until plow raises the budget; counting tokens and listing models
+// stay open because they cost nothing.
+
+views {
+  dynamic view uc_sluice_budget_cutoff {
+    #req-SLUICE-BUDGET-REFUSAL
+    title 'Flows / sluice: a team budget runs out'
+
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request of one attempt key of the team'
+    svc_sluice.core -> svc_sluice.store 'the reservation fits the key budget and the team monthly budget'
+    svc_sluice.core -> llm 'sends the request with the team provider key'
+    svc_sluice.core <- llm 'the answer, metered as it passes'
+    svc_sluice.core -> svc_sluice.store 'settles: what is left of the team monthly budget no longer covers one more reservation'
+    svc_sluice.edge <- svc_sluice.core 'the provider answer, unchanged'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request of another attempt key of the same team, with budget of its own left'
+    svc_sluice.core -> svc_sluice.store 'the team monthly budget cannot cover the reservation'
+    svc_sluice.edge <- svc_sluice.core '422 budget_exceeded: final; nothing was sent to the provider'
+    svc_sluice.trustedEdge -> svc_sluice.core 'createMessage: a review prompt for the same team'
+    svc_sluice.trustedEdge <- svc_sluice.core '422 budget_exceeded: the trusted edge is not exempt'
+    svc_sluice.edge -> svc_sluice.core 'countMessageTokens: the agent counts its context'
+    svc_sluice.core -> llm 'the count, with the team provider key; nothing is reserved or charged'
+    svc_sluice.edge <- svc_sluice.core 'the provider count'
+    svc_plow -> svc_sluice 'putTeam: the team with a higher monthly budget'
+    svc_sluice.core -> svc_sluice.store 'the team, its new budget, and the call in the admin log'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: the refused request again'
+    svc_sluice.core -> svc_sluice.store 'the reservation fits again'
+    svc_sluice.core -> llm 'sends the request'
+  }
+}

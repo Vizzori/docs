@@ -1,0 +1,26 @@
+// sluice: plow creates and changes a team through the admin API: its budget, models, limits,
+// provider key reference and attempts projects. A project belongs to one team, and a model taken
+// away is refused from the next request on.
+
+specification {
+  tag req-SLUICE-TEAMS
+}
+
+views {
+  dynamic view uc_sluice_team_change {
+    #req-SLUICE-TEAMS
+    title 'Flows / sluice: an admin changes a team'
+
+    svc_plow -> svc_sluice 'putTeam: team-a with its monthly budget, two models, its limits, its provider key reference and one attempts project'
+    svc_sluice.core -> svc_sluice.store 'the core holds the provider key and both models have a price: writes the team, and the call in the admin log'
+    svc_plow <- svc_sluice 'putTeam: 200, the team as sluice now holds it'
+    svc_plow -> svc_sluice 'putTeam: team-b, naming the attempts project team-a already has'
+    svc_sluice.core -> svc_sluice.store 'the project belongs to team-a'
+    svc_plow <- svc_sluice 'putTeam: 409 project_claimed, team-b is as it was'
+    svc_plow -> svc_sluice 'putTeam: team-a with only the first of its two models'
+    svc_sluice.core -> svc_sluice.store 'replaces the whole team; keys already issued keep their own budgets'
+    svc_plow <- svc_sluice 'putTeam: 200, the team as sluice now holds it'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request of an attempt key of team-a that names the second model'
+    svc_sluice.edge <- svc_sluice.core '403 model_not_allowed: nothing was reserved or sent'
+  }
+}
