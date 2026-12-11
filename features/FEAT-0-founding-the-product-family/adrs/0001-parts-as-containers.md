@@ -10,9 +10,10 @@ resolver, the inputs server, the validator, the verdict signer, the bot-applier 
 reconciler. A natural drawing nests them as components inside one "core" container, beside the
 client, the agent image and the metrics gate.
 
-Some of those parts talk to other products: the validator to plumb and sluice, the bot-applier to
-GitLab, the config resolver to sluice and GitLab. Three measured loam behaviours (0.2.0-alpha.22)
-decide how such edges can be drawn:
+Some of those parts talk to other products and to the [code host](../glossary/code-host.md) and
+the [CI system](../glossary/ci-system.md): the validator to plumb, sluice and the CI system, the
+bot-applier to the code host, the config resolver to sluice and the code host. Three measured loam
+behaviours (0.2.0-alpha.22) decide how such edges can be drawn:
 
 1. After the archive, a product's interior lives in `services/<id>/model.likec4`, which sees the
    map but no other product's interior. An edge that names two products' parts is routed into the

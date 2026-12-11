@@ -7,7 +7,7 @@ Date: 2026-12-11
 
 Two parts of the family hold rights that matter outside it. The model gateway holds every model
 provider's key and decides how much money each caller may spend. plow's core holds the key that
-signs verdicts and the bot token that writes to code projects.
+signs verdicts and the bot token that writes to code repositories.
 
 The gateway has users who never install plow. plumb calls it to review a change, and a team can
 call it from any continuous integration (CI) job that needs a model. plow's core has no such users:

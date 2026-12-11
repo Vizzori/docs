@@ -23,7 +23,7 @@ time keeps the four in step.
 - Images and packages enter a trusted zone only by digest from a tagged version set, with their
   signatures and provenance checked first.
 - Pull requests, including those from forks, run unit and contract tests and the rig with a mock
-  model only: no secrets and no real GitLab.
+  model only: no secrets and no real code host or continuous integration (CI) system.
 
 ## Consequences
 

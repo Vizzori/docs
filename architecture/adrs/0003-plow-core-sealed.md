@@ -6,10 +6,10 @@ Date: 2026-12-11
 ## Context
 
 plow is one pnpm monorepo with four parts: the core, the client, the agent image and the metrics
-gate. Only the core has rights: it signs verdicts, holds the bot token that writes to code projects,
+gate. Only the core has rights: it signs verdicts, holds the bot token that writes to code repositories,
 and owns the journal. The client, the agent image and the metrics gate have none. The agent image
 runs next to untrusted code in a disposable virtual machine (VM); the client runs inside a team's
-own pipeline.
+own continuous integration (CI).
 
 [0001](0001-five-repositories.md) keeps the core in plow's repository rather than in a repository
 of its own. So the trust boundary between the core and the rest has to be enforced inside the
@@ -25,7 +25,7 @@ plow's core is a [sealed core](../../features/FEAT-0-founding-the-product-family
   pull request there is approved by a maintainer who is not its author.
 - **An import allowlist as a required check.** The core imports only its own packages, plumb, and
   external dependencies pinned in the lock file. It imports nothing from the client, the agent
-  image or the harness adapters. Continuous integration (CI) fails on any other import, and branch protection requires that
+  image or the harness adapters. CI fails on any other import, and branch protection requires that
   check.
 - **It publishes the steps-protocol schema.** The client takes the schema from the core; the core
   never takes anything from the client.
@@ -42,7 +42,7 @@ inputs server, the config resolver, the post-merge reconciler and plow's side of
 
 - A change to the client, the agent image or a harness adapter cannot widen what the core accepts
   without passing the core's own owners.
-- A user installs plow once, at one version: the platform installs the core, a team adds one CI
-  template, and the template brings the steps CLI of the same version.
+- A user installs plow once, at one version: the platform installs the core, a team adds the one CI
+  package made for its CI, and the package brings the steps CLI of the same version.
 - The model shows each core part as its own container inside plow, and each description says
   "Sealed core" ([FEAT-0 decision 0001](../../features/FEAT-0-founding-the-product-family/adrs/0001-parts-as-containers.md)).

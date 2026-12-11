@@ -15,7 +15,7 @@ themselves and let an agent write the code; some want a person to take one unit 
 
 ## Decision
 
-- **A task's input is `{source, change, repo, sha}`**, not "a loam feature". A
+- **A task's input is `{source, change, repository, sha}`**, not "a loam feature". A
   [spec-source adapter](../../features/FEAT-0-founding-the-product-family/glossary/spec-source-adapter.md)
   turns a change into units.
 - **The adapters live in plumb.** plow already depends on plumb, and review needs the same spec
@@ -26,8 +26,10 @@ themselves and let an agent write the code; some want a person to take one unit 
   become protected paths.
 - **With no spec tool at all**, a team uses plow's issue template: what is needed, done when, where
   to look, what not to touch, and an optional check (a command or a test that fails now). plow
-  guarantees what the task gives it: text alone gets a draft merge request; acceptance criteria add
-  a model review, point by point; a failing test or command is the strongest gate.
+  guarantees what the task gives it: text alone gets a draft pull request; acceptance criteria add
+  a model review, point by point; a failing test or command is the strongest gate. plow reads the
+  issue through its tracker port; where a team has no tracker, this source is off
+  ([0015](0015-one-api-over-code-hosts-and-cis.md)).
 - **A person can do any stage.** The stages are source, plan, tests, implement, verify and review,
   and each names who does it: a tool, an agent, a person, or nobody. A person brings the artifact
   through the provide step, and it passes the same checks as an agent's. Every artifact carries its

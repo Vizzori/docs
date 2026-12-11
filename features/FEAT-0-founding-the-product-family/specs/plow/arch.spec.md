@@ -400,7 +400,7 @@ is checked after every merge.
 - When the team turned plow merge on, the reconciliation SHALL run for every merge.
 - A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot. A thread whose resolver the code host cannot name SHALL count as not resolved, which is a mismatch (PLOW-CAPABILITIES).
 - On a mismatch, the core SHALL call a person and pause plow merge for the team until a person resolves it, and the bot-applier SHALL open an issue through the tracker port, or, with no tracker configured, write the mismatch into a comment on the pull request with the `needs-human` marker (PLOW-PORT-TRACKER). For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert pull request, through the code host port's `openRevertPullRequest`; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert.
-- plow SHALL never merge a revert pull request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-merge-request-a-person-merges.md).
+- plow SHALL never merge a revert pull request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-pull-request-a-person-merges.md).
 
 Covers: svc_plow.reconciler, plow -> codeHost
 

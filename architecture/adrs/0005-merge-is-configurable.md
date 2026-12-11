@@ -9,8 +9,9 @@ Some teams want every merge to stay a person's act. Others want small, well-test
 without waiting. Making merge an invariant either way would be wrong for one of them.
 
 What must hold for everyone is narrower. Approval is how a person accepts a change, and it is the
-control that GitLab's branch protection and approval rules enforce. A tool that could approve, or
-could change those rules, would remove the control it is supposed to sit behind.
+control that the code host's branch protection and approval policy enforce, where the host enforces
+them. A tool that could approve, or could change that protection or policy, would remove the
+control it is supposed to sit behind.
 
 ## Decision
 
@@ -19,24 +20,35 @@ could change those rules, would remove the control it is supposed to sit behind.
 - **Shadow first.** Turned on, plow merge starts in shadow mode: plow only records whether it would
   have merged, next to what the person did. The team switches it fully on when it is satisfied with
   the match.
-- **Stricter conditions than opening a merge request.** plow merges only with a test check or a
+- **Stricter conditions than opening a pull request.** plow merges only with a test check or a
   check command (never without one), only files from an allowlist of paths, only within a size cap,
   and only with plumb's verdict at or above a set level.
-- **Through the GitLab merge application programming interface (API) with the verdict's commit hash (SHA).** An extra commit on the
-  branch and GitLab refuses the merge.
-- **GitLab stays the outer switch.** Required approvals still wait for people, and a bot without the
-  merge right on the branch merges nothing.
-- **plow never approves a merge request, and never changes branch protection or approval rules.**
-  This holds whether plow merge is on or off. It is the `no-approval` obligation.
+- **Through the code host's merge at an expected head, with the verdict's commit hash (SHA).** The
+  host compares the pull request's head with that SHA and merges in one step, so an extra commit on
+  the branch and the host refuses the merge.
+- **The code host's approval policy stays the outer switch where the host enforces it.** There,
+  required approvals still wait for people, and a bot without the right to merge on the branch
+  merges nothing. plow's own floor holds whatever the host enforces: approvals from people who
+  neither requested the task nor are bots.
+- **Without a capability a guarantee needs, plow merge is off.** plow merge can be on only where the
+  platform adapter declares a merge at an expected head (`merge_at_head`), approvals the host
+  enforces for the repository (`approvals_enforced`), and a CI identity of the strong tier
+  (`identity_tier`). Where one is missing, or the adapter cannot confirm it, plow merge is off and a
+  person merges ([0011](0011-fail-closed.md)). [0015](0015-one-api-over-code-hosts-and-cis.md)
+  changed this decision: the host was the outer switch everywhere, and on some hosts and plans
+  approvals do not block a merge.
+- **plow never approves a pull request, and never changes branch protection or an approval
+  policy.** This holds whether plow merge is on or off. It is the `no-approval` obligation.
 - **Reconciliation after merge is mandatory when plow merge is on.** The post-merge reconciler
   compares each merge with the recorded verdict and review, and calls a person on a mismatch.
 
 ## Consequences
 
 - "Merge" is a step like the others ([0004](0004-driver-sets-step-order.md)): the `mergeTask`
-  operation refuses unless the team turned plow merge on.
-- The bot-applier's GitLab identity gets the merge right only in projects whose team turned plow
-  merge on, and it is never an approver.
+  operation refuses unless the team turned plow merge on, and refuses with the code
+  `capability_missing`, naming the capability, when one it needs is missing for the repository.
+- The bot-applier's identity on the code host gets the right to merge only in repositories whose
+  team turned plow merge on; it never approves and is never a counted approver.
 - On a mismatch of the merge itself, and after a failed metrics gate, the bot-applier opens a
-  revert merge request that plow never merges; a person merges or closes it (FEAT-0's decision
+  revert pull request that plow never merges; a person merges or closes it (FEAT-0's decision
   0010, which answers OQ-16).

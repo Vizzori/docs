@@ -6,8 +6,8 @@ Date: 2026-12-11
 ## Context
 
 An attempt's patch is untrusted output ([0008](0008-attempt-in-disposable-vm.md)). Once it is
-pushed, it can trigger the target project's continuous integration (CI) pipelines, which run with that project's rights. A
-patch that edits the CI config, weakens a test, hides an instruction in invisible characters or
+pushed, it can start the target repository's continuous integration (CI) runs, which act with that repository's rights. A
+patch that edits the CI definition, weakens a test, hides an instruction in invisible characters or
 carries a secret does its harm at push time, before any person reviews it.
 
 Review by a model, and by a person, comes later and is advisory. It cannot be the barrier.
@@ -36,25 +36,27 @@ The validate step runs before any push, in plow's validator, outside the attempt
 Beside plumb's checks, the validate step scans the patched tree before any push: static application
 security testing (SAST), a secret search that decodes base64 and hex, and software composition
 analysis (SCA). A finding refuses the patch like a failed check. The same scanners stay blocking
-gates in the target project's own pipeline, and their rules and suppression files are protected
+gates in the target repository's own CI, and their rules and suppression files are protected
 paths.
 
-A **protected path** is one a patch may not touch. The list covers at least: CI configuration and
-the files it includes; CODEOWNERS; scripts that CI calls; dependency manifests and lock files;
+A **protected path** is one a patch may not touch. The list covers at least: the CI definition and
+every file it includes, as the CI adapter lists them for the repository's CI (for a CI whose
+adapter publishes no such list, every patch is refused); CODEOWNERS, wherever the code host reads
+it; scripts that CI calls; dependency manifests and lock files;
 existing tests and test configuration; Dockerfiles and Git hooks; scanner configuration and
 suppression files; agent instruction files and folders; plumb rule files and `loam.json`; spec
 folders (`.kiro/`, `openspec/`, `specs/`, `.specify/`, and a loam docs repo); generated Gherkin;
 plow's own config files; and any path the team adds.
 
-"plumb level 0" is a cheap-model review that plumb runs on every merge request. It is **not** the
+"plumb level 0" is a cheap-model review that plumb runs on every pull request. It is **not** the
 model-free checks, and the two are kept apart: the model-free checks block, level 0 advises.
 
 ## Consequences
 
-- Two obligations point here. `verdict-before-push`: nothing reaches a target project before the
+- Two obligations point here. `verdict-before-push`: nothing reaches a target repository before the
   validator has checked the patch and a verdict bound to its digest is signed. `protected-paths`: a
   patch touching a protected path is refused.
 - An agent cannot rewrite its own task, its acceptance criteria, or the tests that judge it.
 - A change that legitimately needs a protected path is made by a person.
-- The model-free checks are plumb's, so the same checks run in a team pipeline without plow. Only
+- The model-free checks are plumb's, so the same checks run in a team's CI without plow. Only
   plow's core signs a verdict, though; a check run elsewhere is advisory.
