@@ -1,0 +1,31 @@
+// sluice: plow revokes an attempt key while one of its streams is still in flight. The key stops at
+// once, the stream is closed and charged what was metered (the default of OQ-20 in FEAT-0's
+// intent), and what the key has not spent goes back to the team once nothing is in flight.
+
+specification {
+  tag req-SLUICE-REVOKE
+}
+
+views {
+  dynamic view uc_sluice_revoke_stream {
+    #req-SLUICE-REVOKE
+    title 'Flows / sluice: a key revoked during a stream'
+
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request with stream set to true, with the attempt key'
+    svc_sluice.core -> svc_sluice.store 'reserves input plus max_tokens against the key and the team'
+    svc_sluice.core -> llm 'sends the request with the team provider key'
+    svc_sluice.core <- llm 'the stream, metered event by event'
+    svc_sluice.edge <- svc_sluice.core 'the events, as they arrive'
+    svc_plow -> svc_sluice 'revokeAttemptKey: the attempt, because its task stopped or its job ended'
+    svc_sluice.core -> svc_sluice.store 'marks the key revoked, and the call in the admin log'
+    svc_plow <- svc_sluice 'revokeAttemptKey: 204, revoked'
+    svc_sluice.core -> llm 'closes the provider stream'
+    svc_sluice.edge <- svc_sluice.core 'the stream ends'
+    svc_sluice.core -> svc_sluice.store 'settles the request at no less than was metered, or keeps it reserved until it is settled or swept'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: the next request with the revoked key'
+    svc_sluice.edge <- svc_sluice.core '401 key_invalid: final'
+    svc_sluice.core -> svc_sluice.store 'nothing of the key is in flight: returns what it did not spend to the team, and marks its spend final'
+    svc_plow -> svc_sluice 'getAttemptSpend: the attempt'
+    svc_plow <- svc_sluice 'getAttemptSpend: the metered spend, final, which plow charges to the task'
+  }
+}
