@@ -57,5 +57,6 @@ be trusted gets a one-time ticket from the core instead
 - A team's process is configuration, not code. plow's core must handle calls in any order and
   refuse the ones whose preconditions fail, with a reason a person can act on.
 - Waiting for a person costs nothing: money is reserved per attempt, never per task.
-- Without the daemon, the team's pipeline must call `reconcileMerge` after a merge, and `/plow`
-  commands are not available (open questions OQ-10 and OQ-11 in FEAT-0).
+- Without the daemon, a scheduled `sweepProject` reconciles merges and applies `/plow` commands and
+  plow labels, a sweep interval later, and a pipeline may still call `reconcileMerge` after a merge
+  (FEAT-0's decision 0011, which answers OQ-10 and OQ-11).

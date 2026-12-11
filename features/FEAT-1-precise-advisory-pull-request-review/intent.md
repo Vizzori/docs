@@ -150,6 +150,5 @@ closes a question FEAT-0's intent asked plumb's owner, named beside it.
 
 The family leaves more questions that touch plumb open, in FEAT-0's intent: OQ-5 (how review levels
 0 to 2 map onto this feature's depth and area audit), OQ-6 (how sluice gives plumb's CLI a key, and
-to which jobs), OQ-27 (which loam commands the loam adapter runs), OQ-28 (the plow owner's: whether
-the loam adapter checks the version of loam's envelope) and OQ-30 (what plow reads from `getReview` as plumb's verdict
+to which jobs), OQ-27 (which loam commands the loam adapter runs) and OQ-30 (what plow reads from `getReview` as plumb's verdict
 and its "uncertain" flag). This feature does not decide them.

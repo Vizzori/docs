@@ -9,10 +9,11 @@ views {
   dynamic view flow_budget {
     #obl-fail-closed
     title 'Family flows / 7 · Budget fails closed'
-    description 'plow sets a team budget in sluice; each model request of an attempt reserves before it is sent; an exhausted budget is refused and not retried; plow reads what the attempt spent'
+    description 'plow sets a team budget in sluice; registering an attempt reserves its whole key budget before its pipeline starts; each model request of an attempt reserves before it is sent; an exhausted budget is refused and not retried; plow reads what the attempt spent'
 
     svc_plow -> svc_sluice 'putTeam: sets the team budget, its models and its limits'
     teamCi -> svc_plow 'createAttempt: starts an attempt; plow checks the task budget and the team daily ceiling first'
+    svc_plow -> svc_sluice 'registerAttempt: before the pipeline starts, reserves the whole attempt key budget from the team monthly budget; on 422 budget_exceeded, 503 or no answer plow records no attempt and starts no pipeline'
     svc_plow -> svc_sluice 'createMessage: reserves budget before sending; 422 budget_exceeded when none is left, 503 when the store is down'
     svc_plow -> svc_sluice 'getAttemptSpend: reads what the attempt key spent, as metered by sluice'
   }

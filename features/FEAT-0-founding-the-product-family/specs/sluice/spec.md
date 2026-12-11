@@ -37,7 +37,9 @@ managed through an admin application programming interface (API) on a separate l
 only client is plow. sluice also has users without plow, such as plumb run from a team's own
 pipeline, but every caller still comes through one of the two edges with a key the key broker
 issued. How such callers get keys and teams without plow is open (OQ-6 and OQ-23 in
-[FEAT-0's intent](../../intent.md)).
+[FEAT-0's intent](../../intent.md)). plumb has settled its side of OQ-6: its command-line interface
+(CLI) in a team pipeline never uses the trusted edge, and asks sluice for a short-lived key for its
+job. How sluice issues that key, and which of those jobs its claim policy admits, is still OQ-6.
 
 A deployment sets a few values that no decision fixes yet; until OQ-33 is answered sluice builds
 these defaults: the largest request body is 32 MiB, a team's month turns at midnight UTC on the

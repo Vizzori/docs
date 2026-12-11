@@ -274,7 +274,7 @@ and the invariants live in the core. See
 - The client, which is the steps CLI and HTTP client and the optional daemon, SHALL hold no right of its own: no signing key, no bot token and no provider key.
 - The driver SHALL set which [steps](../../glossary/step.md) run and in what order: the team's CI pipeline, a Jenkinsfile, a cron script, or the daemon.
 - The stage limits, the no-progress check and the team's daily ceiling SHALL be preconditions in the core, so that a team cannot bypass them by changing its pipeline.
-- A cron script with no CI identity SHALL call only unprivileged steps, through a service account with no more rights than those steps, and its attempts SHALL get keys only through one-time tickets.
+- A cron script with no CI identity SHALL call only unprivileged steps, through a service account with no more rights than those steps, and its attempts SHALL get keys as every attempt does: registered with the gateway before their pipeline starts and bound to their job in the attempts project (PLOW-BUDGETS).
 - The same steps SHALL work with and without the daemon, which SHALL be a switch in the core's deployment. Without the daemon, a scheduled call of the [sweep](../../glossary/sweep.md) SHALL stand in for webhooks and timers; see [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md).
 - When a label or a comment restarts a team's pipeline, the core SHALL check through the GitLab API who set it and whether that person has the right.
 - The core SHALL start each attempt's pipeline through a launcher account that holds a role in the attempts project only, and SHALL restart a team's pipeline through a pipeline account that holds no Maintainer role in the target project. Neither account SHALL write code, merge requests, comments or labels; those stay with the bot-applier.
@@ -399,7 +399,7 @@ The model gateway can change without changing the core. See
 - plow SHALL reach the model gateway's admin side only through one thin adapter with five calls: create or update a team; register an attempt, which reserves its key budget before its pipeline starts and binds its job once the pipeline exists; issue a one-time ticket, for a caller with no CI identity; read an attempt's spend; and revoke an attempt key.
 - The gateway SHALL reserve an attempt's full key budget when plow registers the attempt, and SHALL issue the key only to the job plow bound to it; no reservation, no key.
 - The config resolver SHALL create and update each team on the gateway, with its budget, models and limits, from the config.
-- The core SHALL read each attempt's spend from the gateway after the attempt, and SHALL revoke the attempt's key when the task stops.
+- The core SHALL revoke an attempt's key when the attempt's job ends or its task stops, and SHALL then read the attempt's spend from the gateway.
 - The LiteLLM pilot bridge and sluice SHALL be two implementations of that adapter, and the same contract tests SHALL run against both.
 - plow's core SHALL hold no provider key.
 
@@ -423,7 +423,7 @@ Covers: plow -> sluice
 - **Then** both pass the same tests
 
 #### Scenario: A team's limits come from the config
-- **Given** a team whose config sets its models and its daily limits
+- **Given** a team whose config sets its monthly budget, its models and its limits
 - **When** the config resolver applies the config
 - **Then** the gateway holds a team with exactly those models and limits
 

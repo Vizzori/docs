@@ -23,7 +23,7 @@ There are exactly five repositories:
 | Repository | What it is | What it ships |
 |---|---|---|
 | loam | Keeps a system's design as checked plain files in one docs repo. One possible task source, never a required one | a command-line tool (CLI) on npm |
-| plumb | Judges one change, from a person or an agent, with or without plow: model-free checks, model review, spec-source adapters | a CLI, a continuous integration (CI) component, a library, the verdict schema |
+| plumb | Judges one change, from a person or an agent, with or without plow: model-free checks, model review, spec-source adapters | a review service, a CLI, a continuous integration (CI) component, a library, the verdict schema |
 | sluice | The narrow model gateway: no key in CI or with people, a budget per team and per job, metering | one image, with compose and Helm packaging |
 | plow | Takes a task from any spec source to a merge request, and to a merge when the team allows it | the core, daemon and agent images, Helm and compose for the core, the steps CLI and CI components, all of one version |
 | docs | This repository: the blueprint of the whole family, kept as a loam docs repo | nothing; nobody installs it, and loam runs in its CI |

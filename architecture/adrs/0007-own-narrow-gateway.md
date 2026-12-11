@@ -29,7 +29,7 @@ adds the work of carrying the fork.
   forked as a base, and carries at most two emergency patches. Before it serves a
   pilot it passes the same gateway test suite that sluice must pass.
 - **Bridge and sluice are two adapters behind one thin application programming interface (API).** plow sees the gateway only through
-  its adapter: issue, revoke and read the spend of a key; create and update a team. Changing the
+  its adapter: register an attempt or issue its one-time ticket, read the spend of its key and revoke it; create and update a team. Changing the
   gateway changes one adapter, not plow.
 - **Kill criterion for the bridge:** it is switched off once sluice passes a canary. One team moves
   to sluice first, and its metered spend is reconciled with the provider's billing every day; when

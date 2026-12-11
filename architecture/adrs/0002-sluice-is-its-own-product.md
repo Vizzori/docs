@@ -22,13 +22,13 @@ corner of a larger one.
 - sluice is a separate product with its own repository from the first day. It depends on nothing
   else in the family.
 - plow's core holds no model provider key. Every model call from plow, from an attempt or from the
-  validator goes through sluice, and so does plumb's when it runs with plow (FEAT-0's open
-  question OQ-1 records where FEAT-1 differs).
+  validator goes through sluice, and so does plumb's: FEAT-1 gives plumb no provider key and no
+  way to a model but sluice (its Q18, which answers FEAT-0's open question OQ-1).
 - plow's core stays inside plow's repository and is sealed there
   ([0003](0003-plow-core-sealed.md)), because it has no users without plow.
 - The contract between plow and sluice is narrow: the three model request formats passed through
-  unchanged, and an admin interface for teams, one-time tickets, the spend of one attempt and
-  revoking an attempt's key. plow sees the gateway only through a thin adapter over that contract.
+  unchanged, and an admin interface for teams, attempt registrations and their one-time tickets, the spend of
+  one attempt and revoking an attempt's key. plow sees the gateway only through a thin adapter over that contract.
 
 ## Consequences
 

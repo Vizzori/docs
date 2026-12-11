@@ -37,5 +37,6 @@ could change those rules, would remove the control it is supposed to sit behind.
   operation refuses unless the team turned plow merge on.
 - The bot-applier's GitLab identity gets the merge right only in projects whose team turned plow
   merge on, and it is never an approver.
-- Whether the reconciler itself opens a revert merge request on a mismatch is open (OQ-16 in
-  FEAT-0).
+- On a mismatch of the merge itself, and after a failed metrics gate, the bot-applier opens a
+  revert merge request that plow never merges; a person merges or closes it (FEAT-0's decision
+  0010, which answers OQ-16).

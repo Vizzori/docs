@@ -10,5 +10,11 @@ never by what an attempt changes. A task has one branch and one merge request, a
 all its [attempts](attempt.md), and a record of every [step](step.md) in plow's
 [journal](journal.md).
 
-A task whose source changed after intake is stale and is split again. A task stops when an attempt
-repeats the previous one, when its budget or deadline runs out, or when it needs a person.
+A task is judged by what its source said at intake. When its units leave the source before its merge request is merged, it waits for a person (`orphan`); an approved text edited later needs a new approval.
+
+A task is in one of four states: open, [waiting for a person](waiting-for-person.md), stopped or
+done; stopped and done are final. It waits for a person, and spends nothing, when an attempt
+repeats the previous one, when a stage has used its limit of attempts, when its budget runs out,
+or when anything else needs a person; only a person's answer opens it again. It is stopped by a
+person's `/plow stop`, or with a report when its deadline passes. It is done when its merge is
+reconciled as a match and every unit is done.

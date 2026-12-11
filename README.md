@@ -12,7 +12,7 @@ checks that the documents agree with each other.
 |---|---|---|
 | [loam](https://github.com/Vizzori/loam) | A command-line tool (CLI). It keeps a system's design documents in one docs repository and checks that they agree. The documents are C4 architecture models (context, container and component diagrams) written in LikeC4, OpenAPI and AsyncAPI contracts, requirements with Given/When/Then scenarios, obligations, and architecture decision records (ADRs). | Nothing. |
 | [plumb](https://github.com/Vizzori/plumb) | Judges one change: any merge request, written by a person or by an agent. It has model-free checks that plow runs on a patch before it is pushed, model review at three levels (level 0: a cheap model reviews every merge request; levels 1 and 2: a coding agent in a disposable virtual machine looks deeper), and adapters that read a task from where its specification lives. It works without plow. So far it is requirements only, with no code. | loam, run as a process, and sluice's application programming interface (API). Both are optional. |
-| [sluice](https://github.com/Vizzori/sluice) | A narrow gateway to model providers. Provider keys stay in its core, and neither CI jobs nor people hold one. A CI job proves who it is with the identity token its CI issues, and gets model access for one attempt, one run of a coding agent, without ever holding a key. Before every request, sluice reserves its cost from the team's budget, and it refuses the request when the budget cannot be checked. It works without plow. | Nothing. |
+| [sluice](https://github.com/Vizzori/sluice) | A narrow gateway to model providers. Provider keys stay in its core, and neither CI jobs nor people hold one. An attempt, one run of a coding agent, is registered with sluice, and its whole budget reserved, before its CI job can have a key. The job then proves who it is with the identity token its CI issues, and gets model access for that attempt alone, without ever holding a key. Before every request, sluice reserves its cost from the team's budget, and it refuses the request when the budget cannot be checked. It works without plow; who sets up teams and registers attempts where plow is absent is FEAT-0's open question OQ-23. | Nothing. |
 | [plow](https://github.com/Vizzori/plow) | Runs artificial intelligence (AI) coding agents in a team's own GitLab CI. The agent only proposes a patch, from a disposable virtual machine (VM) that holds no key and no write right. Everything else happens outside the VM. plow has four parts: a sealed core (the only part with rights), a client, the agent image, and a metrics gate. | plumb as a library and through its API, sluice's API, and loam through plumb's loam adapter. |
 | [docs](https://github.com/Vizzori/docs) | This repository: the design of the other four. | Nothing. It describes all four and imports none. |
 
@@ -78,9 +78,10 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
    builds on it. Open each feature's `intent.md` first: it says which document to open next, and
    which questions are still open.
 3. Then [services/](services/), the living documents of each product. Today that is loam's baseline
-   in `services/loam/`. It was written from loam's code, read against it claim by claim, and
-   vouched for with `loam vouch`, so `loam validate --service loam` run in loam's repository says
-   when the code moves out from under it.
+   in `services/loam/`, with a requirement for every loam command. It was written from loam's code,
+   read against it claim by claim, and vouched for with `loam vouch`, so
+   `loam validate --service loam` run in loam's repository says when the code moves out from under
+   it.
 4. Then the decisions in [architecture/adrs/](architecture/adrs/), starting with
    [0001, the five repositories](architecture/adrs/0001-five-repositories.md).
 5. Last, [architecture/obligations.yaml](architecture/obligations.yaml): the invariants, each with
@@ -91,15 +92,22 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 
 | Order | Feature | What it brings |
 |---|---|---|
-| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | plumb's review core: a review service with seven bounded contexts, its API, its requirements and five flows. It was written in plumb's repository and imported here unchanged in substance. |
+| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | plumb's review core: a review service with seven bounded contexts, its API, its requirements and five flows. It was first written in plumb's repository and has since been edited here to match the family: plumb reaches models only through sluice and holds no provider key. |
 | 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
 
-FEAT-1 is archived first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
+FEAT-1 comes first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
 (`submitReview` and `getReview`), and both features place plumb on the map.
-`npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same order. Where FEAT-0's family
-design and FEAT-1 disagree, the question is recorded under `## Open questions` in FEAT-0's
-`intent.md`, with the default that is built if nobody answers. FEAT-1 itself is left as plumb's
-owner wrote it.
+`npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same order. FEAT-1 in turn draws
+plumb's way to a model, an edge to sluice, so both features also place sluice on the map. Neither
+archives cleanly alone: an archive rehearsal on a scratch copy measured that archiving FEAT-1 alone
+leaves `landscape.binding-unknown`, an error, for sluice, and archiving FEAT-0 alone leaves the same
+error for plumb, while both together, FEAT-1 first, leave no errors. So the two are archived in one
+change, FEAT-1 first. That order is the default of open question OQ-8 in FEAT-0's `intent.md`,
+which the family owner decides.
+
+FEAT-1's own decisions answer most of the questions FEAT-0 asked plumb's owner. Where FEAT-0's
+family design and FEAT-1 still differ, the question is recorded under `## Open questions` in
+FEAT-0's `intent.md`, with the default that is built if nobody answers.
 
 When a feature is archived it moves to `features/archive/`, and this section changes with it.
 
@@ -117,12 +125,22 @@ While FEAT-1 and FEAT-0 are in flight, it reports these warnings, all expected:
 - `obligation.unapplied`: an obligation counts as applied only once the feature that tags it is
   archived. FEAT-0 tags all seven.
 - `c4-api.op-pending` and `c4.op-ungoverned`, two of each, and one each of
-  `service.no-requirement-delta` and `c4.uncovered`: FEAT-0 calls plumb's `submitReview` and
-  `getReview` and places plumb on the map, while only FEAT-1 defines plumb, its operations and the
-  requirements that govern them. They clear when FEAT-1 is archived.
+  `service.no-requirement-delta` and `c4.uncovered` for plumb: FEAT-0 calls plumb's `submitReview`
+  and `getReview` and places plumb on the map, while only FEAT-1 defines plumb, its operations and
+  the requirements that govern them.
+- One each of `service.no-requirement-delta` and `c4.uncovered` for sluice, the other way round:
+  FEAT-1 draws plumb's edge to sluice and places sluice on the map, while only FEAT-0 writes
+  sluice's requirements (FEAT-1's decision 0001). This set and the one above clear when the two
+  features are archived.
 - `usecase.step-unlinked` and `usecase.step-contested`, two of each: flow hops over calls that have
   no operation, because plumb runs loam as a process and plow runs plumb's checks as a library.
   They stay by design; FEAT-0's decision 0002 explains why.
+- `content.stale`, two: loam's `spec.md` and `arch.spec.md` changed after their last vouch, when a
+  requirement for every command was added. They clear when a person re-reads them
+  (`loam vouch --pack --service loam`) and vouches again.
+- `sources.unverifiable-from-here`, printed after the summary line: loam's baseline names files in
+  loam's repository, which this one does not hold. `loam validate --service loam` run in loam's
+  repository checks them.
 
 To learn what any finding means and how to fix it:
 

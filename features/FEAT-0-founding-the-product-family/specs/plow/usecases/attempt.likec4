@@ -1,7 +1,8 @@
 // plow: one attempt, from the step that starts it to the inputs its VM receives.
 // The core checks the budget, the team ceiling and the progress before it records
-// the attempt; the VM then gets its inputs once, in its preparation phase, and
-// installs dependencies from the mirror without credentials.
+// the attempt, registers it with the gateway before its pipeline starts and binds
+// its job once the pipeline exists; the VM then gets its inputs once, in its
+// preparation phase, and installs dependencies from the mirror without credentials.
 
 specification {
   tag req-PLOW-ATTEMPT
@@ -15,6 +16,9 @@ views {
     svc_plow.client -> svc_plow.core 'createAttempt: kind code for one unit, with the CI job as the idempotency key'
     svc_plow.core -> svc_plow.config 'the profile limits, at the config SHA pinned at intake'
     svc_plow.core -> svc_plow.journal 'checks the task budget, the team daily ceiling and the progress fingerprint, then records the attempt, in one transaction'
+    svc_plow.core -> svc_sluice 'registerAttempt: the team, the attempt key budget and the key lifetime, which is the job timeout; sluice reserves the whole budget before the pipeline starts'
+    svc_plow.core -> gitlab 'starts the attempt pipeline in the attempts project through the launcher account'
+    svc_plow.core -> svc_sluice 'registerAttempt: the same attempt again, bound to its project, pipeline and job, the launching account, its pipeline source and the SHA of its CI configuration'
     svc_plow.client <- svc_plow.core 'createAttempt: 201, the attempt with its key budget'
     svc_plow.image -> svc_plow.inputs 'getAttemptInputs: with the attempt own token, in the preparation phase'
     svc_plow.inputs -> svc_plow.journal 'the attempt is in its preparation phase and has not received its inputs yet'

@@ -34,9 +34,13 @@ provider key, no sluice key, no write right and no GitLab access**.
 - **The attempt's key** is issued by sluice's key broker for one continuous integration (CI) job, after it checks the job's
   OpenID Connect (OIDC) id_token, or a one-time ticket where the CI has no usable id_token. Its
   budget is the smaller of the attempt limit and what is left of the task's budget, and it lives no
-  longer than the job. On the id_token path sluice cannot yet see plow's record of the attempt, so
-  until open question OQ-17 in FEAT-0 is answered, the key there carries the team's attempt budget,
-  which can be more than the task has left.
+  longer than the job. sluice cannot see plow's record of the attempt, so plow registers the
+  attempt before its job can have a key: through `registerAttempt`, naming that budget, the key's
+  lifetime and the CI job, on the id_token path, and through the one-time ticket otherwise. sluice
+  reserves the attempt's whole budget at registration, and on the id_token path the key broker
+  issues a key only for a token that matches the registered job. This is FEAT-0's
+  [decision 0004](../../features/FEAT-0-founding-the-product-family/adrs/0004-attempts-registered-before-keys.md),
+  which answers open question OQ-17 in FEAT-0.
 - **No approvals during an attempt.** Every permission the agent could ask for is decided as allow
   or deny before the attempt starts. A refused action is visible to the agent, which looks for
   another way. An agent that truly lacks something ends the attempt with a "blocked" report, and

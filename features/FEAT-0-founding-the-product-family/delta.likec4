@@ -104,6 +104,11 @@ model {
   }
 
   // ── sluice: the model gateway ────────────────────────────────────────────
+  // This feature designs sluice's interior. FEAT-1 tags sluice too, at the
+  // product level only and with this description word for word, so it can draw
+  // plumb's one way out to models while this feature is still in flight:
+  // whichever feature archives first places the element, and the other finds it
+  // there (FEAT-1's adrs/0001).
   svc_sluice = softwareSystem 'sluice' {
     #FEAT-0
     description 'The narrow model gateway, usable without plow. Holds the model provider keys, so nobody else does; issues a key with a budget for each attempt; reserves budget before every request and refuses when it cannot'
@@ -115,7 +120,7 @@ model {
     }
     trustedEdge = container 'Trusted edge' {
       #FEAT-0
-      description "The same proxy for trusted callers: plumb and plow's validator. Reachable only from plow's core and the trusted project, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
+      description "The same proxy for trusted callers: plumb and plow's validator. Reachable only from plow's core, plumb's review service and the trusted project, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
     }
     broker = container 'Key broker' {
       #FEAT-0
@@ -344,6 +349,10 @@ model {
   svc_plow.image -[calls]-> svc_sluice 'createMessage' {
     #FEAT-0
     metadata { op 'createMessage' }
+  }
+  svc_plow.core -[calls]-> svc_sluice 'registerAttempt' {
+    #FEAT-0
+    metadata { op 'registerAttempt' }
   }
   svc_plow.core -[calls]-> svc_sluice 'getAttemptSpend' {
     #FEAT-0

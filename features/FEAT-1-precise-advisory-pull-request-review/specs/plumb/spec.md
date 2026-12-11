@@ -687,6 +687,6 @@ No team is locked into one model vendor.
 - plumb SHALL hold no model provider key; sluice holds them.
 
 #### Scenario: Different models for proposing and verifying
-- **Given** a configuration that names one provider's model for proposing and a self-hosted model for verifying, both of which sluice offers the project's team
+- **Given** a configuration that names one provider's model for proposing and a self-hosted model for verifying, each offered by sluice to the team the deployment configuration names for its connection profile
 - **When** plumb reviews a change
 - **Then** candidates are proposed by the first model and verified by the self-hosted one

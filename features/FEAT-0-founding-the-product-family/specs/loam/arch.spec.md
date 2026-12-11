@@ -21,13 +21,15 @@ Requirement-ID: LOAM-ARCH-RUN-AS-PROCESS
 plumb and plow reach loam only as a command run over a local checkout, and only to read.
 
 - loam SHALL be reachable by another product only as a process started over a local checkout: its package publishes a command and no library entry point, and it listens on no port (`loam mcp` serves only over its own standard input and output).
-- plumb's loam adapter SHALL run loam with `--json`, and only commands that read. It SHALL NOT run a command that writes a checkout: `init`, `new`, `rebase`, `archive`, `unarchive`, `gherkin`, `vouch`, `seed`, `subsystem`, `views`, `open`, `migrate-openspec`, `mcp` with `--author`, or `verify` with `--record`, `--results` or `--contract-results`. `status`, `tasks` and `validate` are the read commands loam's own spec pins as writing nothing (LOAM-READ-ONLY-CHECKS).
+- plumb's loam adapter SHALL run loam with `--json`, and only commands that read. The commands loam's own spec pins as writing nothing are those LOAM-READ-ONLY-CHECKS names: `validate`, `status`, `tasks`, `show`, `list`, `context`, `delta`, `explore`, `dependencies`, `steps`, `diff`, `gate`, `doctor`, `adopt`, `explain`, `instructions`, `vouch --pack`, `audit-openspec` without `--write-mapping` and `migrate-openspec` without `--apply`, and `mcp` without `--author`, which serves only those. Which of them the adapter runs is plumb's choice (OQ-27 in [FEAT-0's intent](../../intent.md)).
+- The adapter SHALL NOT run a command that writes: `init`, `new`, `rebase`, `archive`, `unarchive`, `gherkin`, `vouch` without `--pack`, `seed`, `subsystem`, `views`, `open`, `audit-openspec` with `--write-mapping`, `migrate-openspec` with `--apply`, `mcp` with `--author`, or `verify` with `--record`, `--results` or `--contract-results`. `archive --dry-run` and `rebase --dry-run` are writers too: each takes the docs lock and can complete an interrupted commit (LOAM-READ-ONLY-CHECKS).
 - plow SHALL reach loam only through plumb's loam adapter, which runs inside plow's process as part of plumb's library; plow has no loam integration of its own.
 - loam SHALL answer only from the files of the checkout it runs in and the docs repo its loam.json names, so a caller that checks out the commit pinned for a task gets the answer for that commit, and the same files give the same answer.
 - A caller SHALL branch on the envelope's `ok`, `error.code`, finding codes and the exit code, never on message text.
 - IF loam answers `ok: false`, or prints anything that is not one JSON object, THEN the caller SHALL treat the call as having no answer, never as an empty one.
 - IF `loam tasks` exits 1 while its envelope says `ok: true` THEN a document it depends on could not be read, and the caller SHALL NOT take the list as complete. (`loam validate` exiting 1 with `ok: true` is an answer: the documents have errors, listed in its findings.)
 - The envelope's `version` SHALL name the loam binary that answered, so a caller can check it is the loam version the version set pinned.
+- plumb's loam adapter SHALL check the envelope's `version` against the loam version the version set pins, and SHALL refuse an envelope that names another version as it refuses output that does not match its schema: the call has no answer (OQ-28 in [FEAT-0's intent](../../intent.md)).
 
 Covers: plumb -> loam, plow -> loam
 
@@ -53,3 +55,9 @@ Covers: plumb -> loam, plow -> loam
 - **Given** a version set that pins one loam version
 - **When** plumb's loam adapter reads any loam envelope
 - **Then** the envelope's `version` names the loam binary that produced it
+
+#### Scenario: An envelope from another loam version is no answer
+- **Given** a version set that pins one loam version, and a loam envelope whose `version` names another
+- **When** plumb's loam adapter reads it
+- **Then** the adapter refuses it as it refuses an envelope that does not match its schema
+- **And** it reports that it got no answer, not an empty one

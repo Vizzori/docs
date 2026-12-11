@@ -173,9 +173,9 @@ specification {
 
 model {
   // ── Outside the family ───────────────────────────────────────────────────
-  // Drawn here rather than in a feature because more than one feature reaches
-  // it: plumb's model gateway in FEAT-1, and sluice's core in the founding
-  // feature. The id `llm` is the one plumb's FEAT-1 already joins to.
+  // Drawn here rather than in a feature, so a feature that reaches it joins to
+  // the id `llm`. Only the founding feature does: sluice's core calls it.
+  // plumb's FEAT-1 reaches a model only through sluice and draws no edge here.
   llm = softwareSystem 'Model provider' {
     #external
     description 'A large language model (LLM) endpoint: a vendor API, a cloud-hosted model, or a model a team serves itself. It bills by tokens. Not part of the family'

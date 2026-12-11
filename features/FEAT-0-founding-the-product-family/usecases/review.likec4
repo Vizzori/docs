@@ -8,8 +8,9 @@
 //
 // The hop to loam runs plumb's loam adapter inside plow's process, a process
 // call with no operation: it is unlinked on purpose. plumb's review service
-// fetches nothing; the units and scenarios reach it in submitReview (the
-// default answer to open question OQ-3 in FEAT-0's intent).
+// fetches nothing; the units and scenarios reach it in submitReview. That is
+// how FEAT-1 answered open question OQ-3 in FEAT-0's intent (FEAT-1's Q20):
+// the adapter runs in the integrator's process, here plow's.
 
 views {
   dynamic view flow_review {
@@ -19,7 +20,7 @@ views {
 
     teamCi -> svc_plow 'reviewChange: asks plow to have the merge request reviewed'
     svc_plow -> svc_loam 'reads the units and scenarios the change claims at the base commit, through plumb loam adapter in its own process'
-    svc_plow -> svc_plumb 'submitReview: the diff, the units and their scenarios, and the rules'
+    svc_plow -> svc_plumb 'submitReview: the diff, and the units and their scenarios as context, for the project whose registered rules plumb applies; no rules are sent'
     svc_plumb -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
     svc_sluice -> llm 'sends the request with the team provider key'
     svc_plow -> svc_plumb 'getReview: reads the result and its uncertain flag from plumb, never from a status check; no result in time raises the review level instead of passing'
