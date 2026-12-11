@@ -43,25 +43,33 @@ replay on stored requests proves it.
 
 ## Scope
 
-One new service, **plumb**: a daemon made of seven bounded contexts — Intake (the contract edge,
-which keeps nothing), Archive, Review engine, Rule registry, Outcomes, Tuning (started only by its
-own scheduler) and Model gateway. Each owns its store, is entered only through its port and left
-only through its own client for each dependency; the model provider is reached only through the
-Model gateway. Its boundary is the
-contract in
+One new service, **plumb**, and the first of what it ships: its review service, a daemon made of
+seven bounded contexts — Intake (the contract edge, which keeps nothing), Archive, Review engine,
+Rule registry, Outcomes, Tuning (started only by its own scheduler) and Model access. Each owns its
+store, is entered only through its port and left only through its own client for each dependency.
+Models are reached only through Model access, which leads only to sluice, the family's model
+gateway; plumb holds no model provider key (Q18). The service's boundary is the contract in
 [specs/plumb/openapi.yaml](specs/plumb/openapi.yaml): review and audit requests in, results out,
 feedback in, rules and the report for maintainers.
+
+plumb's library, command-line tool (CLI) and continuous integration (CI) component, which hold the
+model-free checks and the spec-source adapters, come in a later plumb feature (Q19 to Q21). sluice
+is designed by FEAT-0, the feature that founds the product family; this feature draws it at the
+product level only ([decision 0001](adrs/0001-sluice-placed-by-two-features.md)).
 
 Deliberately out of scope, because they belong to whoever integrates plumb:
 
 - Talking to code hosts — GitHub, GitLab, Bitbucket, Gerrit — and publishing anything there.
-- Gathering context: following links, reading trackers, knowledge bases or specification tools.
+- Gathering context in the review service: following links, reading trackers, knowledge bases or
+  specification tools. plumb's spec-source adapters do that in the integrator's process (Q20).
 - Deciding which human roles exist; plumb takes the role the integrator states.
 - Scheduling: nightly audits are requests the integrator sends.
-- A user interface, a CLI client, and committing fixes on anyone's behalf.
+- A user interface, and committing fixes on anyone's behalf. plumb's CLI comes in a later plumb
+  feature (Q19).
 
 Also out of scope: running the code under review — builds, tests or its linters — and blocking,
-approving or merging anything.
+approving or merging anything. A refusal on plumb's model-free checks is plow's validator's, never
+the review service's (Q21).
 
 ## How to read this feature
 
@@ -78,7 +86,7 @@ finding, an escalation that starts an area audit, and a learned rule earning its
 
 | Business requirement | Kept by | Where |
 |---|---|---|
-| plumb works with any integration and any requirements practice | CONTRACT-REVIEW-REQUEST, CONTRACT-REVIEW-RESULT, CONTRACT-CONTEXT, CONTRACT-FEEDBACK, ARCH-CONTRACT-BOUNDARY | spec.md, openapi.yaml, arch.spec.md |
+| plumb works with any integration and any requirements practice | CONTRACT-REVIEW-REQUEST, CONTRACT-REVIEW-RESULT, CONTRACT-CONTEXT, CONTRACT-FEEDBACK, CONTRACT-REFUSALS, ARCH-CONTRACT-BOUNDARY | spec.md, openapi.yaml, arch.spec.md |
 | Each project reviews by its own rules, and a change cannot rewrite them | RULES-LAYERS, RULES-CONVENTIONS, RULES-REGISTERED-ONLY, RULES-CITED, ARCH-RULE-RESOLUTION | spec.md, arch.spec.md |
 | Every number in plumb's behaviour is configurable | RULES-PARAMETERS | spec.md |
 | Each part of plumb owns its data and is reached only through its port | ARCH-CONTRACT-BOUNDARY, ARCH-DATA-OWNERSHIP, ARCH-PORTS-ONLY | arch.spec.md |
@@ -104,7 +112,7 @@ written into the requirements, the contract or the model named beside it.
 |---|---|---|
 | Q1 | PostgreSQL with one schema per context, each read and written only through its own repository's database role; snapshot file blobs in object storage that only Archive reaches | ARCH-DATA-OWNERSHIP; `archive.blobs` |
 | Q2 | Results are fetched, and a fetch may wait up to 60 seconds (long polling). plumb never calls an integrator back; webhooks, if ever needed, come as a Notifier context of their own | CONTRACT-REVIEW-RESULT; `wait` in openapi.yaml |
-| Q3 | A snapshot is a manifest of paths and content digests, and each file is uploaded once (`putSnapshot`, `uploadBlob`). Requests, manifests and feedback are kept for good; a blob is removed only when no pinned replay request references it and it is older than 90 days | CONTRACT-REVIEW-REQUEST, ARCH-IMMUTABLE-RECORDS |
+| Q3 | A snapshot is a manifest of paths and content digests, and each file is uploaded once (`putSnapshot`, `uploadBlob`). Requests, manifests and feedback are kept for good; a blob is removed only when no pinned replay request references it and it is older than the retention period the deployment configures | CONTRACT-REVIEW-REQUEST, ARCH-IMMUTABLE-RECORDS |
 | Q4 | The verifier uses a model of a different provider family than the proposer; a verdict below 0.7 confidence gets a second sample and both must confirm. Calibration on outcomes follows once about 200 outcomes per project exist | REVIEW-VERIFIED |
 | Q5 | Expert starting weights as parameters — public symbols 0.3, cross-cutting code 0.3, dependency manifests 0.2, modules touched 0.15, size 0.05, declared architecture 0.3; a dependency the code adds and a C4 delta in the context does not declare is a hard trigger; per-project calibration after about 200 decisions | DEPTH-CONFIDENCE, LEARN-DEPTH-CALIBRATION |
 | Q6 | The architecture components the context names for the changed paths and their neighbours; otherwise the changed symbols and their callers to depth 2, found by parsing; otherwise top-level modules and their importers | AUDIT-ON-ESCALATION |
@@ -116,11 +124,32 @@ written into the requirements, the contract or the model named beside it.
 | Q12 | One daemon per organization; every record carries its organization and project, so a multi-tenant daemon later is a migration, not a rewrite | ARCH-PROJECT-ISOLATION |
 | Q13 | Never in plumb. Requiring an acknowledgement of critical or high findings before merge is the integrator's policy, fed by plumb's severities | REVIEW-ADVISORY |
 | Q15 | Keys live in the daemon's deployment secrets as hashes only, with up to two active keys per role and project for rotation without downtime; short-lived OIDC tokens from CI come later, as a feature of their own | ARCH-CONTRACT-BOUNDARY |
-| Q16 | The gateway's deployment configuration defines each connection profile as an endpoint and a reference to a secret (a vault or a cloud secret manager) that the gateway resolves itself; a project only names a profile | ARCH-SINGLE-EGRESS, MODEL-CHOICE |
+| Q16 | Model access's deployment configuration defines each connection profile as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, kept in a vault or a cloud secret manager; a project only names a profile. Until 2026-12-11 a profile named a provider endpoint and its secret; Q18 replaced that | ARCH-SINGLE-EGRESS, MODEL-CHOICE |
 | Q17 | Learning splits into Outcomes (per event) and Tuning (on schedule, entered only by its scheduler); Tuning pulls reported misses from Outcomes, so the dependencies stay acyclic | `outcomes`, `tuning` in delta.likec4; ARCH-PORTS-ONLY, ARCH-LEARNING-PIPELINE |
+
+Answered on 2026-12-11, to bring plumb in line with the product family that FEAT-0 founds. Each one
+closes a question FEAT-0's intent asked plumb's owner, named beside it.
+
+| ID | Decision | Applied in |
+|---|---|---|
+| Q14 | TypeScript on Node.js 22 or newer, like loam. plumb ships a library that plow loads in its own process ([decision 0014](../../architecture/adrs/0014-dependency-direction.md)), so the review service and the library share one stack | all requirements; FEAT-0's OQ-32 |
+| Q18 | In this feature, sluice is plumb's only way to a model, and plumb holds no model provider key: every model call in the family passes the gateway that holds those keys ([decision 0002](../../architecture/adrs/0002-sluice-is-its-own-product.md), [decision 0007](../../architecture/adrs/0007-own-narrow-gateway.md)). The Model gateway context becomes Model access: its profile router resolves a connection profile, and its sluice client, the only code that opens a connection out, reaches only sluice's trusted edge. Retries follow sluice's answers: a rate limit after its `Retry-After`, a server error with backoff, a spent budget never. plumb where no sluice is installed is Q24 | ARCH-SINGLE-EGRESS, ARCH-LIMITS-AT-GATEWAY, ARCH-GATEWAY-RETRIES, MODEL-CHOICE, REVIEW-FAIL-LOUD; `gateway` in delta.likec4; FEAT-0's OQ-1 |
+| Q19 | plumb ships this review service with its API, as FEAT-0's description of plumb says, and also the library, CLI, CI component and verdict schema that [decision 0001](../../architecture/adrs/0001-five-repositories.md) lists. The library and the CLI hold the model-free checks and the spec-source adapters, and come in a later plumb feature; this feature designs the review service only. What the verdict holds is FEAT-0's OQ-30, still open | Scope; `svc_plumb` in delta.likec4; FEAT-0's OQ-2 |
+| Q20 | The spec-source adapters, the loam adapter among them, run in the integrator's process: in plow, or in plumb's CLI in a team pipeline. The review service still fetches nothing: the units and their scenarios reach it as context in `submitReview` ([decision 0006](../../architecture/adrs/0006-plow-works-without-loam.md), [decision 0014](../../architecture/adrs/0014-dependency-direction.md)) | CONTRACT-CONTEXT; FEAT-0's OQ-3 |
+| Q21 | The model-free checks live in plumb's library beside the adapters and run in the integrator's process. A refusal on them is plow's validator's, never plumb's: the review service stays advisory and blocks nothing ([decision 0006](../../architecture/adrs/0006-plow-works-without-loam.md)) | REVIEW-ADVISORY; FEAT-0's OQ-4 |
+| Q22 | A connection profile names one of the three request formats sluice passes through ([decision 0002](../../architecture/adrs/0002-sluice-is-its-own-product.md)); FEAT-0's flows draw the Messages format | MODEL-CHOICE; `ModelChoice` in openapi.yaml; FEAT-0's OQ-12 |
+| Q23 | The review service holds a client certificate that sluice's trusted edge accepts, and uses it for every review whoever its integrator is: an integrator reaches a model only through the review contract, never with a prompt of its own. plumb's CLI run in a team pipeline is not a trusted caller: it never reaches the trusted edge, holds no provider key, asks sluice for a short-lived key for its job, and gives an advisory result that is never a validate verdict. How sluice issues that key, and to which jobs, is sluice's to decide (FEAT-0's OQ-6) | ARCH-SINGLE-EGRESS; plumb's side of FEAT-0's OQ-6 |
 
 ## Open questions
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
-| Q14 | Which language and runtime is plumb written in? TypeScript keeps one stack with loam and the best model SDKs; Java 21+ carries the owner's own layering rules and ArchUnit tests over unchanged | all requirements | ybotok | TypeScript on Node.js 22 or newer, like loam |
+| Q24 | Can plumb reach a model where no sluice is installed? [Decision 0014](../../architecture/adrs/0014-dependency-direction.md) makes sluice an optional dependency of plumb, and [decision 0001](../../architecture/adrs/0001-five-repositories.md) says plumb with sluice gives model review with no key in CI | plumb without sluice | plumb owner | not in this feature, which reaches models only through sluice; a deployment without sluice gets model review from a later plumb feature, which may bring back a provider connection of plumb's own, as Q16 first had it |
+| Q25 | Which sluice team pays for a project's model requests? sluice takes the paying team from the `Sluice-Team` header, and plumb knows organizations and projects, not teams. A sluice team holds one provider key, so Q4's verifier from another provider family needs a second team | ARCH-SINGLE-EGRESS, REVIEW-VERIFIED | plumb owner | the deployment configuration of Model access names the paying team for each project and connection profile; nothing in a request can change it |
+| Q26 | sluice passes through only the three request formats, with no embeddings route, so the `embed` step has no way to a model. Where do the embeddings of Q8's second stage come from: a route sluice adds, or an embedding model plumb runs itself, opening no connection? | LEARN-RULE-CANDIDATES; the `embed` step of MODEL-CHOICE | plumb owner, sluice owner | until one exists, rule candidates are grouped by Q8's first, deterministic stage only |
+
+The family leaves more questions that touch plumb open, in FEAT-0's intent: OQ-5 (how review levels
+0 to 2 map onto this feature's depth and area audit), OQ-6 (how sluice gives plumb's CLI a key, and
+to which jobs), OQ-27 (which loam commands the loam adapter runs), OQ-28 (the plow owner's: whether
+the loam adapter checks the version of loam's envelope) and OQ-30 (what plow reads from `getReview` as plumb's verdict
+and its "uncertain" flag). This feature does not decide them.

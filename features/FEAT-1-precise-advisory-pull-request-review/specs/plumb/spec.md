@@ -6,10 +6,13 @@ owner: ybotok
 
 ## Purpose
 
-plumb is a review core that runs as a daemon. Something else — an integrator such as a CI job, a
-bot or a platform app — gathers the code of a change and whatever requirements describe it, sends
-plumb one complete review package, and shows the result where the team works. plumb knows no code
-host, tracker or knowledge base, follows no link and publishes nothing.
+plumb's review service is a review core that runs as a daemon; in this document, plumb means that
+service. Something else — an integrator such as plow, a CI job, a bot or a platform app — gathers
+the code of a change and whatever requirements describe it, sends plumb one complete review package,
+and shows the result where the team works. plumb knows no code host, tracker or knowledge base,
+follows no link and publishes nothing; plumb's spec-source adapters, which read requirements, run
+in the integrator's process as a library, and come in a later plumb feature. plumb reaches models
+only through sluice, the family's model gateway, and holds no model provider key.
 
 From each package plumb returns only findings it has verified: every one names the changed lines, a
 concrete way the code fails and the evidence it checked. It reviews by the rules a project
@@ -59,7 +62,7 @@ plumb answers; the integrator decides what to show and where.
 - **Given** a review that completed with two findings
 - **When** the integrator fetches the result
 - **Then** the result holds both findings with their locations
-- **And** plumb has opened no connection except to the model provider
+- **And** plumb has opened no connection except to sluice
 
 ### Requirement: Context is any text with a source
 Requirement-ID: CONTRACT-CONTEXT
@@ -91,6 +94,46 @@ What happened after a review reaches plumb only through the integrator.
 - **Given** a finding identifier that plumb never returned for the project
 - **When** the integrator sends a reply event for it
 - **Then** plumb refuses the event with the error code for an unknown finding
+
+### Requirement: Every refusal has the status the contract names
+Requirement-ID: CONTRACT-REFUSALS
+Operations: uploadBlob, putSnapshot, submitReview, getReview, getChange, postFeedback, submitAudit, getAudit, putRulePack, putProjectConfig, listRules, decideRule, listConfigurations, activateConfiguration, getReport
+
+An integrator or a maintainer tells every refusal apart by its status, and a refused call changes
+nothing.
+
+- plumb SHALL answer 401 to a call with no key, with a key it does not know, with a key of a role the operation does not take, or with another project's key on a project's path.
+- plumb SHALL answer 400 to a message the published contract does not accept, and its error SHALL name the rule the message broke.
+- plumb SHALL answer 404 when a call names a review, an audit, a change, a rule or a configuration version that does not exist for the calling project.
+- plumb SHALL answer 409 when a call conflicts with what plumb holds: a snapshot whose files are not all uploaded, a rule pack version already published with other content, or a decision on a rule that is not waiting for one.
+- A refused call SHALL change no review, rule, configuration or outcome.
+
+#### Scenario: A refused call has its status and changes nothing
+- **Given** <case>
+- **When** the caller sends <operation>
+- **Then** plumb answers <status>
+- **And** no review, rule, configuration or outcome changes
+
+| case | operation | status |
+|---|---|---|
+| a call with no key | submitReview | 401 |
+| the project's integration key where a maintainer key is needed | putProjectConfig | 401 |
+| a project key where an organization key is needed | putRulePack | 401 |
+| project B's integration key on project A's path | getChange | 401 |
+| a review request that names no change | submitReview | 400 |
+| a file whose content does not hash to its digest | uploadBlob | 400 |
+| a feedback event about a finding plumb never returned for the project | postFeedback | 400 |
+| a rule decision that is neither accept nor reject | decideRule | 400 |
+| a report window of zero days | getReport | 400 |
+| a rule status filter the contract does not list | listRules | 400 |
+| a review of another project, fetched with project B's key | getReview | 404 |
+| an audit that does not exist for the project | getAudit | 404 |
+| a change plumb never reviewed for the project | getChange | 404 |
+| a rule that does not exist for the project | decideRule | 404 |
+| a configuration version the project never registered | activateConfiguration | 404 |
+| a snapshot manifest that names a file not yet uploaded | putSnapshot | 409 |
+| a rule pack version already published with other content | putRulePack | 409 |
+| a decision on a rule that is not waiting for one | decideRule | 409 |
 
 ### Requirement: Rules come in layers, and the nearest wins
 Requirement-ID: RULES-LAYERS
@@ -303,14 +346,14 @@ Requirement-ID: REVIEW-FAIL-LOUD
 
 A missing review must never look like a clean one.
 
-- When a review cannot complete — the model provider fails or refuses on quota, or a limit is reached before verification — plumb SHALL set the status to not completed and name the reason.
+- When a review cannot complete — sluice refuses a model request (a spent budget, a caller it does not accept, a budget store it cannot reach), the model provider behind sluice fails, or a limit is reached before verification — plumb SHALL set the status to not completed and name the reason.
 - plumb SHALL NOT report a review as completed unless its result is stored.
 
-#### Scenario: A quota error is visible
-- **Given** the model provider rejects plumb's requests because a quota is exhausted
+#### Scenario: A spent budget is visible
+- **Given** sluice refuses plumb's requests with `budget_exceeded` because the team's budget is spent
 - **When** plumb reviews a change
 - **Then** the result's status is not completed
-- **And** the reason names the quota error
+- **And** the reason names the spent budget
 
 ### Requirement: Hard limits on cost and time
 Requirement-ID: REVIEW-LIMITS
@@ -321,8 +364,8 @@ A review never runs away with a team's money.
 - When plumb stops at a limit, it SHALL return the findings it had already verified and name the limit it reached.
 
 #### Scenario: A review stops at its spend limit
-- **Given** a spend limit of 1 US dollar per review
-- **When** a review's model spend reaches 1 US dollar
+- **Given** a configured spend limit per review
+- **When** a review's model spend reaches that limit
 - **Then** plumb makes no further model request for that review
 - **And** the result names the spend limit
 
@@ -639,10 +682,11 @@ Requirement-ID: MODEL-CHOICE
 
 No team is locked into one model vendor.
 
-- plumb SHALL let a project choose, for each step that uses a model — triage, reading context, proposing, verifying, classifying replies, criticising rules and comparing findings — the provider, the model and the connection profile, including self-hosted endpoints, through configuration alone.
-- A connection profile SHALL be named in the project configuration and defined only in the model gateway's deployment configuration, as an endpoint and a reference to a secret the gateway resolves itself, so that no endpoint credential ever passes through the contract or is stored by plumb.
+- plumb SHALL let a project choose, for each step that uses a model — triage, reading context, proposing, verifying, classifying replies, criticising rules and comparing findings — the provider family, the model and the connection profile, through configuration alone, among the models sluice offers the project's team, hosted or self-hosted.
+- A connection profile SHALL be named in the project configuration and defined only in the deployment configuration of plumb's Model access, as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, so that no credential ever passes through the contract.
+- plumb SHALL hold no model provider key; sluice holds them.
 
 #### Scenario: Different models for proposing and verifying
-- **Given** a configuration that names one provider's model for proposing and a self-hosted model for verifying
+- **Given** a configuration that names one provider's model for proposing and a self-hosted model for verifying, both of which sluice offers the project's team
 - **When** plumb reviews a change
 - **Then** candidates are proposed by the first model and verified by the self-hosted one

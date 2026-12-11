@@ -1,23 +1,27 @@
-// FEAT-1 — architecture delta: plumb, the review core.
+// FEAT-1 — architecture delta: plumb's review service.
 //
 // Imported from the plumb repository (https://github.com/Vizzori/plumb,
-// loam-docs/features/) into the family docs repo. Two things changed so that it
-// lives here, and nothing in its substance: the model provider is context from
-// the fleet map instead of a new element, and links into plumb's repository are
-// absolute. Where the newer family design differs from this feature, the
-// founding feature records it as an open question; this delta still says what
-// plumb's owner wrote.
+// loam-docs/features/) into the family docs repo, then brought in line with the
+// product family that FEAT-0 founds. plumb ships this review service and, from
+// later plumb features, a library and a command-line tool (CLI) with the
+// model-free checks and the spec-source adapters. Every model request of the
+// review service goes through sluice, the family's model gateway, and plumb holds
+// no model provider key. The decisions are in intent.md (Q14, Q18 to Q23).
 //
 // Everything tagged #FEAT-1 is exactly what `loam archive` folds into
 // architecture/landscape.likec4. Everything else here is context for the diagram.
+// svc_sluice is tagged here too, at the product level only, so that plumb's way
+// out can be drawn while FEAT-0, which designs sluice, is still in flight: see
+// adrs/0001 beside this file.
 //
-// The shape: plumb is one daemon made of bounded contexts. Each context owns its
-// store, is entered only through its port, and leaves only through its own adapter
-// for each dependency. Intake is the contract edge and stores nothing. The model
-// provider is reached only through the model gateway. Context dependencies point one
-// way: intake → archive, review, outcomes, rules; tuning → outcomes, archive, review,
-// rules, gateway; outcomes → archive, review, rules, gateway; review → archive, rules,
-// gateway. Tuning is entered only by its own scheduler.
+// The shape: plumb's review service is one daemon made of bounded contexts. Each
+// context owns its store, is entered only through its port, and leaves only
+// through its own adapter for each dependency. Intake is the contract edge and
+// stores nothing. Models are reached only through Model access. Context
+// dependencies point one way: intake → archive, review, outcomes, rules; tuning →
+// outcomes, archive, review, rules, model access; outcomes → archive, review,
+// rules, model access; review → archive, rules, model access. Tuning is entered
+// only by its own scheduler.
 
 specification {
   // Declared so this file parses — and previews — alone. The styles copy the
@@ -52,7 +56,7 @@ specification {
 model {
   integrator = softwareSystem 'Integrator' {
     #FEAT-1 #external
-    description 'Whatever connects plumb to a code host and to the team context — a CI job, a bot, a platform app. Gathers the code and the requirements, sends complete review packages and feedback, and shows the results. Not part of plumb'
+    description 'Whatever connects plumb to a code host and to the team context — plow, a CI job, a bot, a platform app. Gathers the code and the requirements, sends complete review packages and feedback, and shows the results. Not part of plumb'
   }
 
   maintainer = person 'Maintainer' {
@@ -60,16 +64,21 @@ model {
     description 'Registers the rules a project reviews by, decides on rule candidates, returns to an earlier configuration, and reads the usefulness report'
   }
 
-  // Context, not a change: the model provider is already on the fleet map
-  // (architecture/landscape.likec4), where the founding feature reaches it too.
-  llm = softwareSystem 'Model provider' {
-    #external
-    description 'The large language model (LLM) endpoints a project names per step, hosted or self-hosted'
+  // sluice is introduced by FEAT-0, which designs its interior. It is tagged
+  // here too, at the product level only, with FEAT-0's own description, so
+  // that whichever feature archives first places the same element
+  // (adrs/0001).
+  svc_sluice = softwareSystem 'sluice' {
+    #FEAT-1
+    description 'The narrow model gateway, usable without plow. Holds the model provider keys, so nobody else does; issues a key with a budget for each attempt; reserves budget before every request and refuses when it cannot'
+    metadata { service 'sluice' }
   }
 
+  // plumb carries FEAT-0's description of it, word for word, for the same
+  // reason: both features tag it (FEAT-0's adrs/0003).
   svc_plumb = softwareSystem 'plumb' {
     #FEAT-1
-    description 'Review core run as a daemon: turns a complete review package into verified, placed findings, never repeats itself, and learns from what reviewers did with its findings'
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
     metadata { service 'plumb' }
 
     // ── Intake: the contract edge. Stores nothing, decides nothing. ──────────────
@@ -83,7 +92,7 @@ model {
       }
       dispatcher = component 'Dispatcher' {
         #FEAT-1
-        description 'Has the archive record each accepted message before anything else, then hands it to its owner: review and audit jobs to Review, feedback to Learning, packs, configurations and rule decisions to Rules. Relays the owner refusal as it came, and answers the state of a change by joining what Review and Learning return for it by finding identity'
+        description 'Has the archive record each accepted message before anything else, then hands it to its owner: review and audit jobs to Review, feedback to Outcomes, packs, configurations and rule decisions to Rules. Relays the owner refusal as it came, and answers the state of a change by joining what Review and Outcomes return for it by finding identity'
       }
     }
 
@@ -157,7 +166,7 @@ model {
       }
       modelClient = component 'Model client' {
         #FEAT-1
-        description 'The one door from Review to the model gateway: each request carries the job id, the step, the provider, model and connection profile the parameters name for that step, the job limits and whether it is a replay'
+        description 'The one door from Review to Model access: each request carries the job id, the step, the provider, model and connection profile the parameters name for that step, the job limits and whether it is a replay'
       }
       archiveClient = component 'Archive client' {
         #FEAT-1
@@ -231,7 +240,7 @@ model {
       }
       modelClient = component 'Model client' {
         #FEAT-1
-        description 'The one door from Outcomes to the model gateway: reply classification, each request carrying its job id, step, provider, model, connection profile and limits'
+        description 'The one door from Outcomes to Model access: reply classification, each request carrying its job id, step, provider, model, connection profile and limits'
       }
       store = database 'Outcome store' {
         #FEAT-1
@@ -286,7 +295,7 @@ model {
       }
       modelClient = component 'Model client' {
         #FEAT-1
-        description 'The one door from Tuning to the model gateway: embeddings and rule criticism, each request carrying its job id, step, provider, model, connection profile and limits'
+        description 'The one door from Tuning to Model access: embeddings and rule criticism, each request carrying its job id, step, provider, model, connection profile and limits'
       }
       store = database 'Tuning store' {
         #FEAT-1
@@ -294,10 +303,10 @@ model {
       }
     }
 
-    // ── Model gateway: owns the only way out. ───────────────────────────────────
-    gateway = container 'Model gateway' {
+    // ── Model access: owns the only way out, which leads only to sluice. ────────
+    gateway = container 'Model access' {
       #FEAT-1
-      description 'Owns the only way out of plumb: routes each request to the provider and model it names, enforces the limits before sending, and records every call'
+      description "Owns the only way out of plumb, which leads only to sluice: resolves each request's connection profile, enforces the job limits before sending, and records every call. Holds no model provider key"
 
       port = component 'Model port' {
         #FEAT-1
@@ -307,13 +316,13 @@ model {
         #FEAT-1
         description 'Checks the token, step, time and spend limits of the review before a request leaves'
       }
-      router = component 'Provider router' {
+      router = component 'Profile router' {
         #FEAT-1
-        description 'Routes to the named provider and model; an unsupported provider fails fast and there is no hidden fallback'
+        description 'Resolves the connection profile a request names to the request format and the model it sends to sluice; an unknown profile or an unsupported format fails fast, and there is no hidden fallback'
       }
-      providers = component 'Provider adapters' {
+      sluiceClient = component 'sluice client' {
         #FEAT-1
-        description 'One adapter per provider family: the only code that holds provider credentials and talks to a provider. Retries a rate limit or a server error with backoff within the job limits; any other error fails at once'
+        description "The only code that opens a connection out of plumb, and only to sluice's trusted edge: sends the request in its profile's format with the edge's client certificate and the team the deployment names for the project and profile. Retries rate_limited after its Retry-After, and a server error with backoff, within the job limits; never retries budget_exceeded or any other refusal"
       }
       repo = component 'Call log repository' {
         #FEAT-1
@@ -321,7 +330,7 @@ model {
       }
       store = database 'Model call log' {
         #FEAT-1
-        description 'Every model request, response, token count and cost, and the recorded responses replays reuse. Owned by Model gateway'
+        description 'Every model request, response, token count and cost, and the recorded responses replays reuse. Owned by Model access'
       }
     }
   }
@@ -649,11 +658,11 @@ model {
     #FEAT-1
   }
 
-  // ── Model gateway ────────────────────────────────────────────────────────────
+  // ── Model access ─────────────────────────────────────────────────────────────
   svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.budget 'Checks the job limits against its spend so far before a request leaves' {
     #FEAT-1
   }
-  svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.router 'Routes the request to the provider and model it names' {
+  svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.router 'Resolves the connection profile the request names' {
     #FEAT-1
   }
   svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.repo 'Records each call with its tokens and cost; answers a replay from the recorded response' {
@@ -662,10 +671,13 @@ model {
   svc_plumb.gateway.budget -[calls]-> svc_plumb.gateway.repo 'Reads the spend so far of the job' {
     #FEAT-1
   }
-  svc_plumb.gateway.router -[calls]-> svc_plumb.gateway.providers 'Hands over the request for the named provider' {
+  svc_plumb.gateway.router -[calls]-> svc_plumb.gateway.sluiceClient 'Hands over the request in its format, for its model' {
     #FEAT-1
   }
-  svc_plumb.gateway.providers -[calls]-> llm 'Sends the prompt to the named provider endpoint with the profile credentials; retries a rate limit or a server error with backoff within the job limits' {
+  // No operation on this edge: the profile picks one of the three request
+  // formats sluice passes through. FEAT-0 draws plumb's product-level edges to
+  // sluice, the trusted edge and its createMessage operation among them.
+  svc_plumb.gateway.sluiceClient -[calls]-> svc_sluice "Sends each model request to sluice's trusted edge in its profile's format, naming the team that pays; retries only a rate limit or a server error, within the job limits" {
     #FEAT-1
   }
   svc_plumb.gateway.repo -[readsWrites]-> svc_plumb.gateway.store 'Appends each call with its tokens and cost; reads spend by job and recorded responses by request hash' {
@@ -704,7 +716,7 @@ views {
     include *
   }
   view feat_1_gateway of svc_plumb.gateway {
-    title 'Architecture / Model gateway'
+    title 'Architecture / Model access'
     include *
   }
   view feat_1_archive of svc_plumb.archive {
