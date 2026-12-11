@@ -1,7 +1,7 @@
-// plow: after a deploy that the team's pipeline runs, the metrics gate queries
+// plow: after a deploy that the team's CI runs, the metrics gate queries
 // the metrics and reports each value. A query with no value is a fail, and the
 // core records a fail whatever outcome the gate reports. On a fail the bot-applier
-// opens a revert merge request that only a person merges.
+// opens a revert pull request that only a person merges.
 
 specification {
   tag req-PLOW-GATE
@@ -16,9 +16,9 @@ views {
     svc_plow.gate <- metrics 'one query returns no value'
     svc_plow.gate -> svc_plow.core 'reportGateResult: every query with its value, one of them null; outcome failed'
     svc_plow.core -> svc_plow.journal 'records the gate as failed and marks the task as waiting for a person'
-    svc_plow.core -> svc_plow.applier 'open a revert merge request of the task merge, which plow never merges'
-    svc_plow.applier -> secrets 'a short-lived bot token for this write'
-    svc_plow.applier -> gitlab 'opens the revert merge request, labelled plow::needs-human'
+    svc_plow.core -> svc_plow.applier 'open a revert pull request of the task merge, which plow never merges'
+    svc_plow.applier -> secrets 'a bot token for this write, whose life the adapter keeps short'
+    svc_plow.applier -> codeHost 'opens the revert pull request, marked needs-human'
     svc_plow.gate <- svc_plow.core 'reportGateResult: 200, the task with its gate failed'
   }
 }

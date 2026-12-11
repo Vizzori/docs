@@ -12,7 +12,7 @@ views {
     title 'Flows / plow: a person supplies the plan'
 
     svc_plow.client -> svc_plow.core 'provideArtifact: stage plan for two units, the plan file, with the person own token'
-    svc_plow.core -> gitlab 'reads the person role in the target project'
+    svc_plow.core -> codeHost 'reads the person permission in the target repository'
     svc_plow.core -> svc_plow.config 'the task profile gives the plan stage to a person'
     svc_plow.core -> svc_plow.journal 'records an attempt of kind plan and provenance human, frozen by the hash of the plan'
     svc_plow.client <- svc_plow.core 'provideArtifact: 201, the attempt with the plan hash'

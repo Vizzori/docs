@@ -1,19 +1,19 @@
 // A fleet flow: a person merges, and plow reconciles the merge with its
 // record.
 //
-// Tagged #obl-no-approval: plow never approves a merge request and never
-// changes branch protection or approval rules; by default a person merges.
+// Tagged #obl-no-approval: plow never approves a pull request and never
+// changes branch protection or the approval policy; by default a person merges.
 // See architecture/adrs/0005-merge-is-configurable.md.
 
 views {
   dynamic view flow_merge {
     #obl-no-approval
     title 'Family flows / 8 · A person merges'
-    description 'A developer approves and merges in GitLab; plow learns of the merge and compares it with the recorded verdict and review, and calls a person on a mismatch'
+    description 'A developer approves and merges on the code host; plow learns of the merge and compares it with the recorded verdict and review, and calls a person on a mismatch'
 
-    developer -> gitlab 'reviews, approves and merges the merge request'
-    gitlab -> svc_plow 'receiveGitlabEvent: the merge event, when the optional daemon runs; the daemon then starts the reconcile step itself'
-    teamCi -> svc_plow 'reconcileMerge: where no daemon runs, the team pipeline asks plow after the merge to compare it with the recorded verdict and review'
-    svc_plow -> gitlab 'reads the merged HEAD and the review threads'
+    developer -> codeHost 'reviews, approves and merges the pull request'
+    codeHost -> svc_plow 'receiveHostEvent: the merge event, when the optional daemon runs; the daemon then starts the reconcile step itself'
+    teamCi -> svc_plow 'reconcileMerge: where no daemon runs, the team CI asks plow after the merge to compare it with the recorded verdict and review'
+    svc_plow -> codeHost 'reads the merged HEAD and the review threads'
   }
 }

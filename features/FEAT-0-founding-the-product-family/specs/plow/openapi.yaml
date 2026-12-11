@@ -3,8 +3,8 @@ info:
   title: plow
   version: "0.1.0"
   description: |
-    The steps application programming interface (API) of plow. A driver (a team's continuous
-    integration (CI) pipeline, a Jenkinsfile, a cron script, or plow's optional daemon) calls the
+    The steps application programming interface (API) of plow. A driver (a CI definition in a
+    team's own continuous integration (CI), a cron script, or plow's optional daemon) calls the
     steps in the order it chooses. The steps command-line interface (CLI) is a thin client of this
     API: every step it runs is one call below.
 
@@ -13,20 +13,29 @@ info:
     - the core serves every path except the two named below;
     - the inputs server serves `/v1/attempts/{attemptId}/inputs`, and only to an attempt in the
       preparation phase of its virtual machine (VM);
-    - the optional daemon serves `/v1/gitlab/events`, the GitLab webhooks.
+    - the optional daemon serves `/v1/events/{adapter}`, the host webhooks.
 
     Every step is idempotent: a call repeated with the same identifiers returns the same result
     and creates nothing new. The core checks each step's preconditions against its journal and
     refuses when a precondition does not hold or cannot be checked. A refusal carries an `Error`
     whose `code` is stable and whose `waitingForPerson` says whether the task now waits for a
     person. The core never trusts the caller: it takes identity from the caller's token, and it
-    reads facts such as who wrote a comment or what was merged from GitLab itself.
+    reads facts such as who wrote a comment or what was merged from the code host itself,
+    through its code host port (PLOW-PORT-CODE-HOST).
+
+    plow reaches code hosts, CIs and issue trackers only through ports, each mapped onto one host
+    by a platform adapter (PLOW-PORTS). A step that needs a capability the adapter lacks, or
+    cannot confirm for the repository, refuses with `capability_missing` (PLOW-CAPABILITIES). A
+    CI caller is trusted only as far as the identity tier of its CI reaches: below the strong
+    tier, validateAttempt, applyAttempt and recordVerification take their caller only as a step
+    run the core started, with its step ticket, and no tier needs the daemon
+    (PLOW-IDENTITY-TIERS).
 
     Two reads, `getTask` and `getAttempt`, let a driver see where a task and an attempt stand
-    without changing them. `sweepProject` is the scheduled call: it does for one project what
-    webhooks and timers do when the daemon runs, so that the same steps work without it.
+    without changing them. `sweepRepository` is the scheduled call: it does for one repository
+    what webhooks and timers do when the daemon runs, so that the same steps work without it.
 
-    Every operation here except `receiveGitlabEvent` is one command of the steps CLI. The CLI
+    Every operation here except `receiveHostEvent` is one command of the steps CLI. The CLI
     prints the response body as JSON on standard output and exits with one of four outcomes:
     done (a 2xx answer), refused (an `Error` with `waitingForPerson` false, or a malformed command
     line, which calls nothing), waiting for a person (an `Error` with `waitingForPerson` true, or a
@@ -38,7 +47,8 @@ servers:
     description: The core, which serves the steps API. Replace with the address where the core is installed.
 
 security:
-  - jobToken: []
+  - workloadIdentityToken: []
+  - machineToken: []
   - personToken: []
 
 tags:
@@ -59,7 +69,7 @@ paths:
         The spec-source adapter for the source kind reads the change and splits it into units. The
         core pins the task to the base commit hash (SHA), to the SHA of its config and to the
         profile the config resolver chose. An intake repeated with the same source, change,
-        project and SHA returns the same task.
+        repository and SHA returns the same task.
       requestBody:
         required: true
         content:
@@ -82,17 +92,18 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The person who set the label or wrote the command has no right to start tasks in the project (`not_permitted`)
+          description: The person who set the marker or wrote the command has no right to start tasks in the repository, or the actor of the start signal maps to no code host actor (`not_permitted`)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
           description: |
-            `precondition_failed`: the SHA is not on a protected branch of the project, the
+            `precondition_failed`: the SHA is not on a protected branch of the repository, the
             adapter's output does not match its schema or names a spec tool version other than
-            the one the version set pins, or the source text changed after a person approved it
-            and needs a new approval.
+            the one the version set pins, the source text changed after a person approved it
+            and needs a new approval, or the code host does not answer. `capability_missing`: the
+            source kind is `issue` and no tracker is configured (`tracker`).
           content:
             application/json:
               schema:
@@ -105,7 +116,7 @@ paths:
       summary: Read a task as it stands
       description: |
         The task's state, what it waits for and who is asked, its units, its budget, its stage
-        counters and its merge request. Reading changes nothing. A driver reads the task to decide
+        counters and its pull request. Reading changes nothing. A driver reads the task to decide
         its next step; the core decides nothing on the strength of what a driver read.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -119,7 +130,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller cannot read the task's project (`not_permitted`)
+          description: The caller cannot read the task's repository (`not_permitted`)
           content:
             application/json:
               schema:
@@ -134,10 +145,10 @@ paths:
       summary: Read an attempt as it stands
       description: |
         The attempt's state and, once its job has ended, how it ended. When the attempt is still
-        recorded as preparing or running, the core first reads its job in the attempts project
-        from GitLab and records the job's end if it has ended: this is how a driver without the
-        daemon learns that the VM is done. Reading the same ended attempt again returns the same
-        answer.
+        recorded as preparing or running, the core first reads its CI run in the attempts
+        repository through the CI port and records the job's end if it has ended: this is how a
+        driver without the daemon learns that the VM is done. Reading the same ended attempt
+        again returns the same answer.
       parameters:
         - $ref: "#/components/parameters/AttemptId"
       responses:
@@ -150,7 +161,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller cannot read the task's project (`not_permitted`)
+          description: The caller cannot read the task's repository (`not_permitted`)
           content:
             application/json:
               schema:
@@ -158,25 +169,35 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /v1/projects/{projectId}/sweep:
+  /v1/repositories/{repositoryId}/sweep:
     post:
-      operationId: sweepProject
+      operationId: sweepRepository
       tags: [Reads and sweep]
-      summary: Catch up on one project, as webhooks and timers would
+      summary: Catch up on one repository, as webhooks and timers would
       description: |
-        A driver calls this on a schedule: a scheduled pipeline of the project, a cron script
-        through its service account, or the daemon. For the project's tasks, the core reconciles
-        every merge that is not reconciled yet, records the end of every attempt whose job has
-        ended, applies every `/plow` command and plow label that people wrote since the last
+        A driver calls this on a schedule: a scheduled CI run of the repository, a cron script
+        through its machine identity, or the daemon. For the repository's tasks, the core
+        reconciles every merge that is not reconciled yet, records the end of every attempt whose job has
+        ended, applies every `/plow` command and plow marker that people wrote since the last
         sweep, sends the reminders and escalations that are due, stops every task whose deadline
         has passed, and starts the deep reviews held over until what held them back has passed, such as the team's daily ceiling once the next day has begun. Each item is handled as the matching step would handle it, and an
         item already handled is not handled again. An item the core cannot handle now, because
-        GitLab or the gateway does not answer, is left for the next sweep and listed as deferred.
+        the code host, the CI or the gateway does not answer, is left for the next sweep and
+        listed as deferred.
+
+        The sweep also reads the bot's posture in the repository again, and the bot-applier writes
+        nothing to the repository while that posture forbids writing or cannot be read
+        (PLOW-PORT-CODE-HOST). It runs the hardening check of each attempts repository registered
+        for the repository's team again, and withdraws one that fails, a setting the adapter
+        cannot read counting as failed, from the team's attempts repositories on the gateway,
+        naming what failed; plow registers it again only once the check passes (PLOW-PORT-CI).
+        It reports the repository's webhook as the adapter's `webhookHealth` gives it, and one it
+        cannot read as `unknown` (PLOW-EVENT-INTAKE).
       parameters:
-        - name: projectId
+        - name: repositoryId
           in: path
           required: true
-          description: The GitLab project id of the target repository
+          description: The target repository's stable id, `<adapter>:<stableId>` such as `gitlab:4711`, as the code host adapter's resolveRepository gives it; never a path
           schema:
             type: string
       responses:
@@ -189,7 +210,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller is neither a job of the project's own pipeline, nor a service account or daemon the config allows for the project (`not_permitted`)
+          description: The caller is neither a CI job of the repository's own CI, nor a machine identity or daemon the config allows for the repository (`not_permitted`)
           content:
             application/json:
               schema:
@@ -202,13 +223,20 @@ paths:
       summary: Start an attempt of one kind, plan, tests or code
       description: |
         Before the attempt starts, the core checks the task budget, the team's daily ceiling, the
-        stage limits and the task's progress, and records the attempt in the same transaction. It
-        then registers the attempt with the gateway, which reserves the attempt key's full budget;
+        stage limits, the task's progress and that the team's attempts repository passes the CI
+        adapter's hardening check, and records the attempt in the same transaction. It then
+        registers the attempt with the gateway, which reserves the attempt key's full budget;
         when the gateway refuses, no attempt is left recorded. The core then starts the attempt's
-        pipeline in the attempts project through the launcher account, binds the attempt's job
-        with the gateway, which issues the attempt key to that job only, and the attempt runs in a
-        fresh, disposable VM. A call repeated with the same idempotency key, such as a CI job
-        retried after a timeout, returns the same attempt and reserves nothing new.
+        CI run in the attempts repository through the launcher identity, binds the run identity
+        of the attempt's CI job with the gateway, which issues the attempt key to that job only,
+        and the attempt runs in a fresh, disposable VM. Below the strong identity tier the core
+        neither registers the attempt by a run identity nor binds one: it gets a one-time ticket
+        from the gateway for the attempt's run, which reserves the budget the same way, and the
+        attempt key is issued only for that ticket (PLOW-IDENTITY-TIERS). When the CI adapter
+        cannot give the reference of a run it started, the core binds nothing to that run, so it
+        gets no key, and the attempt ends as failed (PLOW-PORT-CI). A call repeated with the same
+        idempotency key, such as a CI job retried after a timeout, returns the same attempt and
+        reserves nothing new.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -233,7 +261,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The call comes from a pipeline of a fork (`not_permitted`)
+          description: The call comes from a CI run of a fork (`not_permitted`)
           content:
             application/json:
               schema:
@@ -244,9 +272,12 @@ paths:
             of the task is still preparing or running; the step is out of the order the profile
             requires; the team already has as many tasks with a running attempt as its profile
             allows; the spend of a finished attempt of the team is not yet known, so the daily
-            ceiling cannot be checked; or the gateway does not answer, so nothing can be reserved.
-            Only the first of these leaves the task waiting for a person; a driver may call again
-            later for the others.
+            ceiling cannot be checked; the gateway does not answer, so nothing can be reserved; or
+            the team's attempts repository fails the hardening check, or the check cannot be done,
+            and `details` names what failed. Only the first of these leaves the task waiting for a
+            person; a driver may call again later for the others. `capability_missing`: the CI
+            adapter cannot give the reference of a run it starts (`run_reference`), so no attempt
+            starts on that CI.
           content:
             application/json:
               schema:
@@ -256,7 +287,7 @@ paths:
             `budget_exceeded`: the task budget, the team's daily ceiling or the team's monthly
             budget on the gateway would be passed. `no_progress`: the last attempt repeated the
             one before it, a stage used its attempt limit, or the task used its rounds to fix a
-            failed CI pipeline. Either way the task waits for a person.
+            failed CI run. Either way the task waits for a person.
           content:
             application/json:
               schema:
@@ -310,9 +341,9 @@ paths:
       summary: Record an artifact a person brings in place of an attempt
       description: |
         A person can bring the artifact of any stage: a plan, tests or code, as content or as a
-        merge request. The core records it as an attempt whose provenance is `human`, set from the
-        identity GitLab reports, and freezes it by its hash. It then passes the same validate and
-        verify steps as an agent's attempt. The same artifact provided again returns the same
+        pull request. The core records it as an attempt whose provenance is `human`, set from the
+        identity the code host reports, and freezes it by its hash. It then passes the same
+        validate and verify steps as an agent's attempt. The same artifact provided again returns the same
         attempt.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -356,10 +387,19 @@ paths:
       tags: [Attempts]
       summary: Validate an attempt's patch and report, and sign the verdict
       description: |
-        The validator takes the patch and the report from the attempt's own CI job artifact, runs
-        plumb's model-free checks, and then the model patch check through sluice's trusted edge.
-        When every check passes, the verdict signer signs a verdict bound to the patch digest and
-        the base SHA. Validating the same patch again returns the same verdict.
+        The validator takes the patch and the report from the attempt's own run artifact, through
+        the CI port, runs plumb's model-free checks, and then the model patch check through
+        sluice's trusted edge. When every check passes, the verdict signer signs a verdict bound to
+        the patch digest and the base SHA. Validating the same patch again returns the same
+        verdict.
+
+        At the strong identity tier only a CI job whose workload identity token proves the exact
+        job and the CI definition it ran may call this step; below the strong tier only a step run
+        the core started for this step and this attempt, with the step ticket the core issued to
+        it (PLOW-IDENTITY-TIERS).
+      security:
+        - workloadIdentityToken: []
+        - stepTicket: []
       parameters:
         - $ref: "#/components/parameters/AttemptId"
       requestBody:
@@ -377,13 +417,20 @@ paths:
                 $ref: "#/components/schemas/Verdict"
         "401":
           $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller is neither a CI job whose token reaches the strong identity tier, nor a step run with the step ticket the core issued to it for this step and this attempt (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: |
             `precondition_failed`: the attempt has not finished; it is a review attempt, which leaves
             a report and no patch; it ended without a patch (it
             failed, was stopped, or its report says it is blocked or cannot do the work, and the
-            task then waits for a person as `waitingFor` says); or the artifact was not produced
-            by the attempt's own CI job, as that job's identity token proves.
+            task then waits for a person as `waitingFor` says); or the run artifact was not
+            produced by the attempt's own CI job, the job of the run the core started and bound,
+            as the CI port attributes it (PLOW-PORT-CI).
           content:
             application/json:
               schema:
@@ -406,8 +453,13 @@ paths:
       summary: Record the result of the isolated verify run
       description: |
         The verify run executes the tests on an isolated runner, including tests the attempt could
-        not read. Its result counts only from that runner's job identity, and only for the patch
-        digest of a signed verdict.
+        not read. Its result counts only from that runner's CI job, as its workload identity token
+        proves at the strong identity tier, or, below the strong tier, from a verify run the core
+        started through the CI port, with the step ticket the core issued to it for this step and
+        this attempt (PLOW-IDENTITY-TIERS); and only for the patch digest of a signed verdict.
+      security:
+        - workloadIdentityToken: []
+        - stepTicket: []
       parameters:
         - $ref: "#/components/parameters/AttemptId"
       requestBody:
@@ -426,7 +478,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The result does not come from the isolated verify runner (`not_permitted`)
+          description: The result comes neither from the isolated verify runner's CI job at the strong identity tier, nor from a verify run with the step ticket the core issued to it for this step and this attempt (`not_permitted`)
           content:
             application/json:
               schema:
@@ -442,15 +494,15 @@ paths:
     post:
       operationId: reviewChange
       tags: [Review and merge]
-      summary: Ask plumb to review the merge request and record the verdict
+      summary: Ask plumb to review the pull request and record the verdict
       description: |
-        The core submits the merge request at its head SHA to plumb (`submitReview`) with the spec
+        The core submits the pull request at its head SHA to plumb (`submitReview`) with the spec
         context the adapter gives, and reads plumb's verdict and its "uncertain" flag from plumb's
         API (`getReview`), never from a status check or a comment. The core, not plumb, decides
         the review level. When that level calls for a deep review that the review limits and the
-        merge request's review budget allow, the core starts an attempt of the kind review at the
+        pull request's review budget allow, the core starts an attempt of the kind review at the
         head SHA. It checks the team's daily ceiling, registers the attempt with the gateway and
-        starts its pipeline as createAttempt does, but charges the review budget, not the task
+        starts its CI run as createAttempt does, but charges the review budget, not the task
         budget, and counts against no stage limit; the review's `deepReview` names it. While the
         task waits for a person no deep review starts: it starts when a person's answer opens the
         task again. The same head SHA reviewed again returns the same review.
@@ -478,7 +530,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "409":
-          description: The task has no merge request yet, or the head SHA is not the merge request's current head (`precondition_failed`)
+          description: The task has no pull request yet, or the head SHA is not the pull request's current head as the code host reports it (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -488,13 +540,22 @@ paths:
     post:
       operationId: applyAttempt
       tags: [Review and merge]
-      summary: Push the patch and open or update the merge request
+      summary: Push the patch and open or update the pull request
       description: |
         Only a patch with a valid signed verdict for its digest and base SHA reaches the
-        bot-applier. It pushes the agent branch, opens or updates the merge request as a draft
-        until verify passes, and cleans the agent's text. The core records which commit the
-        bot-applier made from which verdict. Applying the same verdict again returns the same
-        merge request.
+        bot-applier. It pushes the agent branch, opens or updates the pull request as a draft
+        until verify passes, and cleans the agent's text with the code host adapter's sanitizer.
+        A draft is a signal only: plow merges no head whose verify did not pass
+        (PLOW-CAPABILITIES). The core records which commit the bot-applier made from which
+        verdict. Applying the same verdict again returns the same pull request.
+
+        At the strong identity tier only a CI job whose workload identity token proves the exact
+        job and the CI definition it ran may call this step; below the strong tier only a step run
+        the core started for this step and this attempt, with the step ticket the core issued to
+        it (PLOW-IDENTITY-TIERS).
+      security:
+        - workloadIdentityToken: []
+        - stepTicket: []
       parameters:
         - $ref: "#/components/parameters/AttemptId"
       requestBody:
@@ -505,15 +566,15 @@ paths:
               $ref: "#/components/schemas/ApplyRequest"
       responses:
         "200":
-          description: The merge request the patch now lives in
+          description: The pull request the patch now lives in
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MergeRequestRef"
+                $ref: "#/components/schemas/PullRequestRef"
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The task's requester no longer has the role this write needs (`not_permitted`)
+          description: The task's requester no longer has the permission this write needs, or the caller is neither a CI job whose token reaches the strong identity tier nor a step run with the step ticket the core issued to it for this step and this attempt, such as a step run whose ticket was issued for another step or attempt (`not_permitted`)
           content:
             application/json:
               schema:
@@ -521,7 +582,8 @@ paths:
         "409":
           description: |
             `verdict_missing`: there is no valid signed verdict for this patch digest and base
-            SHA. `precondition_failed`: the task was stopped or waits for a person.
+            SHA. `precondition_failed`: the task was stopped or waits for a person, or the bot's
+            posture in the repository forbids writing or cannot be read (PLOW-PORT-CODE-HOST).
           content:
             application/json:
               schema:
@@ -534,8 +596,11 @@ paths:
       summary: Merge, when the team turned plow merge on
       description: |
         By default a person merges. When the team turned plow merge on for the task's profile, the
-        bot-applier merges through the GitLab merge API, pinned to the SHA of the commit it made
-        from the verdict. In shadow mode the core only records whether it would merge.
+        bot-applier merges through the code host's merge at the expected head (`mergeAtHead`),
+        with the SHA of the commit it made from the verdict as the expected head. plow merge needs
+        a CI of the strong identity tier, a merge the code host refuses when the head moved, and
+        approvals the code host enforces; without any of them it is off, and a person merges
+        (PLOW-CAPABILITIES). In shadow mode the core only records whether it would merge.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -554,7 +619,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: plow merge is off for this profile or forbidden by the company's bounds, or a person pushed to the source branch (`not_permitted`)
+          description: plow merge is off for this profile or forbidden by the company's bounds, or a person pushed to the head branch (`not_permitted`)
           content:
             application/json:
               schema:
@@ -564,7 +629,12 @@ paths:
             `precondition_failed`: a merge condition does not hold or cannot be read. Examples: no
             test or check command, verify not passed, plumb's verdict below the profile's level, a
             file outside the allowed paths, a change over the size cap, approvals missing or
-            unreadable, or GitLab refused because the source head moved.
+            unreadable, or the code host refused the merge because the head moved or by its
+            policy. `capability_missing`: the team turned plow merge on, and a capability it needs
+            is missing or cannot be confirmed for the repository: a CI of the strong identity tier
+            (`identity_tier`), a merge the code host refuses when the head moved
+            (`merge_at_head`), or approvals the code host enforces (`approvals_enforced`);
+            `capability` names it, and nothing is merged.
           content:
             application/json:
               schema:
@@ -577,9 +647,11 @@ paths:
       summary: Compare a merge with the recorded verdict and review
       description: |
         The caller names the merge; the core reads the merged head, the approvals and the review
-        threads from GitLab itself. A mismatch calls a person: the bot-applier opens an issue,
-        plow merge pauses for the team, and for a mismatch of the merge itself, as opposed to one
-        of the review, the bot-applier also opens a revert merge request, which plow never merges.
+        threads from the code host itself. A mismatch calls a person: the bot-applier opens an
+        issue, plow merge pauses for the team, and for a mismatch of the merge itself, as opposed
+        to one of the review, the bot-applier also opens a revert pull request, which plow never
+        merges. With no tracker configured, the bot-applier writes the mismatch into a comment on
+        the pull request with the `needs-human` marker instead of an issue (PLOW-PORT-TRACKER).
         For a mismatch of the review, when no deep review ran, the core has one run on the merged
         code as an attempt of the kind review, which the reconciliation's `deepReview` names.
         Reconciling the same merge again returns the same reconciliation and opens nothing new.
@@ -599,7 +671,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "409":
-          description: GitLab did not answer, so the merge cannot be compared now; it stays unreconciled and is retried (`precondition_failed`)
+          description: The code host did not answer, so the merge cannot be compared now; it stays unreconciled and is retried (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -611,11 +683,12 @@ paths:
       tags: [People and config]
       summary: Apply a person's /plow command
       description: |
-        The caller names the comment; the core reads its author and text from GitLab and checks
-        the author's right for that command. A command never widens an agent's rights. The daemon
-        calls this for each comment webhook; without the daemon, `sweepProject` applies the
-        commands it finds. When a command releases a waiting task, the core restarts the task's
-        pipeline through its pipeline account. The same comment posted again returns the same result.
+        The caller names the comment; the core reads its author and text from the code host and
+        checks the author's right for that command. A command never widens an agent's rights. The
+        daemon calls this for each comment webhook; without the daemon, `sweepRepository` applies
+        the commands it finds. When a command releases a waiting task, the core re-runs the team's
+        CI for the task through the trigger identity, which holds less than maintain permission.
+        The same comment posted again returns the same result.
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -636,7 +709,9 @@ paths:
         "403":
           description: |
             `not_permitted`: the author has no right for this command, such as the requester
-            skipping the review of their own task, or the author is a bot or outside the project.
+            skipping the review of their own task; or the author is a bot, as the code host
+            reports the account's kind; or the author holds less than write permission in the
+            repository, a permission the adapter cannot read counting as none.
           content:
             application/json:
               schema:
@@ -653,11 +728,15 @@ paths:
       operationId: explainConfig
       tags: [People and config]
       summary: Show the final config and the layer each value came from
+      description: |
+        Each value shows the layer it came from. A feature that a missing capability turned off
+        shows as off from the invariant layer, whatever the company and the team set, with that
+        capability named in the value's `capability` (PLOW-CAPABILITIES).
       parameters:
-        - name: project
+        - name: repository
           in: query
           required: true
-          description: The GitLab project id
+          description: The repository's stable id, `<adapter>:<stableId>`; never a path
           schema:
             type: string
         - name: sha
@@ -682,7 +761,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller cannot read the project (`not_permitted`)
+          description: The caller cannot read the repository (`not_permitted`)
           content:
             application/json:
               schema:
@@ -700,9 +779,9 @@ paths:
       tags: [Review and merge]
       summary: Record the metrics gate result
       description: |
-        After a deploy that the team's pipeline runs, the metrics gate reports each query and its
+        After a deploy that the team's CI runs, the metrics gate reports each query and its
         value. The core records a fail when any query has no value, whatever outcome the gate
-        reports. On a fail the bot-applier opens a revert merge request of the task's merge,
+        reports. On a fail the bot-applier opens a revert pull request of the task's merge,
         which plow never merges, and the task waits for a person. The same result reported
         again changes nothing.
       parameters:
@@ -723,7 +802,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller is not a job of the project's own pipeline (`not_permitted`)
+          description: The caller is not a CI job of the repository's own CI (`not_permitted`)
           content:
             application/json:
               schema:
@@ -735,41 +814,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-  /v1/gitlab/events:
+  /v1/events/{adapter}:
     servers:
       - url: http://localhost:7402
         description: |
-          The optional daemon, which receives GitLab webhooks. Replace with the address where it
+          The optional daemon, which receives host webhooks. Replace with the address where it
           is installed.
     post:
-      operationId: receiveGitlabEvent
+      operationId: receiveHostEvent
       tags: [Events]
-      summary: Receive a GitLab webhook (merge request, pipeline, comment)
+      summary: Receive a host webhook (pull request, comment, marker, CI run)
       description: |
-        The daemon checks the signature over the raw body and the timestamp, stores the delivery
-        by its webhook id, and handles each id once. A delivery already handled is accepted again
-        and not handled twice.
+        The platform adapter the path names authenticates the delivery over its raw body, with the
+        strongest scheme its host offers, and gives its delivery id: the host's own id where the
+        host keeps it across retries, otherwise one derived from the authenticated body. It
+        refuses a delivery from a webhook that has no secret, and applies a replay window only
+        where the host signs the delivery's timestamp. The daemon stores the delivery by its id
+        and handles each id once; a delivery already handled is accepted again and not handled
+        twice. The adapter turns the delivery into a host event, a kind, a repository and a
+        reference to the pull request, comment or run; the core uses it only as a pointer, reads
+        every fact again through the ports, and takes no value of the payload as a fact. A host
+        whose deliveries cannot be authenticated sends nothing here, and the scheduled sweep does
+        that work alone (PLOW-EVENT-INTAKE).
       security:
         - webhookSignature: []
       parameters:
-        - name: webhook-id
-          in: header
+        - name: adapter
+          in: path
           required: true
-          description: The delivery id; the daemon handles each id once
+          description: The id of the platform adapter that verifies and normalizes the delivery, such as `gitlab`; the same id tags the repository ids that adapter gives. A delivery for an adapter the installation does not configure is refused as `identity_invalid`.
           schema:
             type: string
-        - name: webhook-timestamp
-          in: header
-          required: true
-          description: When GitLab sent the delivery, in seconds since the epoch
-          schema:
-            type: integer
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GitlabEvent"
+              $ref: "#/components/schemas/HostDelivery"
       responses:
         "202":
           description: Accepted; stored for handling, or already handled
@@ -778,36 +859,70 @@ paths:
 
 components:
   securitySchemes:
-    jobToken:
+    workloadIdentityToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
       description: |
-        A CI job's OpenID Connect (OIDC) identity token (id_token), a JSON Web Token (JWT) whose
-        audience is plow. The core checks its signature against GitLab's JSON Web Key Set (JWKS),
-        and checks the project id, the protected ref, the pipeline source and the pipeline's
-        top-level config file. A pipeline from a fork is refused. A driver without usable
-        id_tokens calls with a service account token that has no more rights than the steps it
-        calls.
+        A CI job's workload identity token, a JSON Web Token (JWT) whose audience is plow. The
+        core verifies it itself against the workload identity profile of the caller's CI, at the
+        version of sluice's schema `sluice/workload-identity-profile` that plow's version set
+        pins: its signature against the JSON Web Key Set (JWKS) of the issuer the profile pins,
+        with an algorithm the profile allows, its audience, its expiry and every field the
+        profile requires. The core then checks the run identity the profile maps the token into:
+        the repository, which must be the one the step expects (the target repository for a
+        team CI's call, the team's attempts repository for an attempt's own call); that the ref
+        is protected, by the token's `refProtected` where the profile maps one, otherwise through
+        the code host port, a ref that neither proves counting as unprotected; the trigger kind;
+        and the digest of the top-level CI definition. A CI run from a fork is refused. What the
+        token may call depends on its CI's identity tier: at the strong tier every step the
+        caller's identity allows, at the run-level tier only intakeTask and sweepRepository, at
+        the ticket tier none (PLOW-IDENTITY-TIERS).
+    machineToken:
+      type: http
+      scheme: bearer
+      description: |
+        The token of a machine identity the config allows for the repository, with which a driver
+        calls the steps when it has no workload identity token the step accepts, such as a cron
+        script, or a team's CI below the strong identity tier. It has no more rights than the
+        steps it calls, and it calls only unprivileged steps, never validateAttempt,
+        applyAttempt, recordVerification or mergeTask (PLOW-ARCH-DRIVER, PLOW-IDENTITY-TIERS).
     personToken:
       type: http
       scheme: bearer
       description: |
         A person's short-lived token from the platform's OIDC sign-in. It only identifies the
-        person; the core never accepts a personal GitLab token with write rights.
+        person; the core never accepts a personal code host token with write rights.
     attemptToken:
       type: http
       scheme: bearer
       description: |
-        The attempt job's id_token, or a one-time ticket the core issued for a CI without usable
-        id_tokens. It reaches only the attempt's own inputs.
+        The attempt job's workload identity token, or a one-time ticket the core issued for a CI
+        below the strong identity tier. It reaches only the attempt's own inputs.
+    stepTicket:
+      type: http
+      scheme: bearer
+      description: |
+        A step ticket: the single-use credential the core issues, below the strong identity tier,
+        to a step run, a CI run the core itself started through the CI port for one step and one
+        attempt. It calls only validateAttempt, applyAttempt or recordVerification, and only the
+        step and the attempt it was issued for, once and for a short time; a ticket issued for
+        another step or attempt is refused as `not_permitted`. Any caller, the driver, the
+        scheduled sweep or the daemon, may have the core start a step run, so no tier needs the
+        daemon. It is not the one-time ticket the gateway issues for an attempt key
+        (PLOW-IDENTITY-TIERS).
     webhookSignature:
       type: apiKey
       in: header
       name: webhook-signature
       description: |
-        GitLab's signature of the delivery: a keyed-hash message authentication code (HMAC) with
-        SHA-256 over the webhook id, the timestamp and the raw body.
+        The host's signature of the delivery, in the scheme the platform adapter the path names
+        declares, which that adapter's `verifyDelivery` checks over the raw body
+        (PLOW-EVENT-INTAKE). The header named here is the signature header of the Standard
+        Webhooks scheme, a keyed-hash message authentication code (HMAC) with SHA-256 over the
+        delivery id, the timestamp and the raw body; an adapter whose host signs in another
+        header or scheme names it in its own mapping requirement, as PLOW-ARCH-GITLAB-ADAPTER
+        does.
 
   parameters:
     TaskId:
@@ -826,15 +941,17 @@ components:
   responses:
     IdentityInvalid:
       description: |
-        `identity_invalid`: the call carries no token, its token or signature does not verify, or
-        a webhook's timestamp is outside the allowed window. Nothing is recorded.
+        `identity_invalid`: the call carries no token; its token, ticket or signature does not
+        verify; a workload identity token has expired, is not for plow, or lacks a field its
+        CI's identity profile requires; or a webhook's timestamp is outside the allowed window,
+        where the host signs it. Nothing is recorded.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     NotFound:
       description: |
-        `not_found`: no task or attempt has this id, or it belongs to no project the core serves.
+        `not_found`: no task or attempt has this id, or it belongs to no repository the core serves.
       content:
         application/json:
           schema:
@@ -855,17 +972,19 @@ components:
             - not_permitted
             - precondition_failed
             - verdict_missing
+            - capability_missing
             - budget_exceeded
             - protected_path
             - no_progress
             - patch_refused
             - not_found
           description: |
-            - `identity_invalid` (401): no token, or a token or signature that does not verify.
+            - `identity_invalid` (401): no token, or a token, ticket or signature that does not verify.
             - `not_permitted` (403): the identity is known and has no right for this call.
             - `not_found` (404): no task or attempt has the id the call names.
             - `precondition_failed` (409): a precondition of the step does not hold, or the core cannot check it.
             - `verdict_missing` (409): no valid signed verdict for the patch digest and base SHA.
+            - `capability_missing` (409): the step needs a capability the platform adapter lacks or cannot confirm for the repository, or the team turned on a feature that the invariant layer turned off for a missing capability; `capability` names it, nothing changes, and `waitingForPerson` is false (PLOW-CAPABILITIES).
             - `budget_exceeded` (422): the task budget or the team's daily ceiling would be passed.
             - `protected_path` (422): the patch touches a protected path.
             - `no_progress` (422): the attempt repeated the one before it, or a stage used its limit.
@@ -878,9 +997,13 @@ components:
           description: True when the task now waits for a person, and the driver should stop calling steps for it
         waitingFor:
           $ref: "#/components/schemas/WaitingFor"
+        capability:
+          allOf:
+            - $ref: "#/components/schemas/Capability"
+          description: For `capability_missing`, the capability that is missing
         details:
           type: array
-          description: For a refused patch, one entry per check that refused it
+          description: For a refused patch, one entry per check that refused it; for an attempts repository that fails the hardening check, one entry per item that failed
           items:
             type: object
             required: [check, reason]
@@ -902,19 +1025,19 @@ components:
 
     TaskIntake:
       type: object
-      required: [source, change, project, sha]
+      required: [source, change, repository, sha]
       properties:
         source:
           $ref: "#/components/schemas/SourceKind"
         change:
           type: string
-          description: The change in the source, for example a loam feature id, an OpenSpec change id or an issue number
-        project:
+          description: The change in the source, for example a loam feature id, an OpenSpec change id or an issue's reference in the tracker
+        repository:
           type: string
-          description: The GitLab project id of the target repository
+          description: The target repository's stable id, `<adapter>:<stableId>` such as `gitlab:4711`, as the code host adapter gives it; never a path
         sha:
           type: string
-          description: The base SHA, which must be on a protected branch of the project
+          description: The base SHA, which must be on a protected branch of the repository
         units:
           type: array
           description: Unit ids to take; every ready unit of the change when absent
@@ -959,7 +1082,7 @@ components:
 
     Task:
       type: object
-      required: [id, state, source, change, project, baseSha, configSha, profile, units, budget]
+      required: [id, state, source, change, repository, baseSha, configSha, profile, units, budget]
       properties:
         id:
           type: string
@@ -970,7 +1093,7 @@ components:
             - `open`: attempts and steps may run.
             - `waiting_for_person`: no step but a person's answer moves the task; `waitingFor` says why and who is asked.
             - `stopped`: final. A person stopped it, or its deadline passed.
-            - `done`: final. Its merge request was merged and reconciled as a match, and every unit is done.
+            - `done`: final. Its pull request was merged and reconciled as a match, and every unit is done.
         stopReason:
           type: string
           enum: [person, deadline]
@@ -983,7 +1106,7 @@ components:
           $ref: "#/components/schemas/SourceKind"
         change:
           type: string
-        project:
+        repository:
           type: string
         baseSha:
           type: string
@@ -996,7 +1119,7 @@ components:
           description: The hash of the approved text of an issue or a plan
         requestedBy:
           type: array
-          description: The people who requested the task; none of them may approve its merge request
+          description: The people who requested the task; none of them may approve its pull request
           items:
             type: string
         units:
@@ -1005,8 +1128,8 @@ components:
             $ref: "#/components/schemas/Unit"
         budget:
           $ref: "#/components/schemas/Budget"
-        mergeRequest:
-          $ref: "#/components/schemas/MergeRequestRef"
+        pullRequest:
+          $ref: "#/components/schemas/PullRequestRef"
         waitingFor:
           $ref: "#/components/schemas/WaitingFor"
         counters:
@@ -1022,12 +1145,12 @@ components:
               type: integer
             deepReviews:
               type: integer
-              description: Deep reviews of the merge request so far
+              description: Deep reviews of the pull request so far
         gate:
           type: string
           enum: [not_run, passed, failed]
-        revertMergeRequest:
-          $ref: "#/components/schemas/MergeRequestRef"
+        revertPullRequest:
+          $ref: "#/components/schemas/PullRequestRef"
 
     WaitingFor:
       type: object
@@ -1059,14 +1182,14 @@ components:
             - `protected_path`: the patch touches a protected path; a person makes that change, and no comment opens the path to the agent.
             - `patch_refused`: the validate step refused the patch for another check, such as test weakening, a secret or hidden characters; `reason` names the check.
             - `no_progress`: the last attempt repeated the one before it.
-            - `attempt_limit`: a stage used its attempt limit, or the task used its rounds to fix a failed CI pipeline.
+            - `attempt_limit`: a stage used its attempt limit, or the task used its rounds to fix a failed CI run.
             - `review`: a deep review failed, had no money or passed its deadline, or a third deep review is called for.
             - `human_verify`: the repository has no runnable tests, so a person records the verification.
             - `approval`: a plan, tests or an issue text waits for a person's approval, or changed after it.
-            - `orphan`: the units left the source without a merged merge request; that is not done.
+            - `orphan`: the units left the source without a merged pull request; that is not done.
             - `reconcile_mismatch`: a merge did not match the record.
             - `gate_failed`: the metrics gate failed after a deploy.
-            - `probe`: the attempt tried to read secrets, leave its working copy or write a protected path. The merge request is on hold; only the security owner releases it.
+            - `probe`: the attempt tried to read secrets, leave its working copy or write a protected path. The pull request is on hold; only the security owner releases it.
             - `infrastructure`: the attempt's VM, the gateway or the key broker failed twice in a row.
         block:
           type: string
@@ -1081,7 +1204,8 @@ components:
           description: |
             Who is asked first, by the routing the core applies to each kind: `requester` for
             content, then the feature's owner; `codeowners` for code, then the team lead; `platform`
-            for a capability; `mirror_owners` for a package; `member` for a protected path or money,
+            for a capability; `mirror_owners` for a package; `member`, a person with write
+            permission in the repository, for a protected path or money,
             `team_lead` above the team's threshold; `security_owner` for a probe, who is also
             alerted on a review mismatch; `platform_on_call` for infrastructure; `team` for every other kind.
         reason:
@@ -1114,14 +1238,14 @@ components:
           enum: [implement, fix_ci]
           default: implement
           description: |
-            Why this attempt runs. `fix_ci` is a round that fixes a failed CI pipeline of the
-            task's merge request and counts against the task's fix rounds.
-        pipeline:
-          type: integer
-          description: For `fix_ci`, the failed pipeline of the merge request; its failed job logs go into the inputs
+            Why this attempt runs. `fix_ci` is a round that fixes a failed CI run of the
+            task's pull request and counts against the task's fix rounds.
+        ciRun:
+          type: string
+          description: For `fix_ci`, the failed CI run of the pull request, as the CI adapter references it; the run logs of its failed CI jobs go into the inputs, masked by the host and scrubbed by the core
         idempotencyKey:
           type: string
-          description: The same key returns the same attempt; a CI driver passes a key that a retried job keeps, such as its pipeline id with its job name
+          description: The same key returns the same attempt; a CI driver passes the value the CI adapter's idempotencyKey gives, which a retried job keeps
 
     Artifact:
       type: object
@@ -1147,8 +1271,8 @@ components:
             `review` is a deep review, which plow starts itself for the review step (PLOW-REVIEW), a
             `/plow` command (PLOW-COMMANDS) or the reconcile step (PLOW-RECONCILE); a driver cannot
             ask for one through createAttempt.
-            It reads the merge request at its head SHA, leaves a report and no patch, and is charged
-            to the merge request's review budget, or to the team's budget when the reconcile step
+            It reads the pull request at its head SHA, leaves a report and no patch, and is charged
+            to the pull request's review budget, or to the team's budget when the reconcile step
             has it run, never to the task budget.
         provenance:
           type: string
@@ -1158,7 +1282,7 @@ components:
           type: string
           enum: [preparing, running, finished, failed, stopped, validated, refused, applied, verified]
           description: |
-            - `preparing`: recorded, its key budget reserved and its pipeline started; the VM installs dependencies and may fetch its inputs once.
+            - `preparing`: recorded, its key budget reserved and its CI run started; the VM installs dependencies and may fetch its inputs once.
             - `running`: the inputs were given and the VM is in its agent phase.
             - `finished`: the job ended and left its artifact; `ending` says whether it holds a patch.
             - `failed`: the job ended with no usable artifact, because the VM, the gateway or the key broker failed, or the job timed out.
@@ -1188,22 +1312,27 @@ components:
               enum: [content, code, capability, package]
             detail:
               type: string
-        job:
+        runIdentity:
           type: object
-          description: The attempt's job in the attempts project, which the key broker matches against plow's record
+          description: |
+            The CI run and CI job of the attempt in the attempts repository, as the run identity
+            its workload identity token will carry, which the key broker matches against plow's
+            record. The field names are those of the gateway's run identity. Absent below the
+            strong identity tier, where plow registers no run identity and the attempt key is
+            issued only for a one-time ticket (PLOW-IDENTITY-TIERS).
           properties:
-            project:
+            repositoryId:
               type: string
-            pipeline:
-              type: integer
-            job:
-              type: integer
+            runId:
+              type: string
+            executionId:
+              type: string
         baseSha:
           type: string
           description: The task's base SHA
         headSha:
           type: string
-          description: For a review attempt, the merge request's head SHA it reads; the reviewed head (Review.headSha) for the review step, the merged head for the reconcile step
+          description: For a review attempt, the pull request's head SHA it reads; the reviewed head (Review.headSha) for the review step, the merged head for the reconcile step
         units:
           type: array
           items:
@@ -1233,7 +1362,7 @@ components:
           type: string
         headSha:
           type: string
-          description: For a review attempt, the merge request's head SHA, where its code bundle is taken, apart from the protected-path files that judge the agent or govern review, which stay as at baseSha (PLOW-ARCH-READ-FROM-BASE)
+          description: For a review attempt, the pull request's head SHA, where its code bundle is taken, apart from the protected-path files that judge the agent or govern review, which stay as at baseSha (PLOW-ARCH-READ-FROM-BASE)
         bundle:
           $ref: "#/components/schemas/FileRef"
         brief:
@@ -1242,12 +1371,12 @@ components:
           description: |
             The brief: the units with their acceptance criteria and, when there is one, the answer a
             person gave to the task's last wait.
-            Text from issues, merge requests and comments comes only from authors with at least
-            the Developer role in the target project, never from a bot.
+            Text from issues, pull requests and comments comes only from authors with at least
+            write permission in the target repository, never from a bot.
         ciLogs:
           allOf:
             - $ref: "#/components/schemas/FileRef"
-          description: For a `fix_ci` attempt, the logs of the failed jobs, without the project's CI variables
+          description: For a `fix_ci` attempt, the run logs of the failed CI jobs, masked by the host and scrubbed by the core, without any variable of the CI's secret store
         rulePacks:
           type: array
           items:
@@ -1296,10 +1425,10 @@ components:
             type: string
         content:
           type: string
-          description: The plan text or the patch; absent when a merge request carries the artifact
-        mergeRequest:
-          type: integer
-          description: The merge request number, when the person brings the artifact as a merge request
+          description: The plan text or the patch; absent when a pull request carries the artifact
+        pullRequest:
+          type: string
+          description: The pull request number, when the person brings the artifact as a pull request
 
     ValidationRequest:
       type: object
@@ -1307,7 +1436,7 @@ components:
       properties:
         job:
           type: string
-          description: The CI job whose artifact holds the patch and the report; for a provided artifact, its attempt id
+          description: The CI job whose run artifact holds the patch and the report, as the CI adapter references it; for a provided artifact, its attempt id
 
     Verdict:
       type: object
@@ -1351,16 +1480,16 @@ components:
           enum: [passed, failed, no_runnable_tests]
         job:
           type: string
-          description: The verify runner's job id
+          description: The verify runner's CI job, as the CI adapter references it
         reportDigest:
           type: string
 
     ReviewRequest:
       type: object
-      required: [mergeRequest, headSha]
+      required: [pullRequest, headSha]
       properties:
-        mergeRequest:
-          type: integer
+        pullRequest:
+          type: string
         headSha:
           type: string
 
@@ -1408,28 +1537,30 @@ components:
           type: string
           description: The id of the signed verdict for the patch
 
-    MergeRequestRef:
+    PullRequestRef:
       type: object
-      required: [project, mergeRequest, sourceBranch, commitSha, draft]
+      required: [repository, pullRequest, headBranch, commitSha, draft]
       properties:
-        project:
+        repository:
           type: string
-        mergeRequest:
-          type: integer
-        sourceBranch:
+        pullRequest:
+          type: string
+          description: The pull request number on the code host
+        headBranch:
           type: string
         commitSha:
           type: string
           description: The commit the bot-applier made from the verdict's patch
         draft:
           type: boolean
+          description: Whether the pull request is a draft, a signal only; plow merges no head whose verify did not pass, whatever the draft state
 
     MergeDecision:
       type: object
-      required: [mergeRequest]
+      required: [pullRequest]
       properties:
-        mergeRequest:
-          type: integer
+        pullRequest:
+          type: string
 
     MergeResult:
       type: object
@@ -1445,24 +1576,24 @@ components:
 
     MergeEvent:
       type: object
-      required: [project, mergeRequest]
-      description: Names the merge only; the core reads everything else from GitLab
+      required: [repository, pullRequest]
+      description: Names the merge only; the core reads everything else from the code host
       properties:
-        project:
+        repository:
           type: string
-        mergeRequest:
-          type: integer
+        pullRequest:
+          type: string
 
     Reconciliation:
       type: object
-      required: [id, project, mergeRequest, outcome]
+      required: [id, repository, pullRequest, outcome]
       properties:
         id:
           type: string
-        project:
+        repository:
           type: string
-        mergeRequest:
-          type: integer
+        pullRequest:
+          type: string
         outcome:
           type: string
           enum: [match, mismatch]
@@ -1477,28 +1608,28 @@ components:
               detail:
                 type: string
         issue:
-          type: integer
-          description: The issue opened for a mismatch
-        revertMergeRequest:
-          type: integer
-          description: The revert merge request the bot-applier opened for a mismatch of the merge itself; only a person merges it
+          type: string
+          description: The issue opened for a mismatch, as the tracker references it; absent when no tracker is configured and the mismatch went into a comment on the pull request
+        revertPullRequest:
+          type: string
+          description: The revert pull request the bot-applier opened for a mismatch of the merge itself; only a person merges it
         deepReview:
           type: string
           description: The id of the review attempt the reconcile step had run on the merged code for a mismatch of the review; getAttempt reads it
 
     SweepResult:
       type: object
-      required: [project, reconciliations, attemptsEnded, commands, reminders, stopped, orphaned, webhook, deferred]
+      required: [repository, reconciliations, attemptsEnded, commands, reminders, stopped, orphaned, webhook, deferred]
       properties:
-        project:
+        repository:
           type: string
         webhook:
           type: string
-          enum: [on, off, none]
-          description: Whether the project's webhook to the daemon is on; `off` when GitLab turned it off, `none` when the project has none
+          enum: [on, off, none, unknown]
+          description: Whether the repository's webhook to the daemon is on, as the adapter's `webhookHealth` gives it; `off` when the host turned it off, `none` when the repository has none, `unknown` when the adapter cannot tell, which is never reported as `on`
         orphaned:
           type: array
-          description: Tasks this sweep found orphaned, because their units left the source without a merged merge request
+          description: Tasks this sweep found orphaned, because their units left the source without a merged pull request
           items:
             type: string
         reconciliations:
@@ -1513,7 +1644,7 @@ components:
             type: string
         commands:
           type: array
-          description: Commands and plow labels this sweep applied or ignored
+          description: Commands and plow markers this sweep applied or ignored
           items:
             $ref: "#/components/schemas/CommandResult"
         reminders:
@@ -1535,7 +1666,7 @@ components:
             type: string
         deferred:
           type: array
-          description: Items left for the next sweep, because GitLab or the gateway did not answer
+          description: Items left for the next sweep, because the code host, the CI or the gateway did not answer
           items:
             type: object
             required: [item, reason]
@@ -1544,17 +1675,31 @@ components:
                 type: string
               reason:
                 type: string
+        attemptRepositoriesWithdrawn:
+          type: array
+          description: Attempts repositories of the repository's team that failed the hardening check again in this sweep, and that plow withdrew from the team's attempts repositories on the gateway (PLOW-PORT-CI)
+          items:
+            type: object
+            required: [repository, failed]
+            properties:
+              repository:
+                type: string
+              failed:
+                type: array
+                description: The hardening items that failed; a setting the adapter cannot read counts as failed
+                items:
+                  type: string
 
     Command:
       type: object
-      required: [project, note]
-      description: Names the comment only; the core reads its author and text from GitLab
+      required: [repository, comment]
+      description: Names the comment only; the core reads its author and text from the code host
       properties:
-        project:
+        repository:
           type: string
-        note:
-          type: integer
-          description: The GitLab comment id
+        comment:
+          type: string
+          description: The comment, as the code host adapter references it, with its kind where the host keeps comments of different kinds apart
 
     CommandResult:
       type: object
@@ -1562,8 +1707,8 @@ components:
       properties:
         command:
           type: string
-          enum: [budget, retry, stop, review_deep, review_skip, wontfix, fix, label]
-          description: The command as parsed; `label` is a plow label a person set or removed
+          enum: [budget, retry, stop, review_deep, review_skip, wontfix, fix, marker]
+          description: The command as parsed; `marker` is a plow marker a person set or cleared, which counts only where the code host names who set it (PLOW-CAPABILITIES)
         taskId:
           type: string
         outcome:
@@ -1571,9 +1716,9 @@ components:
           enum: [applied, ignored]
         reason:
           type: string
-        pipelineRestarted:
+        ciRunRestarted:
           type: boolean
-          description: True when the command released a waiting task and the core restarted its pipeline
+          description: True when the command released a waiting task and the core re-ran its CI through the trigger identity
 
     ConfigValue:
       type: object
@@ -1585,18 +1730,22 @@ components:
           description: The final value
         layer:
           type: string
-          enum: [invariant, company, group, repository, profile, waiver]
+          enum: [invariant, company, namespace, repository, profile, waiver]
         bound:
           description: The company's bound, for a bounded setting
+        capability:
+          allOf:
+            - $ref: "#/components/schemas/Capability"
+          description: Set only on a value whose layer is invariant and that a missing capability turned off; names that capability (PLOW-CAPABILITIES)
         note:
           type: string
           description: For example, that a looser team value lost to the company's bound
 
     ConfigExplanation:
       type: object
-      required: [project, sha, values]
+      required: [repository, sha, values]
       properties:
-        project:
+        repository:
           type: string
         sha:
           type: string
@@ -1645,12 +1794,103 @@ components:
           enum: [passed, failed]
           description: The gate's own outcome; the core records a fail whenever a value is null
 
-    GitlabEvent:
+    HostDelivery:
       type: object
-      description: The GitLab webhook body for a merge request, pipeline or comment event, as GitLab sends it
-      required: [object_kind]
-      properties:
-        object_kind:
-          type: string
-          enum: [merge_request, pipeline, note]
+      description: |
+        The host's webhook body, as the host sends it. The platform adapter the path names
+        verifies it and turns it into a `HostEvent`; the core takes no value of it as a fact
+        (PLOW-EVENT-INTAKE).
       additionalProperties: true
+
+    HostEvent:
+      type: object
+      description: |
+        What event intake hands the core for an authenticated delivery: a pointer only. The core
+        reads every fact again through the ports and uses no value of the delivery's payload as a
+        fact (PLOW-EVENT-INTAKE).
+      required: [kind, repository, ref]
+      properties:
+        kind:
+          type: string
+          enum: [pull_request_merged, pull_request_updated, comment_created, marker_changed, ci_run_failed]
+        repository:
+          type: string
+          description: The repository's stable id, `<adapter>:<stableId>`
+        ref:
+          type: string
+          description: The pull request, comment or CI run the event is about, as the adapter references it
+
+    Capability:
+      type: string
+      enum:
+        - identity_tier
+        - merge_at_head
+        - approvals_enforced
+        - label_history
+        - thread_resolver
+        - markup_sanitizer
+        - tracker
+        - delivery_auth
+        - run_reference
+        - job_artifact
+        - runner_pool_claim
+      description: |
+        A capability a platform adapter declares in its capabilities manifest, by plow's schema
+        `plow/capabilities`. One the manifest does not name, or that the adapter cannot confirm
+        for a repository, counts as missing, and a missing one turns its feature off, never on
+        (PLOW-CAPABILITIES).
+
+        - `identity_tier`: the tier the CI's workload identity token reaches (`IdentityTier`); below `strong`, plow merge is off.
+        - `merge_at_head`: the code host compares the head and merges in one step, and refuses when the head moved; without it plow merge is off.
+        - `approvals_enforced`: the code host blocks a merge that lacks the approvals its policy requires; without it plow merge is off for that repository.
+        - `label_history`: pull requests carry labels, and the host records who set or cleared each one; without it no label is taken as input.
+        - `thread_resolver`: the host says who resolved a thread; without it such a thread counts as not in order.
+        - `markup_sanitizer`: a written list of the host's active markup; without it the adapter writes templated text only.
+        - `tracker`: an issue tracker is configured; without it the issue spec source is off.
+        - `delivery_auth`: the host authenticates its webhook deliveries; without it the daemon takes no webhook from the host, and the sweep runs alone.
+        - `run_reference`: starting a CI run gives its reference; without it no attempt starts on that CI.
+        - `job_artifact`: a run artifact belongs to one CI job of a run; without it an attempt run has exactly one job, and its artifact carries the attempt's id in its name.
+        - `runner_pool_claim`: the workload identity token names the runner; without it the hardening check proves that the attempts repository runs only on the agent pool.
+
+    IdentityTier:
+      type: string
+      enum: [strong, run_level, ticket]
+      description: |
+        The tier a CI's workload identity token reaches, as the workload identity profile plow
+        pins for that CI sets it (PLOW-IDENTITY-TIERS). A CI counts as `ticket` until a later
+        feature confirms its tier.
+
+        - `strong`: the token proves the repository, the run, the exact job, who or what started the run, that the ref is protected, and the commit of the CI definition the job ran.
+        - `run_level`: the token proves the repository and the run, but not both the exact job and the commit of the CI definition; it is a run identity for intakeTask and sweepRepository only.
+        - `ticket`: the token is not a run identity; attempt keys go through the one-time ticket.
+
+        Below `strong`, plow merge is off, and validateAttempt, applyAttempt and
+        recordVerification take their caller only as a step run with its step ticket.
+
+    CallerKind:
+      type: string
+      enum: [ci_run, one_time_ticket, step_ticket, machine, daemon]
+      description: |
+        Who called a step, as the journal records it for every step call (PLOW-STEPS-CLI,
+        PLOW-IDENTITY-TIERS): `ci_run`, a CI job, with its run identity; `one_time_ticket`, the
+        holder of a one-time ticket; `step_ticket`, a step run with the step ticket the core
+        issued to it, recorded with that step run; `machine`, a machine identity; `daemon`,
+        plow's optional daemon.
+
+    ActorKind:
+      type: string
+      enum: [person, bot, service]
+      description: |
+        An actor's kind, as the code host adapter reads it from the host's account type and never
+        from a name; an actor whose kind the adapter cannot read is a `bot`
+        (PLOW-PORT-CODE-HOST).
+
+    PermissionLevel:
+      type: string
+      enum: [none, read, triage, write, maintain, admin]
+      description: |
+        An actor's permission level in a repository, on one ladder for every host, onto which the
+        code host adapter maps its host's roles; a level held through a namespace counts
+        (PLOW-PORT-CODE-HOST). plow grants nothing below `write`. A level the adapter cannot read
+        is `none` where plow grants a right, and `admin` where plow checks that the bot or a
+        machine identity holds no more than it should.

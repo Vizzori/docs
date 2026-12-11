@@ -1,4 +1,4 @@
-// A fleet flow: plow asks plumb to review a merge request and records the
+// A fleet flow: plow asks plumb to review a pull request and records the
 // verdict.
 //
 // Tagged #obl-fail-closed: a missing review verdict raises the review level
@@ -16,14 +16,14 @@ views {
   dynamic view flow_review {
     #obl-fail-closed
     title 'Family flows / 6 · Review fails closed'
-    description 'plow reads the spec through plumb loam adapter in its own process, then submits the merge request with that context to plumb, which asks a model through sluice; plow reads the result from plumb itself, and the bot-applier publishes it'
+    description 'plow reads the spec through plumb loam adapter in its own process, then submits the pull request with that context to plumb, which asks a model through sluice; plow reads the result from plumb itself, and the bot-applier publishes it'
 
-    teamCi -> svc_plow 'reviewChange: asks plow to have the merge request reviewed'
+    teamCi -> svc_plow 'reviewChange: asks plow to have the pull request reviewed'
     svc_plow -> svc_loam 'reads the units and scenarios the change claims at the base commit, through plumb loam adapter in its own process'
     svc_plow -> svc_plumb 'submitReview: the diff, and the units and their scenarios as context, for the project whose registered rules plumb applies; no rules are sent'
     svc_plumb -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
     svc_sluice -> llm 'sends the request with the team provider key'
     svc_plow -> svc_plumb 'getReview: reads the result and its uncertain flag from plumb, never from a status check; no result in time raises the review level instead of passing'
-    svc_plow -> gitlab 'the bot-applier publishes the review threads and the status check'
+    svc_plow -> codeHost 'the bot-applier publishes the review threads and the status check'
   }
 }

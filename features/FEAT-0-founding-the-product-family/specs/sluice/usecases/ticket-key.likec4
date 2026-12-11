@@ -1,4 +1,4 @@
-// sluice: an attempt whose CI issues no identity token sluice can trust gets its key for a one-time
+// sluice: an attempt whose CI is below the strong identity tier gets its key for a one-time
 // ticket. plow asks for the ticket, which reserves the attempt's whole budget; the attempt edge
 // exchanges it once. How plow's core hands the ticket to the edge, never through the CI's own
 // variables, is OQ-34 in FEAT-0's intent, so that hop is not drawn here.

@@ -1,6 +1,7 @@
-// plow: a team runs no daemon. Its scheduled pipeline calls the sweep, which
+// plow: a team runs no daemon. Its scheduled CI run calls the sweep, which
 // reconciles a merge no webhook announced and applies a /plow command a person
-// wrote since the last sweep, then restarts the released task's pipeline.
+// wrote since the last sweep, then re-runs the team's CI for the released task,
+// through the trigger identity.
 
 specification {
   tag req-PLOW-SWEEP
@@ -11,15 +12,15 @@ views {
     #req-PLOW-SWEEP
     title 'Flows / plow: without the daemon, a scheduled sweep catches up'
 
-    svc_plow.client -> svc_plow.core 'sweepProject: the project, from a job of its scheduled pipeline'
+    svc_plow.client -> svc_plow.core 'sweepRepository: the repository, from a CI job of its scheduled CI run'
     svc_plow.core -> svc_plow.journal 'reads the merges, attempts, commands and waits already handled'
-    svc_plow.core -> svc_plow.reconciler 'reconcile each merge into the project that is not reconciled yet'
-    svc_plow.reconciler -> gitlab 'reads who merged, the source head at merge, the approvers and the review threads'
-    svc_plow.core <- svc_plow.reconciler 'match: the source head is the commit the bot-applier made from the verdict'
+    svc_plow.core -> svc_plow.reconciler 'reconcile each merge into the repository that is not reconciled yet'
+    svc_plow.reconciler -> codeHost 'reads who merged, the head at merge, the approvers and the review threads'
+    svc_plow.core <- svc_plow.reconciler 'match: the head at merge is the commit the bot-applier made from the verdict'
     svc_plow.core -> svc_plow.journal 'records the reconciliation; every unit is done, so the task is done'
-    svc_plow.core -> gitlab 'reads the /plow comments and plow labels since the last sweep, with their authors and roles'
-    svc_plow.core -> svc_plow.journal 'applies /plow budget +5 from a member with the right; the waiting task is open again'
-    svc_plow.core -> gitlab 'restarts that task pipeline through the pipeline account, which holds no Maintainer role'
-    svc_plow.client <- svc_plow.core 'sweepProject: 200, one reconciliation and one command applied, its pipeline restarted'
+    svc_plow.core -> codeHost 'reads the /plow comments and plow markers since the last sweep, with their authors and permissions'
+    svc_plow.core -> svc_plow.journal 'applies /plow budget +5 from a person with write permission; the waiting task is open again'
+    svc_plow.core -> ci 're-runs the team CI for that task through the trigger identity, which holds less than maintain permission'
+    svc_plow.client <- svc_plow.core 'sweepRepository: 200, one reconciliation and one command applied, its CI re-run'
   }
 }

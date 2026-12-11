@@ -8,7 +8,9 @@
 // requirements and contracts under specs/ join to them by exact id. Titles,
 // descriptions, comments and views are prose and may be polished. Why parts
 // are containers, why some calls carry no operation, and why plumb is tagged
-// by two features: adrs/0001, adrs/0002 and adrs/0003 beside this file.
+// by two features: adrs/0001, adrs/0002 and adrs/0003 beside this file. The
+// one platform element was split on purpose into the code host (codeHost) and
+// the CI system (ci), each reached through its own port: architecture/adrs/0015.
 //
 // Three drawing rules hold the merge together (each was measured):
 //  1. A product's interior lives in that product's own model after the
@@ -78,9 +80,15 @@ model {
   }
 
   // ── Outside the family ───────────────────────────────────────────────────
-  gitlab = softwareSystem 'GitLab' {
+  // The code host and the CI system are two elements: a team's CI need not come
+  // from its code host's vendor, and plow reaches each only through its own port.
+  codeHost = softwareSystem 'Code host' {
     #FEAT-0 #external
-    description 'The code host and its continuous integration (CI): projects, protected branches, merge requests, pipelines, job artifacts, and the OpenID Connect (OIDC) id_token each CI job gets. Self-managed or hosted'
+    description 'The code host: repositories, protected branches, pull requests, comments, markers, approvals and, where it has one, its issue tracker. Self-hosted or cloud'
+  }
+  ci = softwareSystem 'CI system' {
+    #FEAT-0 #external
+    description 'The continuous integration (CI) system and its workload identity issuer: CI runs, CI jobs, run artifacts and run logs, and the workload identity token each CI job gets'
   }
   mirror = softwareSystem 'Package mirror' {
     #FEAT-0 #external
@@ -92,15 +100,15 @@ model {
   }
   secrets = softwareSystem 'Secret manager' {
     #FEAT-0 #external
-    description 'Vault or OpenBao: issues the short-lived bot tokens plow writes with, and the mutual TLS (mTLS) client certificates of the trusted callers'
+    description 'Vault or OpenBao: issues the bot tokens plow writes with, whose life the adapter keeps short by expiry or rotation, and the mutual TLS (mTLS) client certificates of the trusted callers'
   }
   teamCi = softwareSystem 'Team CI' {
     #FEAT-0 #external
-    description 'The pipeline a team owns: a GitLab CI pipeline, a Jenkinsfile or a cron script. It is the driver: it decides which plow steps run and in what order, and it holds no right the steps lack'
+    description 'The CI definition a team owns in its own CI, or a cron script. It is the driver: it decides which plow steps run and in what order, and it holds no right the steps lack'
   }
   developer = person 'Developer' {
     #FEAT-0
-    description 'Writes or picks the task, reviews, approves and merges the merge request, and answers plow when it asks for a person. Approving is always a person; plow never approves'
+    description 'Writes or picks the task, reviews, approves and merges the pull request, and answers plow when it asks for a person. Approving is always a person; plow never approves'
   }
 
   // ── sluice: the model gateway ────────────────────────────────────────────
@@ -120,11 +128,11 @@ model {
     }
     trustedEdge = container 'Trusted edge' {
       #FEAT-0
-      description "The same proxy for trusted callers: plumb and plow's validator. Reachable only from plow's core, plumb's review service and the trusted project, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
+      description "The same proxy for trusted callers: plumb and plow's validator. Reachable only from plow's core, plumb's review service and the trusted repository, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
     }
     broker = container 'Key broker' {
       #FEAT-0
-      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Checks a GitLab job's id_token against GitLab's JSON Web Key Set (JWKS) and against the attempt plow registered for that job, or a one-time ticket, and refuses pipelines from forks. Issues a key for one registered attempt, with its budget and a time to live no longer than the job; one key per job"
+      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Checks a CI job's workload identity token by the workload identity profile of its CI: against the JSON Web Key Set (JWKS) of the issuer the profile pins, against the claim policy (a registered attempts repository, a protected ref, no fork) and against the attempt plow registered for that job. Issues a key for one registered attempt, for a token only at the strong tier and otherwise only for a one-time ticket, with its budget and a time to live no longer than the job; one key per job"
     }
     core = container 'Core' {
       #FEAT-0 #obl-fail-closed
@@ -140,7 +148,7 @@ model {
     }
   }
 
-  svc_sluice.edge -[calls]-> svc_sluice.broker 'Exchanges the job id_token or a one-time ticket for an attempt key, over mTLS' {
+  svc_sluice.edge -[calls]-> svc_sluice.broker "Exchanges the job's workload identity token or a one-time ticket for an attempt key, over mTLS" {
     #FEAT-0
   }
   svc_sluice.trustedEdge -[calls]-> svc_sluice.broker 'Exchanges the caller certificate for a short-lived key, over mTLS' {
@@ -155,7 +163,7 @@ model {
   svc_sluice.broker -[calls]-> svc_sluice.core 'Issues an attempt key or a caller key, and returns the key already issued for the same job' {
     #FEAT-0
   }
-  svc_sluice.broker -[calls]-> gitlab 'Reads the JSON Web Key Set (JWKS) that signs job id_tokens' {
+  svc_sluice.broker -[calls]-> ci 'Reads the JSON Web Key Set (JWKS) of the issuer the workload identity profile pins' {
     #FEAT-0
   }
   svc_sluice.core -[readsWrites]-> svc_sluice.store 'Reserves budget before each request; records metered spend and the request log' {
@@ -182,10 +190,10 @@ model {
     #FEAT-0
   }
 
-  // ── plow: from a task to a merge request ───────────────────────────────────────────────────
+  // ── plow: from a task to a pull request ───────────────────────────────────────────────────
   svc_plow = softwareSystem 'plow' {
     #FEAT-0
-    description 'Takes a task from any spec source to a merge request, and to a merge when the team allows it. A sealed, passive core that holds the invariants; steps that a driver calls in its own order; and a disposable virtual machine (VM) for every attempt, in which the agent only proposes a patch, or in a deep review only writes a report'
+    description 'Takes a task from any spec source to a pull request, and to a merge when the team allows it. A sealed, passive core that holds the invariants and reaches the code host and the CI system only through ports; steps that a driver calls in its own order; and a disposable virtual machine (VM) for every attempt, in which the agent only proposes a patch, or in a deep review only writes a report'
     metadata { service 'plow' }
 
     core = container 'Core' {
@@ -198,11 +206,11 @@ model {
     }
     config = container 'Config resolver' {
       #FEAT-0 #obl-read-from-base
-      description "Sealed core. Resolves the company, group, repository and profile layers into one config, read from protected branches at the base commit (SHA) pinned at intake. A team may only tighten the company's bounds"
+      description "Sealed core. Resolves the company, namespace, repository and profile layers into one config, read from protected branches at the base commit (SHA) pinned at intake. A team may only tighten the company's bounds"
     }
     inputs = container 'Inputs server' {
       #FEAT-0
-      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the merge request's head SHA"
+      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the pull request's head SHA"
     }
     validator = container 'Validator' {
       #FEAT-0 #obl-verdict-before-push #obl-protected-paths
@@ -214,15 +222,15 @@ model {
     }
     applier = container 'Bot-applier' {
       #FEAT-0 #obl-single-writer
-      description 'Sealed core. The only writer to target projects: pushes agent branches, opens and updates merge requests, writes comments, labels and status checks, each agent text cleaned of anything the agent asked for but may not do. Never approves'
+      description 'Sealed core. The only writer to target repositories: pushes agent branches, opens and updates pull requests, writes comments, markers and status checks, each agent text cleaned of anything the agent asked for but may not do. Never approves'
     }
     reconciler = container 'Post-merge reconciler' {
       #FEAT-0
-      description 'Sealed core. Compares each merge, read from GitLab, with the recorded verdict and review the core hands it. On a mismatch the core asks the bot-applier to open an issue that calls a person and, when the merge itself does not match, a revert merge request that only a person merges; when the review does not match, it has a deep review run'
+      description 'Sealed core. Compares each merge, read from the code host, with the recorded verdict and review the core hands it. On a mismatch the core asks the bot-applier to open an issue that calls a person and, when the merge itself does not match, a revert pull request that only a person merges; when the review does not match, it has a deep review run'
     }
     client = container 'Client' {
       #FEAT-0
-      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon that reacts to GitLab webhooks and calls the sweep on a schedule. Holds no rights: it only asks the core'
+      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon, which no identity tier needs, that reacts to host webhooks and calls the sweep on a schedule. Holds no rights: it only asks the core'
     }
     image = container 'Agent image' {
       #FEAT-0 #obl-no-key-in-vm
@@ -230,7 +238,7 @@ model {
     }
     gate = container 'Metrics gate' {
       #FEAT-0 #obl-fail-closed
-      description "After a deploy that the team's pipeline runs, queries the metrics with the Prometheus Query Language (PromQL) and reports pass or fail; a missing metric is a fail. Holds no rights"
+      description "After a deploy that the team's CI runs, queries the metrics with the Prometheus Query Language (PromQL) and reports pass or fail; a missing metric is a fail. Holds no rights"
     }
   }
 
@@ -287,9 +295,9 @@ model {
     #FEAT-0
     metadata { op 'getAttempt' }
   }
-  svc_plow.client -[calls]-> svc_plow.core 'sweepProject' {
+  svc_plow.client -[calls]-> svc_plow.core 'sweepRepository' {
     #FEAT-0
-    metadata { op 'sweepProject' }
+    metadata { op 'sweepRepository' }
   }
   svc_plow.image -[calls]-> svc_plow.inputs 'getAttemptInputs' {
     #FEAT-0
@@ -314,7 +322,7 @@ model {
   svc_plow.validator -[calls]-> svc_plow.signer 'Has the verdict signed, bound to the patch digest' {
     #FEAT-0
   }
-  svc_plow.core -[calls]-> svc_plow.applier 'Hands over a patch only with its signed verdict, and asks for every other write a step needs: comments, labels, status checks, issues. No other part reaches the applier' {
+  svc_plow.core -[calls]-> svc_plow.applier 'Hands over a patch only with its signed verdict, and asks for every other write a step needs: comments, markers, status checks, issues. No other part reaches the applier' {
     #FEAT-0 #obl-verdict-before-push
   }
   svc_plow.core -[calls]-> svc_plow.reconciler 'Runs the reconcile step after a merge' {
@@ -334,10 +342,10 @@ model {
   svc_plow.validator -[calls]-> svc_sluice 'Sends the model patch check through the trusted edge' {
     #FEAT-0
   }
-  svc_plow.validator -[calls]-> gitlab 'Downloads the attempt patch and report artifact' {
+  svc_plow.validator -[calls]-> ci 'Downloads the attempt patch and report run artifact' {
     #FEAT-0
   }
-  svc_plow.core -[calls]-> svc_plumb "Submits the merge request for review and reads the verdict and flag; reads a change's units through plumb's spec-source adapters, in process" {
+  svc_plow.core -[calls]-> svc_plumb "Submits the pull request for review and reads the verdict and flag; reads a change's units through plumb's spec-source adapters, in process" {
     #FEAT-0
   }
   svc_plow.core -[calls]-> svc_loam "Reads the next units of a feature as tasks at the base SHA, through plumb's loam adapter" {
@@ -358,25 +366,28 @@ model {
     #FEAT-0
     metadata { op 'getAttemptSpend' }
   }
-  svc_plow.core -[calls]-> gitlab "Starts each attempt's pipeline in the attempts project through the launcher account, restarts a released task's pipeline through the pipeline account, which holds no Maintainer role, reads attempt jobs, and reads comments, labels, roles and approvals with their authors" {
+  svc_plow.core -[calls]-> ci "Starts each attempt's CI run in the attempts repository through the launcher identity, and below the strong tier the step runs, each holding a step ticket; re-runs a released task's CI through the trigger identity, which holds less than maintain permission; reads attempt CI runs, and checks the hardening of each attempts repository" {
     #FEAT-0
   }
-  svc_plow.config -[calls]-> svc_sluice 'Creates and updates each team: budget, models, limits' {
+  svc_plow.core -[calls]-> codeHost 'Reads comments, markers, permissions and approvals with their authors' {
     #FEAT-0
   }
-  svc_plow.config -[calls]-> gitlab 'Reads the config layers from protected branches at the pinned base SHA' {
+  svc_plow.config -[calls]-> svc_sluice 'Creates and updates each team: budget, models, limits, and its attempts repositories, each only while it passes the hardening check' {
+    #FEAT-0
+  }
+  svc_plow.config -[calls]-> codeHost 'Reads the config layers from protected branches at the pinned base SHA' {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.inputs -[calls]-> gitlab 'Reads the files an attempt needs at the pinned base SHA, and the merge request head that a review attempt reviews' {
+  svc_plow.inputs -[calls]-> codeHost 'Reads the files an attempt needs at the pinned base SHA, and the pull request head that a review attempt reviews' {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.applier -[calls]-> gitlab "Pushes agent branches, opens and updates merge requests, opens issues and revert merge requests, writes comments, labels and status checks; merges only when the team turned plow merge on" {
+  svc_plow.applier -[calls]-> codeHost "Pushes agent branches, opens and updates pull requests, opens issues and revert pull requests, writes comments, markers and status checks; merges only at the expected head, and only when the team turned plow merge on and no missing capability turned it off" {
     #FEAT-0 #obl-single-writer #obl-no-approval
   }
-  svc_plow.applier -[calls]-> secrets 'Gets a short-lived bot token for each write' {
+  svc_plow.applier -[calls]-> secrets 'Gets a bot token for each write, whose life the adapter keeps short' {
     #FEAT-0
   }
-  svc_plow.reconciler -[calls]-> gitlab 'Reads the merged HEAD and the review threads' {
+  svc_plow.reconciler -[calls]-> codeHost 'Reads the merged HEAD and the review threads' {
     #FEAT-0
   }
   svc_plow.gate -[calls]-> metrics 'Queries the metrics with PromQL after a deploy' {
@@ -385,9 +396,16 @@ model {
   teamCi -[calls]-> svc_plow.client 'Runs the steps it chose, in its order, through the plow CLI' {
     #FEAT-0
   }
-  gitlab -[calls]-> svc_plow.client 'receiveGitlabEvent' {
+  codeHost -[calls]-> svc_plow.client 'receiveHostEvent' {
     #FEAT-0
-    metadata { op 'receiveGitlabEvent' }
+    metadata { op 'receiveHostEvent' }
+  }
+  ci -[calls]-> svc_plow.client 'receiveHostEvent' {
+    #FEAT-0
+    metadata { op 'receiveHostEvent' }
+  }
+  ci -[calls]-> svc_plow.client 'Below the strong tier, a step run the core started calls validateAttempt, applyAttempt or recordVerification through the plow CLI, with its step ticket' {
+    #FEAT-0
   }
 
   // ── Product to product: the fleet map edges the fleet flows walk ─────────
@@ -452,10 +470,13 @@ model {
   svc_plow -[calls]-> svc_loam "Reads tasks through plumb's loam adapter" {
     #FEAT-0
   }
-  svc_plow -[calls]-> gitlab 'Bot-applier writes: branches, merge requests, comments; the only write path into target projects' {
+  svc_plow -[calls]-> codeHost 'Bot-applier writes: branches, pull requests, comments, markers; the only write path into target repositories' {
     #FEAT-0 #obl-single-writer
   }
-  svc_plow -[calls]-> gitlab 'Reads issues, files at the pinned base SHA and the merge request head that a review attempt reviews, pipelines and job artifacts' {
+  svc_plow -[calls]-> codeHost 'Reads issues, files at the pinned base SHA, the pull request head that a review attempt reviews, comments, markers, permissions and approvals' {
+    #FEAT-0
+  }
+  svc_plow -[calls]-> ci 'Starts and re-runs CI runs, reads CI runs, run artifacts and run logs' {
     #FEAT-0
   }
   svc_plow -[calls]-> mirror 'Installs dependencies for an attempt, without credentials' {
@@ -464,13 +485,13 @@ model {
   svc_plow -[calls]-> metrics 'Queries metrics with PromQL after a deploy' {
     #FEAT-0
   }
-  svc_plow -[calls]-> secrets 'Gets short-lived bot tokens' {
+  svc_plow -[calls]-> secrets 'Gets bot tokens whose life the adapter keeps short' {
     #FEAT-0
   }
   svc_sluice -[calls]-> llm 'Sends each request to the provider with the team provider key' {
     #FEAT-0
   }
-  svc_sluice -[calls]-> gitlab 'Reads the JSON Web Key Set (JWKS) that signs job id_tokens' {
+  svc_sluice -[calls]-> ci 'Reads the JSON Web Key Set (JWKS) of the issuer the workload identity profile pins' {
     #FEAT-0
   }
   // The team CI runs each step through the plow CLI, which calls the steps API.
@@ -510,9 +531,9 @@ model {
     #FEAT-0
     metadata { op 'reconcileMerge' }
   }
-  teamCi -[calls]-> svc_plow 'sweepProject' {
+  teamCi -[calls]-> svc_plow 'sweepRepository' {
     #FEAT-0
-    metadata { op 'sweepProject' }
+    metadata { op 'sweepRepository' }
   }
   teamCi -[calls]-> svc_plow 'getTask' {
     #FEAT-0
@@ -522,11 +543,15 @@ model {
     #FEAT-0
     metadata { op 'getAttempt' }
   }
-  gitlab -[calls]-> svc_plow 'receiveGitlabEvent' {
+  codeHost -[calls]-> svc_plow 'receiveHostEvent' {
     #FEAT-0
-    metadata { op 'receiveGitlabEvent' }
+    metadata { op 'receiveHostEvent' }
   }
-  developer -[calls]-> gitlab 'Writes the task, reviews, approves and merges the merge request' {
+  ci -[calls]-> svc_plow 'receiveHostEvent' {
+    #FEAT-0
+    metadata { op 'receiveHostEvent' }
+  }
+  developer -[calls]-> codeHost 'Writes the task, reviews, approves and merges the pull request' {
     #FEAT-0
   }
 }
@@ -553,6 +578,6 @@ views {
     title "FEAT-0 / 4 · What plow's sealed core reaches"
     description 'Only the sealed core holds rights: the verdict signing key, the bot token and the journal. This view draws its parts and every system they read or write; the client, the agent image and the metrics gate are left out because they only ask'
     include svc_plow.core, svc_plow.journal, svc_plow.config, svc_plow.inputs, svc_plow.validator, svc_plow.signer, svc_plow.applier, svc_plow.reconciler
-    include gitlab, secrets, svc_sluice, svc_plumb, svc_loam
+    include codeHost, ci, secrets, svc_sluice, svc_plumb, svc_loam
   }
 }

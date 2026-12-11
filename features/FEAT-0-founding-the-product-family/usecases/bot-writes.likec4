@@ -1,17 +1,18 @@
-// A fleet flow: the only write into a target project.
+// A fleet flow: the only write into a target repository.
 //
 // Tagged #obl-single-writer: plow's bot-applier is the only writer to target
-// projects, with a short-lived token per write. See
+// repositories, with a bot token fetched for each write, whose life the adapter
+// keeps short. See
 // architecture/adrs/0012-single-writer.md.
 
 views {
   dynamic view flow_bot_writes {
     #obl-single-writer
     title 'Family flows / 5 · One writer'
-    description 'The driver asks; plow bot-applier fetches a short-lived token and is the one that writes to GitLab'
+    description 'The driver asks; plow bot-applier fetches a bot token for this write, whose life the adapter keeps short, and is the one that writes to the code host'
 
     teamCi -> svc_plow 'applyAttempt: asks plow to push a validated patch'
-    svc_plow -> secrets 'the bot-applier gets a short-lived bot token for this write'
-    svc_plow -> gitlab 'the bot-applier pushes the branch, opens or updates the merge request, and writes its comments and labels'
+    svc_plow -> secrets 'the bot-applier gets a bot token for this write, whose life the adapter keeps short'
+    svc_plow -> codeHost 'the bot-applier pushes the branch, opens or updates the pull request, and writes its comments and markers'
   }
 }

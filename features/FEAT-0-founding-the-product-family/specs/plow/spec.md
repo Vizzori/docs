@@ -802,7 +802,7 @@ After a deploy that the team's pipeline runs, the metrics gate says whether the 
 
 ### Requirement: GitLab webhooks are checked and handled once
 Requirement-ID: PLOW-EVENTS
-Operations: receiveGitlabEvent
+Operations: receiveHostEvent
 
 The optional daemon reacts to GitLab, which may deliver an event twice or not at all.
 
@@ -838,7 +838,7 @@ The optional daemon reacts to GitLab, which may deliver an event twice or not at
 
 ### Requirement: A scheduled sweep does what webhooks and timers do, so the daemon stays optional
 Requirement-ID: PLOW-SWEEP
-Operations: sweepProject
+Operations: sweepRepository
 
 GitLab may not deliver a webhook, and a team may run no daemon at all, so one scheduled call
 catches up. See [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md).

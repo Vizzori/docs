@@ -11,9 +11,9 @@ views {
     #req-SLUICE-BUDGET-REFUSAL
     title 'Flows / sluice: reserve before every request'
 
-    svc_plow -> svc_sluice 'registerAttempt: the attempt, its team, its budget and its job'
+    svc_plow -> svc_sluice 'registerAttempt: the attempt, its team, its budget and its run identity'
     svc_sluice.core -> svc_sluice.store 'reserves the whole attempt budget from the team monthly budget'
-    svc_sluice.edge -> svc_sluice.broker 'the job id_token, once per attempt, over mTLS'
+    svc_sluice.edge -> svc_sluice.broker 'the workload identity token of the job, once per attempt, over mTLS'
     svc_sluice.broker -> svc_sluice.core 'issue the attempt key of the registered attempt'
     svc_sluice.edge -> svc_sluice.core 'createMessage: the checked request, with the attempt key'
     svc_sluice.core -> svc_sluice.store 'reserves input plus max_tokens at the highest price, against the key and the team'

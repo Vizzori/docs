@@ -7,9 +7,9 @@ views {
     #req-PLOW-INTAKE
     title 'Flows / plow: a task from an OpenSpec change, without loam'
 
-    svc_plow.client -> svc_plow.core 'intakeTask: source openspec, the change id, the project and a SHA on a protected branch'
+    svc_plow.client -> svc_plow.core 'intakeTask: source openspec, the change id, the repository and a SHA on a protected branch'
     svc_plow.core -> svc_plow.config 'resolve the config and choose the profile at that SHA'
-    svc_plow.config -> gitlab 'reads the company, group, repository and profile layers from protected branches at that SHA'
+    svc_plow.config -> codeHost 'reads the company, namespace, repository and profile layers from protected branches at that SHA'
     svc_plow.core <- svc_plow.config 'the config SHA and the profile'
     svc_plow.core -> svc_plumb 'reads the change units through plumb OpenSpec adapter, in process, at the base SHA'
     svc_plow.core <- svc_plumb 'the units with their text and acceptance criteria, checked against the adapter schema'

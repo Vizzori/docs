@@ -1,6 +1,7 @@
 // sluice: plow creates and changes a team through the admin API: its budget, models, limits,
-// provider key reference and attempts projects. A project belongs to one team, and a model taken
-// away is refused from the next request on.
+// provider key reference and attempts repositories. A repository belongs to one team, and a model
+// taken away is refused from the next request on. plow names an attempts repository only while it
+// passes plow's hardening check; sluice checks no repository's settings itself.
 
 specification {
   tag req-SLUICE-TEAMS
@@ -11,12 +12,12 @@ views {
     #req-SLUICE-TEAMS
     title 'Flows / sluice: an admin changes a team'
 
-    svc_plow -> svc_sluice 'putTeam: team-a with its monthly budget, two models, its limits, its provider key reference and one attempts project'
+    svc_plow -> svc_sluice 'putTeam: team-a with its monthly budget, two models, its limits, its provider key reference and one attempts repository'
     svc_sluice.core -> svc_sluice.store 'the core holds the provider key and both models have a price: writes the team, and the call in the admin log'
     svc_plow <- svc_sluice 'putTeam: 200, the team as sluice now holds it'
-    svc_plow -> svc_sluice 'putTeam: team-b, naming the attempts project team-a already has'
-    svc_sluice.core -> svc_sluice.store 'the project belongs to team-a'
-    svc_plow <- svc_sluice 'putTeam: 409 project_claimed, team-b is as it was'
+    svc_plow -> svc_sluice 'putTeam: team-b, naming the attempts repository team-a already has'
+    svc_sluice.core -> svc_sluice.store 'the repository belongs to team-a'
+    svc_plow <- svc_sluice 'putTeam: 409 repository_claimed, team-b is as it was'
     svc_plow -> svc_sluice 'putTeam: team-a with only the first of its two models'
     svc_sluice.core -> svc_sluice.store 'replaces the whole team; keys already issued keep their own budgets'
     svc_plow <- svc_sluice 'putTeam: 200, the team as sluice now holds it'

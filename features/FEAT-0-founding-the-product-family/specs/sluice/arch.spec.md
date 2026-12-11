@@ -105,7 +105,7 @@ The key broker turns a CI job's identity into a key with a budget, and is the on
 - The broker SHALL refuse a token whose signing key it cannot find, even when GitLab cannot be reached to refresh the JWKS.
 - For the trusted edge, the broker SHALL exchange the caller's client certificate for a caller key of the team the caller names, which lives 15 minutes unless the deployment sets otherwise (OQ-33). A caller key SHALL have a budget of its own, reserved from that team's monthly budget when the key is issued, exactly as an attempt key's is: sluice knows teams, not tasks. How a caller sets that budget and what one key covers is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a caller key's budget is the team's attempt budget.
 
-Covers: svc_sluice.broker, sluice -> sluice, sluice -> gitlab
+Covers: svc_sluice.broker, sluice -> sluice, sluice -> ci
 
 #### Scenario: A token is checked before its claims
 - **Given** <token>

@@ -74,7 +74,7 @@ keeps the obligation `no-key-in-vm`; see
 - Every permission prompt of the harness SHALL be decided as allow or deny before the attempt starts, because nobody answers inside an attempt.
 - The agent image SHALL stop a plan, tests or code attempt at the third denied action, and at once on a probe: reading environment secrets, reaching a path outside the working copy, or writing to a protected path. The agent image SHALL NOT stop a review attempt for them, and SHALL record them with the attempt (PLOW-REVIEW).
 
-Covers: svc_plow.image, plow -> sluice, plow -> mirror
+Covers: svc_plow.image, plow -> sluice, plow -> mirror, plow -> ci
 
 #### Scenario: The agent finds no key in the VM
 - **Given** an attempt in its agent phase
@@ -110,7 +110,7 @@ All of plow's writes to target projects pass through one narrow part. It keeps t
 - The bot-applier SHALL keep a journal of its external actions with idempotency keys; when the result of a write is unclear, it SHALL compare with GitLab instead of repeating the write.
 - The bot-applier SHALL check the requester's role before each action, so that the bot never does what the requester could not.
 
-Covers: svc_plow.applier, plow -> gitlab, plow -> secrets
+Covers: svc_plow.applier, plow -> codeHost, plow -> secrets
 
 #### Scenario: Only the bot-applier asks for bot tokens
 - **Given** a plow installation that has applied patches for a day
@@ -206,7 +206,7 @@ Nothing an attempt changes can change what it is judged by. It keeps the obligat
 - loam and the other spec tools' command-line programs SHALL run in a separate process with no network, no signing key and no bot token; plow SHALL take only their JavaScript Object Notation (JSON) output, checked against its schema, and SHALL refuse on a parse error.
 - Each spec tool SHALL run only at the version the [version set](../../glossary/version-set.md) pins, with its integrity checked before it runs; output that names another version of the tool SHALL be refused like output that does not match the schema.
 
-Covers: svc_plow.config, svc_plow.inputs, plow -> gitlab, plow -> loam
+Covers: svc_plow.config, svc_plow.inputs, plow -> codeHost, plow -> loam
 
 #### Scenario: The attempt branch cannot change the spec it is judged by
 - **Given** a task pinned to a base SHA, and an attempt branch that edits the task's spec
@@ -285,7 +285,7 @@ and the invariants live in the core. See
 - When a label or a comment restarts a team's pipeline, the core SHALL check through the GitLab API who set it and whether that person has the right.
 - The core SHALL start each attempt's pipeline through a launcher account that holds a role in the attempts project only, and SHALL restart a team's pipeline through a pipeline account that holds no Maintainer role in the target project. Neither account SHALL write code, merge requests, comments or labels; those stay with the bot-applier.
 
-Covers: svc_plow.client, teamCi -> plow, gitlab -> plow
+Covers: svc_plow.client, teamCi -> plow, codeHost -> plow, ci -> plow
 
 #### Scenario: A pipeline that drops validate cannot push
 - **Given** a team pipeline that calls attempt and then apply, with no validate step
@@ -347,7 +347,7 @@ Approval stays with people, whoever merges. It keeps the obligation `no-approval
 - GitLab's project settings SHALL stay the outer switch: required approvals wait for people, and a bot without the right to merge merges nothing.
 - The bot-applier SHALL name every requester of the task in the merge request, so that people and the reconciler can tell who may not approve it.
 
-Covers: plow -> gitlab, developer -> gitlab
+Covers: plow -> codeHost, developer -> codeHost
 
 #### Scenario: plow has no way to approve
 - **Given** the bot-applier's GitLab client
@@ -377,7 +377,7 @@ every merge.
 - On a mismatch, the core SHALL call a person and pause plow merge for the team until a person resolves it, and the bot-applier SHALL open an issue. For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert merge request; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert.
 - plow SHALL never merge a revert merge request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-merge-request-a-person-merges.md).
 
-Covers: svc_plow.reconciler, plow -> gitlab
+Covers: svc_plow.reconciler, plow -> codeHost
 
 #### Scenario: A merge with a missed webhook is still reconciled
 - **Given** a merge whose webhook GitLab never delivered

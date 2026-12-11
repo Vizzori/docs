@@ -1,7 +1,7 @@
 // A fleet flow: an attempt's patch is validated, its verdict signed, and only
 // then pushed.
 //
-// Tagged #obl-verdict-before-push: nothing reaches a target project before
+// Tagged #obl-verdict-before-push: nothing reaches a target repository before
 // plow's validator has checked the patch and a verdict bound to the patch's
 // digest is signed. See architecture/adrs/0009-validate-before-push.md.
 //
@@ -9,6 +9,10 @@
 // plumb's operations, so loam reports this hop as contested rather than
 // unlinked: a step title can name an operation, but not the absence of one
 // (features/FEAT-0-founding-the-product-family/adrs/0002).
+//
+// The driver calls validateAttempt and applyAttempt itself on a CI of the strong
+// identity tier. Below it, the driver asks the core to start a step run, which
+// calls each of them with the step ticket the core issued to it.
 
 views {
   dynamic view flow_validate_and_apply {
@@ -17,10 +21,10 @@ views {
     description 'The validator downloads the patch, runs plumb model-free checks and the model patch check, and signs a verdict bound to the patch digest; only then does the bot-applier push'
 
     teamCi -> svc_plow 'validateAttempt: asks plow to validate the attempt patch and report'
-    svc_plow -> gitlab 'downloads the attempt patch and report artifact'
+    svc_plow -> ci 'downloads the attempt patch and report run artifact'
     svc_plow -> svc_plumb 'runs plumb model-free checks on the patch, in process, as a library'
     svc_plow -> svc_sluice 'createMessage: the model patch check, through the trusted edge; it can only add a refusal'
     teamCi -> svc_plow 'applyAttempt: asks plow to push the patch; refused without a signed verdict for the same digest'
-    svc_plow -> gitlab 'the bot-applier pushes the branch and opens or updates the merge request'
+    svc_plow -> codeHost 'the bot-applier pushes the branch and opens or updates the pull request'
   }
 }
