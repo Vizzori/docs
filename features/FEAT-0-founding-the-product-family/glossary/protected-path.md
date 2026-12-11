@@ -3,8 +3,8 @@
 A path in a target repository that a patch may not touch; a patch that touches one is refused
 before it is pushed.
 
-The list covers at least: continuous integration (CI) configuration and the files it includes,
-CODEOWNERS, scripts that CI calls, dependency manifests and lock files, existing tests and test
+The list covers at least: the continuous integration (CI) definition and every file it includes, as
+the CI port lists them for the repository's CI, CODEOWNERS, scripts that CI calls, dependency manifests and lock files, existing tests and test
 configuration, Dockerfiles and Git hooks, scanner configuration and suppression files, agent
 instruction files and folders, plumb rule files, `loam.json`, spec folders (`.kiro/`, `openspec/`,
 `specs/`, `.specify/`, a loam docs repo), generated Gherkin, plow's config files, and any path the
