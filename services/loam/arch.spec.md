@@ -8,6 +8,7 @@ sources:
   - src/cli.ts
   - src/core/provenance/git.ts
   - src/core/diff/base-git.ts
+  - src/commands/diff/diff.ts
   - src/commands/verify/results.ts
   - src/commands/mcp/mcp.ts
   - src/commands/mcp/serve.ts
@@ -23,6 +24,7 @@ sources:
   - test/provenance.test.ts
   - test/verify.test.ts
   - test/arch-gate.test.ts
+  - test/diff.test.ts
 last_verified: 2026-12-11
 vouched_by: sPentsov <ybotok@gmail.com>
 sources_digest: 80417a32c8d5cb51
@@ -55,7 +57,7 @@ content_digest: bc3403483547dea8
 ## Purpose
 
 loam is one program, and it has one architectural promise that every caller leans on: it works
-only on local files: the checkout it is started in, the docs repo its loam.json names, and the files and folders its command line names (`loam open` also reads the checkouts beside them). It opens no network connection, listens on no port and
+only on local files: the checkout it is started in, the docs repo its loam.json names, and the files and folders its command line names (`loam open` also reads the checkouts beside them). It opens no network connection of its own, listens on no port and
 runs none of the code it reads. That is what makes its answers reproducible from the files alone,
 and what lets a team run it on a machine with no network access.
 
@@ -69,7 +71,8 @@ loam reads files, starts git, and does nothing else outside its own process.
 - THE SYSTEM SHALL open no network connection and listen on no port. `loam mcp` SHALL serve the Model Context Protocol (MCP) over standard input and output only.
 - THE SYSTEM SHALL execute no code it reads. It parses Markdown, YAML, JSON and LikeC4 documents and reads test reports that a team's own runner produced; it SHALL NOT run a service's code, tests, build or scripts.
 - The only program THE SYSTEM starts SHALL be `git`, on the local checkout, without a shell, with a 10-second timeout and a cap on how much output it reads. A git that does not answer in time SHALL be stopped, and loam SHALL treat that as git declining to answer once git's output closes. loam stops only the git process it started, not a program git itself started (a hook, a credential helper); while such a program holds git's output open, loam waits for it.
-- THE SYSTEM SHALL parse LikeC4 models in its own process, through the `likec4` library, either from text held in memory or over copies placed in a temporary directory under the operating system's temp folder, never inside a repository. The directory SHALL be removed before the command ends; only a process killed mid-run can leave one behind.
+- THE SYSTEM SHALL start git with the environment it was itself started with, unchanged, and SHALL set nothing that allows or forbids git's own fetching. In a partial clone (one made with `git clone --filter`), git fetches an object the clone lacks from the clone's remote when loam asks for it: `loam diff --base` reading a file at the base revision is such a question. That fetch is git's, not loam's. A caller that must stay offline turns git's lazy fetch off in loam's environment (`GIT_NO_LAZY_FETCH=1`, which git 2.44 and later honour); `loam diff` then lists the base file it could not read as unreadable, compares nothing on that service's axis, and exits 1.
+- THE SYSTEM SHALL parse LikeC4 models in its own process, through the `likec4` library, either from text held in memory or over copies placed in a temporary directory under the operating system's temp folder (as Node.js `os.tmpdir()` names it), never inside a repository unless that temp folder is itself inside one. The directory SHALL be removed before the command ends; only a process killed mid-run can leave one behind.
 - THE SYSTEM SHALL depend at run time only on `commander`, `likec4` and `yaml`.
 
 Covers: loam, svc_loam.cli, loam -> checkout
@@ -98,3 +101,13 @@ Covers: loam, svc_loam.cli, loam -> checkout
 - **When** loam asks git a question there
 - **Then** git is stopped after 10 seconds
 - **And** loam goes on as if git had declined to answer, as soon as no program git started still holds git's output
+
+#### Scenario: In a partial clone, git fetches what the clone lacks, or loam reports it
+- **Given** a docs repo cloned with `git clone --filter=blob:none`, whose clone lacks the base revision's copy of one service's spec.md
+- **When** `loam diff --base HEAD~1 --json` runs in it with <environment>
+- **Then** <outcome>
+
+| environment | outcome |
+|---|---|
+| the environment as it is | git fetches the missing copy from the clone's remote, and the diff compares it |
+| `GIT_NO_LAZY_FETCH=1` | nothing is fetched, the spec.md is listed as unreadable on the base side, and loam exits 1 |

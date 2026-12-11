@@ -68,6 +68,110 @@ sources:
   - test/verify.test.ts
   - test/verify-matching-run.test.ts
   - test/verify-scenario-report.test.ts
+  - src/core/staging/txn/transaction.ts
+  - src/core/staging/interrupted.ts
+  - test/staging-txn.test.ts
+  - test/write-path-integrity.test.ts
+  - test/lock-break.test.ts
+  - src/commands/init/options.ts
+  - src/commands/init/example.ts
+  - src/commands/init/hosts/write.ts
+  - src/core/agent/scaffold.ts
+  - src/core/docs.ts
+  - test/wiring.test.ts
+  - test/agents.test.ts
+  - test/init-mcp.test.ts
+  - test/init-example.test.ts
+  - src/commands/open.ts
+  - src/core/workspace/discover.ts
+  - test/open.test.ts
+  - src/commands/seed/seed.ts
+  - src/commands/seed/commit.ts
+  - src/commands/seed/plan.ts
+  - test/seed.test.ts
+  - src/commands/new/new.ts
+  - src/commands/new/commit.ts
+  - src/commands/new/modifies.ts
+  - test/new.test.ts
+  - src/commands/adopt/adopt.ts
+  - test/adopt.test.ts
+  - src/commands/rebase/rebase.ts
+  - src/commands/rebase/edit.ts
+  - src/commands/rebase/plan.ts
+  - src/commands/rebase/living.ts
+  - test/requirement-baseline.test.ts
+  - src/commands/archive/archive.ts
+  - src/commands/archive/plan/specs.ts
+  - src/core/staging/snapshot/manifest.ts
+  - test/archive.test.ts
+  - test/archive-rollback.test.ts
+  - src/commands/unarchive/unarchive.ts
+  - src/commands/unarchive/restore.ts
+  - test/unarchive.test.ts
+  - src/commands/vouch/vouch.ts
+  - src/commands/vouch/run.ts
+  - src/commands/vouch/prompt/confirm.ts
+  - src/commands/vouch/vet/verify.ts
+  - src/core/provenance/git.ts
+  - test/vouch.test.ts
+  - test/vouch-pack.test.ts
+  - test/vouch-sample.test.ts
+  - src/commands/subsystem/edit.ts
+  - src/commands/subsystem/move.ts
+  - src/commands/subsystem/sync.ts
+  - src/commands/subsystem/txn/txn.ts
+  - src/core/provenance/gitq/moves.ts
+  - test/subsystem-command.test.ts
+  - test/subsystem-move.test.ts
+  - test/subsystem-sync.test.ts
+  - test/platform-views.test.ts
+  - src/commands/list/list.ts
+  - src/commands/show/show.ts
+  - src/commands/show/service.ts
+  - test/list.test.ts
+  - test/show.test.ts
+  - test/introduced-service.test.ts
+  - src/commands/context/context.ts
+  - src/core/pack/pack.ts
+  - src/core/pack/requirement.ts
+  - src/commands/delta/delta.ts
+  - test/context.test.ts
+  - test/delta-json.test.ts
+  - test/requirement-outline.test.ts
+  - test/intent-ref.test.ts
+  - src/commands/explore.ts
+  - src/commands/dependencies.ts
+  - src/commands/steps/steps.ts
+  - test/explore.test.ts
+  - test/dependencies.test.ts
+  - test/steps-inventory.test.ts
+  - src/commands/diff/diff.ts
+  - src/core/diff/base-git.ts
+  - test/diff.test.ts
+  - src/commands/gate/gate.ts
+  - src/core/gate/checks.ts
+  - src/core/gate/report.ts
+  - test/gate-command.test.ts
+  - src/commands/doctor.ts
+  - src/core/doctor/doctor.ts
+  - src/core/doctor/residue.ts
+  - test/doctor.test.ts
+  - src/commands/mcp/serve.ts
+  - src/commands/mcp/dispatch.ts
+  - src/core/mcp/tools.ts
+  - src/core/mcp/author-tools.ts
+  - src/core/mcp/protocol.ts
+  - test/mcp-protocol.test.ts
+  - test/mcp-serve.test.ts
+  - test/mcp-stdio.test.ts
+  - src/commands/instructions.ts
+  - test/instructions.test.ts
+  - src/commands/migrate-openspec/openspec/decisions.ts
+  - src/commands/migrate-openspec/materialize/stage.ts
+  - src/commands/migrate-openspec/materialize/target.ts
+  - test/migrate-openspec-command.test.ts
+  - test/migrate-openspec-loss.test.ts
+  - test/stress-cli-entry.test.ts
 last_verified: 2026-12-11
 vouched_by: sPentsov <ybotok@gmail.com>
 sources_digest: 9f1613ef9adc63ad
@@ -154,14 +258,17 @@ People and machines use it the same way. A person reads a text report. A coding 
 continuous integration (CI) job passes `--json`, reads one JavaScript Object Notation (JSON)
 object, and branches on stable codes and on the exit code, never on message text.
 
-This baseline was written from loam's code and tests at version 0.2.0-alpha.22 (Vizzori/loam). It
-is a draft until a person reads it against the code and vouches for it. It states the promises
-that callers depend on: plain files, the JSON envelope, exit codes, stable codes, the task list,
-the generated Gherkin and its drift check, verification from a test report, and the commands that
-only read. It does not yet describe every command. `init`, `adopt`, `new`, `rebase`, `archive`,
-`unarchive`, `vouch`, `seed`, `subsystem`, `views`, `diff`, `list`, `show`, `explore`, `context`, `delta`,
-`dependencies`, `steps`, `gate`, `doctor`, `instructions`, `open`, `mcp`, `audit-openspec` and `migrate-openspec`
-have no requirement of their own here yet.
+This baseline was written from loam's code and tests at version 0.2.0-alpha.22 (Vizzori/loam), and
+its command requirements from the main branch after it. A person read it against the code and
+vouched for it before the command requirements were added; those wait for the next vouch. It states
+the promises that callers depend on: plain files, the JSON envelope, exit codes, stable codes, the
+task list, the generated Gherkin and its drift check, verification from a test report, and the
+commands that only read. It also gives every other command a requirement: the other writers
+(`init`, `open`, `seed`, `new`, `rebase`, `archive`, `unarchive`, `vouch`, `subsystem` and `views`)
+and how they commit, the lenses (`list`, `show`, `context`,
+`delta`, `explore`, `dependencies`, `steps` and `diff`), the brief `adopt` prints, the health checks
+(`gate` and `doctor`), the agent surface (`mcp` and `instructions`) and the OpenSpec migration
+(`audit-openspec` and `migrate-openspec`).
 
 ## Requirements
 
@@ -398,14 +505,428 @@ A scenario counts as tested only when a test run that names it passed.
 - **Then** the claim stays unconfirmed
 - **And** the reason names the edited file and says to regenerate it
 
-### Requirement: `validate`, `status` and `tasks` write nothing
+### Requirement: Writers change the docs repo one at a time, and all or nothing
+Requirement-ID: LOAM-WRITE-COMMIT
+
+A command that changes several documents leaves the whole change or none of it, even when it is killed.
+
+- `loam new`, `loam rebase`, `loam archive`, `loam unarchive`, `loam vouch`, `loam seed`, `loam views`, the `loam subsystem` verbs that write (`new`, `move`, `rename`, `rm`, `sync`) and `loam verify` when it records SHALL hold the docs repo's lock, the file `.loam-lock` in its root, while they write. `loam archive`, `unarchive`, `rebase`, `seed`, `views` and the subsystem verbs SHALL also hold it while they read and plan; `loam new` and `loam vouch` read and plan without it, and check again under it before they write. WHEN another loam command that is still running holds the lock THE SYSTEM SHALL answer `docs-busy` and write nothing, rather than wait for it indefinitely. A lock that names a process on this host that no longer exists SHALL be broken and taken.
+- Before it writes, such a writer SHALL look for the journal of an interrupted predecessor (`.loam-commit` in the docs repo root) and complete it, checking the digests the journal recorded: an interrupted `loam archive` is undone, unless its last step, the move of the feature into `features/archive/`, had landed, in which case it is kept; an interrupted `loam unarchive` has its file restores finished, and the feature stays archived until `loam unarchive` runs again; an interrupted commit of any other of these writers is rolled forward from the files it had staged. IF that cannot be done safely THEN THE SYSTEM SHALL refuse with `commit-interrupted`; files it repaired before it reached the unsafe one stay repaired.
+- WHEN a write fails part-way THE SYSTEM SHALL put back every file it had already changed and refuse: with `merge-failed` in most writers, `restore-failed` in `loam unarchive` and `move-failed` in `loam subsystem move` and `rename`. IF putting them back fails too THEN it SHALL refuse with `rollback-incomplete`. A writer that finds its target changed by someone else between its read and its write refuses instead: `already-exists` in `loam new` and `loam subsystem new`, `vouch-raced` in `loam vouch`.
+- `loam init` writes its docs-repo scaffold, its agent files and loam.json directly, without the docs lock or a journal; its `--example` copy and its MCP and Copilot files go through a journal in the directory they are written to. `loam open` and `loam audit-openspec --write-mapping` write their one file directly.
+
+#### Scenario: A second writer waits its turn or refuses
+- **Given** a docs repo whose lock is held by another loam command that is still running
+- **When** `loam new FEAT-2 --title Refunds --touches orders --json` runs
+- **Then** the envelope carries `ok` false and `error.code` "docs-busy"
+- **And** no file of the docs repo has changed
+
+#### Scenario: A killed writer is completed by the next one
+- **Given** a `loam new` that was killed after it wrote its journal and before it had moved every file into place
+- **When** the next `loam new` takes the lock
+- **Then** the killed command's scaffold is completed, byte for byte, before anything else is written
+
+### Requirement: `loam init` binds a repository to a docs repo, and creates one only when asked
+Requirement-ID: LOAM-INIT
+
+Every other command needs the docs repo that `loam init` names or creates.
+
+- WHEN `loam init` runs THE SYSTEM SHALL write `loam.json` in the current directory, naming the docs repo given by `--docs` (`.loam-docs` by default) as it was typed, with backslashes turned into forward slashes and trailing separators dropped, and the repository's service when `--service` names one. A later run without `--docs` SHALL keep the `docsDir` that loam.json already names.
+- IF `--docs` names a directory that does not exist, or that is not a docs repo (one holding `services/` and `AGENTS.md`), THEN THE SYSTEM SHALL refuse with `invalid-option`, unless `--create` is given. With `--create` it SHALL scaffold a docs repo there: `architecture/landscape.likec4`, `services/` and `features/` (each with a `.gitkeep`), `README.md`, `AGENTS.md`, `likec4.config.json` and the docs repo's own loam.json.
+- Joining an existing docs repo without `--create` SHALL write nothing into it, unless the current directory is the docs repo itself; with `--create`, the scaffold files it lacks are added. A scaffold file that already exists SHALL never be overwritten, the loam.json of the current directory aside.
+- IF a loam.json in a parent directory already governs the current directory THEN THE SYSTEM SHALL refuse with `already-exists`, unless `--force` is given.
+- THE SYSTEM SHALL write agent commands and skills for the agent tools `--tools` names, or else for those it detects in the current directory, or else for Claude Code, with the workflows `--agent-profile` selects (`full`, `service` or `docs`), unless `--no-commands` or `--no-skills` turns them off. It SHALL record the digest of each agent file it writes in loam.json's `agentFiles`, and a later run SHALL rewrite such a file only while its bytes still match that digest: a file a person edited stays as it is.
+- `--mcp` SHALL also write `.mcp.json` in the current directory (and Codex's or OpenCode's configuration when those tools are selected), so that an MCP host starts `loam mcp` for the repository. An existing file at any of those paths SHALL be left untouched.
+- `--example <dir>` SHALL copy the example docs repo packaged with loam into `<dir>`, which must not exist or must be empty (otherwise `already-exists`), and stop: it binds no repository and scaffolds nothing else.
+
+#### Scenario: A docs repo is created once, then joined
+- **Given** an empty directory
+- **When** `loam init --create --docs . --json` runs in it
+- **Then** the envelope's `docsRepo` is "created", and the directory holds `services/`, `features/`, `architecture/landscape.likec4` and `AGENTS.md`
+- **And** a second `loam init` there creates no file and overwrites none but its loam.json
+
+#### Scenario: A mistyped docs repo is refused, not created
+- **Given** a repository with no docs repo at `../docs-typo`
+- **When** `loam init --docs ../docs-typo` runs without `--create`
+- **Then** it refuses with `invalid-option`
+- **And** no `../docs-typo` directory exists afterwards
+
+#### Scenario: An agent file a person edited is kept
+- **Given** a repository where `loam init` wrote `.claude/commands/loam-check.md`, which a person then edited
+- **When** `loam init` runs there again
+- **Then** the edited file is byte-identical to the person's version
+
+### Requirement: `loam open` writes one workspace file for the docs repo and its bound checkouts
+Requirement-ID: LOAM-OPEN
+
+One editor window for the docs repo and the service repositories bound to it.
+
+- WHEN `loam open` runs THE SYSTEM SHALL write one VS Code workspace file (`loam.code-workspace` in the current directory, or the file `--out` names) whose folders are the docs repo, the current repository, and the checkouts it finds one level under the docs repo's parent directory and under the current repository's parent directory whose loam.json names the same docs repo. `--root <dir>` (repeatable) SHALL replace the directories it scans.
+- Folders SHALL be written as relative paths with forward slashes (absolute for a checkout on another drive), and two runs over the same checkouts SHALL write byte-identical files.
+- IF the workspace file exists THEN THE SYSTEM SHALL refuse with `already-exists`, unless `--force` is given.
+- IF two checkouts declare the same service THEN THE SYSTEM SHALL refuse with `binding-duplicate`, and IF it finds no checkout besides the docs repo THEN with `no-members`; in both cases it SHALL write nothing.
+
+#### Scenario: A workspace file is never overwritten silently
+- **Given** a service repository bound to a docs repo, where `loam open` already wrote `loam.code-workspace`
+- **When** `loam open` runs again
+- **Then** it refuses with `already-exists` and the file is unchanged
+- **And** `loam open --force` writes it again
+
+### Requirement: `loam seed` templates the fleet map from a short fleet file
+Requirement-ID: LOAM-SEED
+
+A person writes the list of services once; loam writes the map and the directories from it.
+
+- WHEN `loam seed` runs THE SYSTEM SHALL read `fleet.yaml` from the current directory (or the file `--from` names) and write, in one commit (LOAM-WRITE-COMMIT): `architecture/landscape.likec4`, stamped on its first line as written by loam; a directory under `services/` holding a `.gitkeep` for each service it names that has none, and a `.gitkeep` in each existing service directory that holds nothing git would keep; a `subsystem.yaml` for each new subsystem; and the generated views files, each written when it changes and removed when there is nothing left to draw. It SHALL render the landscape and parse it before it writes anything.
+- An existing service directory SHALL never be moved.
+- IF `architecture/landscape.likec4` exists and is neither the stub `loam init` wrote nor a landscape loam stamped that nobody has edited since, THEN THE SYSTEM SHALL refuse with `seed-landscape-edited` and write nothing. An unedited stamped landscape SHALL be written again, byte-identical when the fleet file did not change.
+- IF the fleet file is missing, unreadable or malformed THEN THE SYSTEM SHALL refuse with `seed-file-invalid`, naming the file and the line where it can; a service named twice SHALL be refused with `seed-duplicate-service`, a subsystem the file does not declare with `seed-unknown-subsystem`, a call or message line naming a service no entry declares with `unknown-service`, and a hand-written file at the path of a generated views file with `already-exists`. A service the docs repo already has that the file leaves out SHALL be refused with `seed-file-invalid`, listing the missing ids. Each refusal SHALL write nothing.
+
+#### Scenario: Seeding again regenerates; an edit stops it
+- **Given** a docs repo where `loam seed` wrote the landscape from a fleet file
+- **When** `loam seed` runs again with the same fleet file
+- **Then** the landscape is byte-identical to before
+- **And** after one byte of the landscape is changed by hand, `loam seed` refuses with `seed-landscape-edited` and writes nothing
+
+### Requirement: `loam new` scaffolds a feature, under an id that is used once
+Requirement-ID: LOAM-NEW
+
+A change starts as a directory of documents to fill in.
+
+- WHEN `loam new <FEAT>` runs THE SYSTEM SHALL create `features/<FEAT>-<slug>/`, where the slug is made from `--title` (the bare id when the title gives no usable slug), holding `intent.md`, `delta.likec4` and a `specs/<service>/spec.md` for every service `--touches` or `--new-service` names. A service named by `--new-service` SHALL also get `openapi.yaml` and `arch.spec.md`, and each `--capability` a capability delta.
+- `--modifies <Requirement-ID>` SHALL scaffold that living requirement of a `--touches` service as a MODIFIED block, already pinned to its living text (LOAM-REBASE), in the feature's `spec.md` or `arch.spec.md` for that service, whichever document holds it. A feature whose every `--touches` service has a `--modifies` target, and that has no `--new-service` or `--capability`, gets no `delta.likec4`. IF no living requirement of a `--touches` service carries that id THEN THE SYSTEM SHALL refuse with `unknown-target`.
+- IF a feature with the same id exists, in flight or archived, THEN THE SYSTEM SHALL refuse with `already-exists`; IF the id does not follow loam's grammar THEN with `invalid-option`. A refusal SHALL write nothing.
+- THE SYSTEM SHALL write the scaffold in one commit (LOAM-WRITE-COMMIT), so that the feature directory is either complete or absent.
+- A fresh scaffold SHALL pass `loam validate --feature <FEAT>` with no error, unless `--touches` names a service the docs repo does not have.
+
+#### Scenario: A feature that introduces a service
+- **Given** a docs repo
+- **When** `loam new FEAT-1 --title Orders --new-service orders --json` runs
+- **Then** `features/FEAT-1-orders/` holds `intent.md`, `delta.likec4`, and `specs/orders/` with `spec.md`, `arch.spec.md` and `openapi.yaml`
+- **And** `loam validate --feature FEAT-1` reports no error
+
+#### Scenario: An archived id is not reused
+- **Given** a docs repo where FEAT-1 has been archived
+- **When** `loam new FEAT-1 --title Again` runs
+- **Then** it refuses with `already-exists` and writes nothing
+
+### Requirement: `loam adopt` briefs an agent on a service's baseline and writes nothing
+Requirement-ID: LOAM-ADOPT
+
+An existing service gets its baseline documents written from its code by an agent; loam says what to write and what it will check.
+
+- WHEN `loam adopt` runs THE SYSTEM SHALL print a brief for one service (`--service`, or the service loam.json names): the documents to write (in the service's existing directory, or, for a service the docs repo does not have yet, under `services/<id>/` or the subsystem `--subsystem` names), how to walk its code, the frontmatter to write, the checks `loam validate` will run on the result, and what loam does not check.
+- A target document that already exists SHALL be marked as present, with the action `diff` instead of a rewrite (`edit` for the shared landscape).
+- `--targets` SHALL narrow the brief to what varies by service, and name the full brief in a `full` field.
+- `loam adopt` SHALL write nothing.
+- IF no service is given and none is bound THEN THE SYSTEM SHALL refuse with `invalid-option`; IF `--subsystem` names no subsystem THEN with `unknown-target`.
+
+#### Scenario: A brief is a request for work, not the work
+- **Given** a docs repo with a service whose model exists and whose spec.md does not
+- **When** `loam adopt --service <that service> --json` runs
+- **Then** the brief lists spec.md as a target to write
+- **And** every file in the docs repo is byte-identical to before
+
+### Requirement: `loam rebase` pins a feature's changes to the living text they were written against
+Requirement-ID: LOAM-REBASE
+
+A MODIFIED or REMOVED requirement says which version of the living requirement it changes, so a later change to that text is noticed.
+
+- WHEN `loam rebase <FEAT>` runs THE SYSTEM SHALL pin each MODIFIED and REMOVED requirement of the feature's spec deltas to the living requirement it names (by `Requirement-ID`, or by heading when it has none): one `Based-On: <digest>` line under its `Requirement-ID:` line, or directly under its heading when it has none, where the digest is 16 lowercase hexadecimal characters derived from the living requirement's text. A pin that is already current SHALL be left as it is, and a stale one SHALL be replaced in place.
+- It SHALL also pin the entries of the feature's OpenAPI and AsyncAPI deltas that change living ones, in `x-loam-` extension fields.
+- In a spec delta it SHALL leave every other byte as it was, line endings and a missing final newline included; in a contract delta, the entries it pins may be printed again by the YAML writer. A second run SHALL change nothing.
+- It SHALL pin no ADDED requirement and SHALL invent no pin for a requirement the living spec does not hold: such an entry is reported `unresolved`.
+- `--service <id>` SHALL narrow the run to one service the feature touches. `--dry-run` SHALL report the pins and change no document, apart from completing an interrupted predecessor's commit first, as a real run does (LOAM-WRITE-COMMIT). `--living` SHALL instead pin the `Realizes:` entries of the living specs to the capability requirements they name.
+
+#### Scenario: A pin is added and nothing else changes
+- **Given** a feature whose spec delta MODIFIES a living requirement by its `Requirement-ID` and carries no `Based-On:` line
+- **When** `loam rebase` runs for that feature
+- **Then** one `Based-On:` line is added under that requirement's `Requirement-ID:` line
+- **And** every other byte of the spec delta is unchanged
+- **And** a second `loam rebase` changes nothing
+
+### Requirement: `loam archive` merges a finished feature into the living docs, checking the documents, not the code
+Requirement-ID: LOAM-ARCHIVE
+
+Archiving makes the feature's deltas the new living documents, and keeps what is needed to take that back.
+
+- WHEN `loam archive <FEAT>` runs THE SYSTEM SHALL merge the feature's deltas into the living documents and move the feature to `features/archive/<dir>/`, in one commit (LOAM-WRITE-COMMIT): ADDED requirements are appended under `## Requirements`, a MODIFIED requirement replaces the living one, a REMOVED one is deleted, and the text outside `## Requirements` is kept. Contracts, models, the landscape (without the feature's tags), capabilities, glossary terms, use cases and deployments are merged too, and links in living documents that point into the feature are rewritten. When the merge changes the map or creates a service, the generated views that change are written again in the same commit.
+- A requirement's `Based-On:` pin SHALL NOT reach the living spec.
+- IF the feature has a gating coherence issue THEN THE SYSTEM SHALL refuse with `not-coherent`, list the issues (with `--json`, each marked `overridable` or not), and write nothing, apart from completing an interrupted predecessor's commit first. `--approve` SHALL archive past the issues it can override and list the coherence issues it overrode in `overridden`; a spec delta for a service the docs repo does not have is overridden too, which creates the service, and is printed but not listed. `--approve` SHALL NOT override an issue that makes the merge itself wrong, such as a living requirement outside `## Requirements` (`living-outside-requirements`) or a living document holding git conflict markers (`merge-failed`). A warning blocks only when it is marked gating (`gates: true`).
+- THE SYSTEM SHALL keep a snapshot inside the archived feature (`.loam-before/`), with the digest of each file it changed before and after the merge and the earlier bytes of each, for `loam unarchive` (LOAM-UNARCHIVE).
+- A vouched living spec that the merge changes SHALL be listed in `revouchOwed`.
+- `--dry-run` SHALL print the same plan with `archived: false` and change no document, apart from completing an interrupted predecessor's commit first, as a real run does. A real archive after it SHALL write what the plan listed.
+- IF the feature is unknown or already archived THEN THE SYSTEM SHALL refuse with `unknown-target`, and IF `features/archive/<dir>` already exists THEN with `archive-exists`.
+
+#### Scenario: A blocked archive changes nothing
+- **Given** a feature with a gating coherence issue
+- **When** `loam archive` runs for it with `--json`
+- **Then** the envelope carries `ok` false, `error.code` "not-coherent" and the issues
+- **And** the process exits 1
+- **And** every file in the docs repo is byte-identical to before
+
+#### Scenario: The plan is what the archive does
+- **Given** a coherent feature in flight
+- **When** `loam archive --dry-run --json` runs for it, and then `loam archive --json`
+- **Then** the dry run's plan carries `archived` false and the archive's carries `archived` true
+- **And** the files the archive wrote are the ones the dry run listed
+- **And** the feature now sits under `features/archive/`
+
+### Requirement: `loam unarchive` takes an archive back
+Requirement-ID: LOAM-UNARCHIVE
+
+An archive that should not have happened can be undone exactly, as long as nobody built on it.
+
+- WHEN `loam unarchive <FEAT>` runs THE SYSTEM SHALL put each living file the archive changed back to its bytes before the archive, delete the files the archive created, and move the feature back to `features/`, without its snapshot. An archive followed by an unarchive SHALL leave every file of the docs repo byte-identical; an empty directory the archive wrote into may be removed.
+- A generated views file that changed after the archive SHALL be left as it is and reported in `staleViews`, neither restored nor refused.
+- THE SYSTEM SHALL check each earlier copy against the digest the snapshot recorded, and IF one does not match THEN refuse with `snapshot-corrupt`, with or without `--force`.
+- IF a living file changed after the archive THEN THE SYSTEM SHALL refuse with `snapshot-stale`. `--force` SHALL restore it anyway and list it in `discarded`.
+- IF the feature is not archived THEN THE SYSTEM SHALL refuse with `unknown-target`; IF its snapshot is missing THEN with `snapshot-missing`; IF a feature with the same id is in flight THEN with `feature-active`.
+
+#### Scenario: Archive and unarchive cancel out
+- **Given** a docs repo and a coherent feature in flight
+- **When** `loam archive` and then `loam unarchive` run for that feature
+- **Then** every file of the docs repo is byte-identical to what it was before the archive
+
+#### Scenario: Later work is not discarded silently
+- **Given** an archived feature, and a living spec it changed that was edited after the archive
+- **When** `loam unarchive` runs for it
+- **Then** it refuses with `snapshot-stale` and writes nothing
+- **And** `loam unarchive --force` restores the files and lists the edited spec in `discarded`
+
+### Requirement: `loam vouch` records that a person read a service's specs against its code
+Requirement-ID: LOAM-VOUCH
+
+A baseline becomes `verified` only on a person's word, and the stamp says who gave it and over which sources.
+
+- WHEN `loam vouch` runs in a service's own repository THE SYSTEM SHALL stamp the frontmatter of the service's living `spec.md`, and of its `arch.spec.md` when there is one, both or neither: `status: verified`, `last_verified` (today's date), `vouched_by`, `sources_digest` and `sources_files` (a digest of each file found under the sources) and `content_digest` (a digest of the body). The body SHALL stay byte-identical, and a second vouch on the same day SHALL write the same bytes.
+- `vouched_by` SHALL be `Name <email>`, or the bare email when there is no name: the email from `GIT_COMMITTER_EMAIL`, else `GIT_AUTHOR_EMAIL`, and the name from `GIT_COMMITTER_NAME`, else `GIT_AUTHOR_NAME`; only when neither email variable is set are git's `user.name` and `user.email` read instead. IF no email is found THEN THE SYSTEM SHALL refuse with `vouch-unattributable`.
+- THE SYSTEM SHALL ask the person whether they read the code and stamp only on an explicit yes. IF standard input is not a terminal, or `--json` is given, THEN it SHALL refuse with `vouch-unattended` unless `--yes` is given.
+- IF a spec names no sources, or a source path is missing, escapes the repository or is a glob, THEN THE SYSTEM SHALL refuse (`sources-absent`, `sources-path-missing`) and stamp neither file.
+- IF neither `--service` nor loam.json names a service THEN THE SYSTEM SHALL refuse with `invalid-option`. IF `--service` names one while it runs in the docs repo rather than a service repository THEN it SHALL refuse with `repository-unavailable`, and IF `--service` names another service than the repository's loam.json THEN with `service-mismatch`.
+- `--pack` SHALL print what to read again (the change to the documents since the last vouch and the source files that moved) and stamp nothing. `--sample <n>` SHALL stamp after a sample of `n` sections per spec file and record `vouch_scope` in each file the sample does not cover whole; a later full vouch SHALL remove it.
+
+#### Scenario: A vouch stamps the frontmatter and leaves the body
+- **Given** a service repository whose spec.md names its sources, and a git identity
+- **When** `loam vouch --yes --json` runs there
+- **Then** the spec.md frontmatter carries `status: verified`, today's `last_verified`, `vouched_by` naming that identity, and the digests
+- **And** the body of spec.md is byte-identical to before
+
+#### Scenario: Nobody at the terminal, no stamp
+- **Given** a service repository whose spec.md names its sources, and a git identity
+- **When** `loam vouch` runs with standard input that is not a terminal and without `--yes`
+- **Then** it refuses with `vouch-unattended`
+- **And** spec.md is unchanged
+
+### Requirement: `loam subsystem` and `loam views` keep the grouping of services and the generated views
+Requirement-ID: LOAM-SUBSYSTEM
+
+Services are filed into subsystems, directories under `services/`, and the views drawn from the map follow that tree.
+
+- `loam subsystem new`, `move`, `rename` and `rm` SHALL change the subsystem tree under `services/` (a subsystem is a directory holding a `subsystem.yaml`) and write the generated views (`architecture/subsystems.likec4`, `services.likec4` and `platform.likec4`) for the tree as it will be after the change, in one commit (LOAM-WRITE-COMMIT).
+- `rm` SHALL refuse a subsystem that still holds services with `subsystem-not-empty`, naming them, and write nothing.
+- `move` and `rename` SHALL rewrite the relative Markdown links the move would break in the documents of the fleet, its services and the features in flight; archived features are left as they were written. They SHALL refuse with `move-uncommitted` when git reports uncommitted changes under a directory they move or in a document they would relink, and after the move they SHALL stage the renames in git's index without committing them.
+- `loam subsystem list` and `loam subsystem history` SHALL write nothing. `history` SHALL answer `answered: false` and exit 0 when git cannot say.
+- `loam views` and `loam subsystem sync` SHALL write the generated views and, when the root `likec4.config.json` exists, the LikeC4 project wiring of the service models: a `likec4.config.json` beside each standalone service model (and none beside an extending one), and the root project's `exclude`. A second run SHALL write nothing.
+- IF a file at the path of a generated views file does not open with loam's `// generated by loam` line THEN THE SYSTEM SHALL leave it untouched: `loam views` and `loam subsystem sync` exit 1, and the other verbs refuse whole with `already-exists`.
+
+#### Scenario: Views are written once
+- **Given** a docs repo whose generated views are out of date
+- **When** `loam views` runs twice
+- **Then** the first run writes the views
+- **And** the second run writes no byte
+
+#### Scenario: A hand-written file at a generated path is kept
+- **Given** a docs repo whose `architecture/platform.likec4` was written by hand, without loam's first line
+- **When** `loam views` runs
+- **Then** the file is byte-identical to before
+- **And** the process exits 1
+
+### Requirement: `loam list` and `loam show` describe what the docs repo holds
+Requirement-ID: LOAM-LIST-SHOW
+
+The two ways a person looks around a docs repo: everything at once, or one thing in full.
+
+- `loam list` SHALL list the services, each with the documents it has, its status and maturity and its subsystem, and the features in flight; `--archived` SHALL add the archived features. `loam list capabilities`, `glossary` and `suites [name]` SHALL list those instead. The path of every service, feature, subsystem and glossary term SHALL be relative to the docs repo.
+- `loam list --needs-work` SHALL list every service that is below `vouched`, or whose vouched documents moved since, with what it lacks, and `--review-order` SHALL order that list by how many services depend on each. `--subsystem <name>` SHALL narrow the services to one subsystem, and `--owners <file>` SHALL group them by the teams a CODEOWNERS file names.
+- `loam show <target>` SHALL show what loam knows about one service (its model, requirements, OpenAPI operations, JSON Schema documents, landscape edges, ADRs and the archived features that shaped it) or one feature (its intent, delta, the services it touches and its state). A feature id SHALL win over a service of the same name, and `--type service|feature` SHALL force the reading. An archived feature SHALL be shown without a flag, and a service that only a feature in flight introduces SHALL be shown with `living: false`.
+- A service model or a feature delta that does not parse SHALL be reported inside the answer of `loam show`, not as a refusal, and an `openapi.yaml` that does not parse SHALL be reported as unreadable, never as a service with no operations.
+- IF `loam show` finds no such service or feature THEN THE SYSTEM SHALL refuse with `unknown-target`. IF `loam list` is given an unknown section, or `--review-order` without `--needs-work`, THEN it SHALL refuse with `invalid-option`; an unknown `--subsystem` SHALL be refused with `unknown-target`, an `--owners` file it cannot read with `owners-unreadable`, and a `capabilities.yaml` that does not parse refuses `loam list capabilities` with `repository-unavailable`.
+
+#### Scenario: Archived features are listed only when asked
+- **Given** a docs repo with one feature in flight and one archived
+- **When** `loam list --json` runs, and then `loam list --archived --json`
+- **Then** the first lists only the feature in flight
+- **And** the second lists both, the archived one marked as archived
+
+#### Scenario: A feature id wins over a service name
+- **Given** a docs repo with a feature and a service that share one name
+- **When** `loam show` runs with that name, and then with `--type service`
+- **Then** the first shows the feature
+- **And** the second shows the service
+
+### Requirement: `loam context` and `loam delta` brief an agent on one service
+Requirement-ID: LOAM-CONTEXT-DELTA
+
+An agent working on one service reads its slice of the docs repo in one answer, instead of opening every file.
+
+- `loam context <service>` SHALL assemble one service's slice of the docs repo into one answer: its requirements and architecture requirements, its OpenAPI operations and AsyncAPI messages, its edges on the landscape, its permissions and capabilities, the use-case steps it takes part in, and the features in flight over it. `--feature <FEAT>` SHALL narrow the features in flight to that one. Two runs over the same files SHALL give byte-identical output, in text and with `--json`.
+- `loam delta <FEAT>` SHALL project one feature onto one service (`--service`, or the bound service): the feature's intent and open questions, its requirement, OpenAPI, AsyncAPI and C4 changes for that service, and the use cases it changes. `--diff` SHALL say what each requirement, operation and message does to the living documents (new, quote for an unchanged copy, edit or remove, with the lines an edit changes), and nothing for one the merge cannot pair with a living entry. `--requirement <id>` (repeatable) SHALL carry only the requirements named.
+- With `--outline`, both SHALL carry each requirement as its id, name, path, lines and scenario names instead of its text. With `--intent-ref`, both SHALL carry a feature's intent as its path, SHA-256, size and outline instead of verbatim.
+- Each scenario in `loam delta --json` SHALL carry the same digest `loam gherkin` stamps on it (LOAM-GHERKIN-DIGEST).
+- IF `loam context` cannot parse a document its answer depends on (the landscape, a contract, a vocabulary, a feature's delta), or `loam delta` cannot parse the feature's `delta.likec4`, OpenAPI delta or AsyncAPI delta, THEN it SHALL still answer, say so in the answer, and exit 1 with `ok: true`, so that a gap is never read as an empty brief. A file `loam context` cannot read at all SHALL be refused with `repository-unavailable`.
+- IF `loam context` is given a legal service id that the docs repo does not have THEN THE SYSTEM SHALL refuse with `unknown-service`, naming close matches, and IF it is given a name that is not a legal service id THEN with `invalid-option`. IF `loam delta` is given an unknown or archived feature, or a service that is neither living nor touched by the feature, THEN it SHALL refuse with `unknown-target`; IF no service is given and none is bound THEN with `invalid-option`, naming the services the feature touches.
+
+#### Scenario: A gap in the brief is not an empty brief
+- **Given** a service whose living `openapi.yaml` does not parse
+- **When** `loam context` runs for it with `--json`
+- **Then** the envelope carries `ok` true and says the contract could not be read
+- **And** the process exits 1
+
+#### Scenario: The same files give the same brief
+- **Given** a docs repo with a feature in flight over a service
+- **When** `loam context` runs twice for that service with `--json`
+- **Then** both runs write byte-identical output
+
+### Requirement: `loam explore`, `loam dependencies` and `loam steps` answer planning questions
+Requirement-ID: LOAM-PLANNING-LENSES
+
+Before a change is written down: what it reaches, what else is in flight, and how many test steps a suite needs.
+
+- `loam explore <service...>` SHALL list the seed services first and then their one-hop neighbours on the landscape, each group in id order, with the features in flight that touch them, and SHALL suggest a `loam new` command line (`scaffold`) that touches the known seeds and introduces the unknown ones; `--as <FEAT>` names the feature in that line (`FEAT-000` by default). `--op <operationId>` and `--capability <id>` SHALL seed from the service whose living contract defines the operation, or from the services that realize the capability. A seed that is a legal service id but names no service SHALL be reported with close matches, not refused. A landscape that is missing or does not parse SHALL give no neighbours, say so, and exit 0. IF no service, `--op` or `--capability` is given THEN THE SYSTEM SHALL refuse with `invalid-option`.
+- `loam dependencies [FEAT]` SHALL derive from the features in flight which feature depends on which and why, where two features add, change or remove the same requirement or define the same operation (`conflicts`), an order, and any cycles; given a feature id, the graph around that feature, with every feature it depends on, directly or not. Conflicts and cycles SHALL NOT change the exit code. IF the feature id is unknown or archived THEN THE SYSTEM SHALL refuse with `unknown-target`.
+- `loam steps` SHALL count the step phrases of one service's scenarios (`--service`, or the bound service), over spec.md and arch.spec.md: the steps, the distinct phrases, how many phrases cover 80% of the steps, and the groups of phrases that differ only slightly. For a service that only a feature in flight introduces, it SHALL read that feature's delta and say `living: false`. A `steps.yaml` catalogue, when there is one, SHALL be compared with the phrases without changing the exit code. IF the service has no living spec and no feature introduces it THEN THE SYSTEM SHALL refuse with `unknown-target`.
+
+#### Scenario: An unknown seed becomes a new service in the suggested line
+- **Given** a docs repo with a service `payments` and no service `refunds`
+- **When** `loam explore payments refunds --json` runs
+- **Then** `refunds` is reported as unknown, with close matches if there are any
+- **And** the suggested line touches `payments` and introduces `refunds` as a new service
+
+### Requirement: `loam diff` compares the living docs with a git ref and names who a removal breaks
+Requirement-ID: LOAM-DIFF
+
+A reviewer sees what a change to the docs repo means for the fleet, not only which lines moved.
+
+- WHEN `loam diff --base <ref>` runs THE SYSTEM SHALL compare each service's spec.md requirements, OpenAPI operations and AsyncAPI messages with their copies at `<ref>` in the docs repo's git history, and report the services added and removed and, for each service, the requirements, operations and messages added, removed or changed, and the operations deprecated. `notCompared` SHALL name `arch.spec.md` requirements; models, JSON Schema documents and use cases are not compared either.
+- A removed operation that another service still names SHALL be an error finding, `breaking` SHALL be true, and the run SHALL exit 1; a removed operation that no service names SHALL be a warning.
+- IF git cannot answer about `<ref>` (the docs repo is not in a git work tree, the ref names no commit, or git cannot list the base tree) THEN THE SYSTEM SHALL refuse with `repository-unavailable` or `unknown-target`, and SHALL never take git's failure for an empty base.
+- IF a spec.md or arch.spec.md cannot be read on either side, or an OpenAPI or AsyncAPI document whose bytes differ from its base copy cannot be read on either side, THEN THE SYSTEM SHALL list it as unreadable, compare nothing on that service's axis, and exit 1.
+- Two runs over the same states SHALL give byte-identical output.
+
+#### Scenario: A removal someone still uses breaks
+- **Given** a docs repo whose last commit has a service operation that another service's spec names
+- **When** the operation is removed from the working tree and `loam diff --base HEAD --json` runs
+- **Then** the envelope reports the removal as an error and `breaking` true
+- **And** the process exits 1
+
+#### Scenario: No history, no diff
+- **Given** a docs repo that is not a git repository
+- **When** `loam diff --base main --json` runs
+- **Then** it refuses with `repository-unavailable` and exits 1
+
+### Requirement: `loam gate` says whether a service can deploy, from recorded evidence
+Requirement-ID: LOAM-GATE
+
+A deploy pipeline asks one question about one service and gets an advisory answer, or a strict one.
+
+- WHEN `loam gate` runs for a service (`--service`, or the bound service) THE SYSTEM SHALL grade four things: the service's partners on the landscape, whether the documents of the service and its documented partners still match what was vouched, the verification records of the features in flight that touch it, and an interrupted writer's journal. Its verdict SHALL be `fail` when any finding is an error, and `pass` otherwise.
+- A `fail` SHALL exit 1. Warnings SHALL exit 0, and `--strict` SHALL make any warning exit 1 without changing the verdict or any part of the payload but its `strict` field.
+- A feature in flight with a spec delta for the service (`specs/<service>/`) and no verification record, or one that is stale or still open, SHALL give the warning `gate.feature-unverified`; one confirmed on an agent's word SHALL give `verify.scenario-attested`.
+- `--since <ref>` SHALL also grade the features archived after that docs-repo git ref; without it only the features in flight are graded. IF git cannot answer about the ref THEN THE SYSTEM SHALL refuse with `repository-unavailable` or `unknown-target`.
+- IF the service was never adopted, or only a feature in flight introduces it, THEN THE SYSTEM SHALL refuse with `unknown-service`; IF no service is given and none is bound THEN with `invalid-option`.
+- Two runs over the same files SHALL give byte-identical output.
+
+#### Scenario: Advisory by default, strict on request
+- **Given** a service with a feature in flight that carries a spec delta for it and has no verification record, and no error finding
+- **When** `loam gate --service <that service>` runs, and then the same with `--strict`
+- **Then** both report the warning `gate.feature-unverified` and the verdict `pass`
+- **And** the first exits 0 and the second exits 1
+
+### Requirement: `loam doctor` diagnoses the setup without a working setup
+Requirement-ID: LOAM-DOCTOR
+
+What a person runs when nothing else works.
+
+- `loam doctor` SHALL run without a loam.json and without a docs repo, and report: the runtime, the loam.json it finds by searching upward and the docs repo it names, whether that can be read and written, its landscape, the number of services and of features in flight, the agent files, the problem reports, and what an interrupted writer left behind (a lock, a journal, staged files).
+- Each finding SHALL carry a severity, `blocker` or `warning`, a stable code and a `fix` line saying what to do.
+- THE SYSTEM SHALL exit 1 when any finding is a blocker, with `ok: true` and `healthy: false` in the envelope, and 0 otherwise. A missing or unreadable loam.json, a missing docs repo or `services/`, a landscape that does not parse and an interrupted journal SHALL be blockers.
+- The fix for an interrupted journal SHALL be the command that runs the interrupted writer again, and the fix for a journal it cannot read SHALL hand the repair to a person.
+
+#### Scenario: A broken config is a report, not a crash
+- **Given** a directory whose loam.json is not valid JSON
+- **When** `loam doctor --json` runs
+- **Then** the envelope carries `ok` true, `healthy` false and a blocker with a `fix`
+- **And** the process exits 1
+
+### Requirement: `loam mcp` serves loam's read commands as tools to an agent host
+Requirement-ID: LOAM-MCP
+
+An agent host calls loam through the Model Context Protocol (MCP) and gets the answer the command line gives.
+
+- WHEN `loam mcp` runs THE SYSTEM SHALL serve MCP over standard input and output: JSON-RPC 2.0 messages, one per line, answered in the order they arrive, with nothing but protocol messages on standard output. It SHALL exit 0 when its input closes.
+- By default it SHALL offer sixteen tools, each marked read-only: `loam_validate`, `loam_status`, `loam_list`, `loam_show`, `loam_delta`, `loam_tasks`, `loam_explore`, `loam_dependencies`, `loam_diff`, `loam_doctor`, `loam_context`, `loam_adopt`, `loam_gate`, `loam_steps`, `loam_explain` and `loam_instructions`.
+- `--author` SHALL add `loam_new`, `loam_rebase`, `loam_gherkin` and `loam_archive_plan`, which always runs `loam archive` with `--dry-run`. No tool SHALL run `loam vouch` or an archive that commits its plan; `loam_archive_plan`, like `loam archive --dry-run`, takes the docs lock and first completes an interrupted predecessor's commit (LOAM-WRITE-COMMIT).
+- A tool call SHALL run the matching command with `--json` in the server's working directory. Its result SHALL carry the command's envelope as text (the JSON the command prints, without its final newline) and parsed as structured content, and SHALL be marked as an error only when the envelope says `ok: false`.
+
+#### Scenario: The default server reaches no writer
+- **Given** `loam mcp` started without `--author`
+- **When** the host lists the tools
+- **Then** it gets the sixteen read-only tools
+- **And** none of them runs `new`, `archive`, `vouch`, `verify` or any other command that writes
+
+#### Scenario: A tool answers what the command answers
+- **Given** a docs repo and `loam mcp` started in it
+- **When** the host calls `loam_status`
+- **Then** the result's text is the envelope `loam status --json` prints in the same directory, without its final newline
+
+### Requirement: `loam instructions` prints the workflow protocols that match the binary
+Requirement-ID: LOAM-INSTRUCTIONS
+
+An agent reads the protocol of the loam version it runs, not a copy that may have drifted.
+
+- `loam instructions` SHALL print the list of workflow protocols and reference pages shipped with this binary; `loam instructions <page> [args...]` SHALL print that page, with its `$1`, `$2` ... placeholders replaced by the arguments.
+- It SHALL need no loam.json and SHALL write nothing.
+- IF the page is unknown THEN THE SYSTEM SHALL refuse with `unknown-target`, listing the pages it ships; IF an argument is not a valid value for its placeholder (a path where a service id belongs) THEN with `invalid-option`, printing no protocol.
+- `loam instructions loam-check` SHALL leave out the per-code fix tables unless `--fix-tables` is given.
+
+#### Scenario: A protocol needs no setup
+- **Given** a directory with no loam.json in it or above it
+- **When** `loam instructions` runs
+- **Then** it lists the workflow protocols and exits 0
+
+### Requirement: `loam audit-openspec` and `loam migrate-openspec` move an OpenSpec workspace to loam without touching it
+Requirement-ID: LOAM-OPENSPEC-MIGRATION
+
+A team on OpenSpec sees what a move to loam needs, decides what only a person can decide, and gets a new docs repo beside its workspace.
+
+- `loam audit-openspec <root>` SHALL read an OpenSpec workspace and report what a migration needs: its living specs and its changes, what maps mechanically, and the decisions only a person can make. It SHALL exit 0 whatever the workspace holds, and SHALL change nothing in it; a root that is not an OpenSpec workspace SHALL be refused with `unknown-target`.
+- `--write-mapping <path>` SHALL also write a skeleton of those decisions, bound to a digest of the audited workspace, to a new file. IF the file exists THEN THE SYSTEM SHALL refuse with `already-exists`.
+- `loam migrate-openspec <root> --map <mapping>` SHALL check the mapping against the workspace and, by default, write nothing. It SHALL exit 1, with `ok: true`, while the mapping leaves a decision open.
+- With `--apply --target <dir>` it SHALL write a new, standalone docs repo into `<dir>`, which must not exist or must be empty. It SHALL refuse a target inside a live docs repo with `invalid-option`, and SHALL refuse to apply, creating no target, when the workspace's living specs or active changes changed since the audit (the changes it has already archived are not bound).
+
+#### Scenario: An audit with open decisions still succeeds
+- **Given** an OpenSpec workspace whose migration needs decisions from a person
+- **When** `loam audit-openspec <root> --json` runs
+- **Then** the envelope carries `ok` true and the process exits 0
+- **And** every file in the workspace is byte-identical to before
+
+#### Scenario: A migration is a dry run until applied
+- **Given** an OpenSpec workspace and a filled-in mapping
+- **When** `loam migrate-openspec <root> --map <mapping>` runs, and then the same with `--apply --target <new dir>`
+- **Then** the first run writes nothing
+- **And** the second writes a docs repo into the new directory and nothing into the workspace
+
+### Requirement: The commands that check, report and brief write nothing
 Requirement-ID: LOAM-READ-ONLY-CHECKS
 
-The commands that check and report can run anywhere, any number of times, without changing what they look at.
+The commands that check, report and brief can run anywhere, any number of times, without changing what they look at.
 
-- `loam validate`, `loam status` and `loam tasks` SHALL write nothing into the docs repo or the service repo, in text or JSON mode, whatever they find. The one exception is git's own index: `loam validate --base` asks `git diff`, which may refresh the stat cache in `.git/index`; no document changes.
-- They SHALL take no lock and SHALL NOT repair anything. IF a writer was interrupted mid-commit THEN `loam validate` SHALL report the error `docs.commit-interrupted` and leave the half-written files and the journal as they are; re-running the writer is what recovers.
-- Reading LikeC4 models MAY copy them into a temporary directory under the operating system's temp folder; THE SYSTEM SHALL remove that directory before the command ends and SHALL never place it inside a repository.
+- `loam validate`, `status`, `tasks`, `show`, `list`, `context`, `delta`, `explore`, `dependencies`, `steps`, `diff`, `gate`, `doctor`, `adopt`, `explain` and `instructions`, `loam vouch --pack`, `loam audit-openspec` without `--write-mapping` and `loam migrate-openspec` without `--apply` SHALL write nothing into the docs repo or the service repo, in text or JSON mode, whatever they find. The two exceptions are git's own: `loam validate --base` and `loam gate --since` ask `git diff`, which may refresh the stat cache in `.git/index`, and in a partial clone a git command loam starts may fetch missing objects into `.git/objects` (LOAM-ARCH-NO-NETWORK). No document changes. `loam diff --base` does not ask `git diff`, and leaves `.git/index` as it was.
+- `loam mcp` without `--author` serves only these commands (LOAM-MCP), so it writes nothing either, beyond the same two exceptions.
+- They SHALL take no lock and SHALL NOT repair anything. IF a writer was interrupted mid-commit THEN `loam validate` SHALL report the error `docs.commit-interrupted`, `loam gate` SHALL fail and `loam doctor` SHALL report a blocker, each leaving the half-written files and the journal as they are. The next writer recovers it (LOAM-WRITE-COMMIT); a journal it cannot read, or a file edited since, needs a person.
+- The `--dry-run` of `loam archive` and of `loam rebase` is not one of these commands: it takes the docs lock, and completes an interrupted predecessor's commit before it plans (LOAM-WRITE-COMMIT).
+- Reading LikeC4 models MAY copy them into a temporary directory under the operating system's temp folder, as Node.js `os.tmpdir()` names it; THE SYSTEM SHALL remove that directory before the command ends, and SHALL place it inside a repository only if that temp folder is itself inside one.
 - Run twice over the same files, each command SHALL give the same answer.
 
 #### Scenario: Status leaves the tree as it was
@@ -417,6 +938,11 @@ The commands that check and report can run anywhere, any number of times, withou
 - **Given** a docs repo with a feature in flight
 - **When** `loam tasks` runs for the feature with `--json`, and again with `--next`
 - **Then** every file in the docs repo is byte-identical to before
+
+#### Scenario: The lenses leave the tree as it was
+- **Given** a docs repo in a git repository, with a feature in flight
+- **When** `loam show`, `loam list`, `loam context`, `loam delta`, `loam explore`, `loam dependencies`, `loam steps`, `loam diff --base HEAD`, `loam gate` and `loam doctor` each run over it, with and without `--json`, naming a service and the feature where the command needs them
+- **Then** every file in the docs repo, `.git/index` included, is byte-identical to before
 
 #### Scenario: An interrupted writer is reported, not repaired
 - **Given** a docs repo holding the journal of an interrupted `loam archive`
