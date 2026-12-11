@@ -25,8 +25,8 @@ sends its request without a key, and the edge adds the attempt's key outside the
 the [key broker](../../glossary/key-broker.md) issues one [attempt key](../../glossary/attempt-key.md)
 per attempt, and only for an attempt plow has registered with sluice beforehand: by the
 [workload identity token](../../glossary/workload-identity-token.md) of the continuous integration
-(CI) job the attempt was registered for, where that CI's token proves the exact job and the commit
-of its CI definition (the strong identity tier), or by a
+(CI) job the attempt was registered for, where that CI's token proves everything the strong
+identity tier requires, the exact job and the commit of its CI definition among them, or by a
 [one-time ticket](../../glossary/one-time-ticket.md) where it does not. Which CIs' tokens sluice
 trusts, and how far, is set by the workload identity profiles it publishes
 (SLUICE-ARCH-WORKLOAD-IDENTITY). Registering an attempt, or issuing its ticket, reserves the
@@ -398,8 +398,9 @@ it.
 Requirement-ID: SLUICE-TICKETS
 Operations: createTicket
 
-A CI below the strong identity tier issues no workload identity token that proves the exact CI job
-and the commit of its CI definition, or issues none at all (SLUICE-ARCH-WORKLOAD-IDENTITY). For its
+A CI below the strong identity tier issues no workload identity token that proves everything the
+strong tier requires (SLUICE-ARCH-WORKLOAD-IDENTITY), the exact CI job, the commit of its CI
+definition and a protected ref among them, or issues none at all. For its
 attempts, plow asks sluice for a ticket and hands it to the attempt edge itself, never through the
 CI's own variables or parameters. How it reaches the edge is OQ-34 in [FEAT-0's intent](../../intent.md).
 

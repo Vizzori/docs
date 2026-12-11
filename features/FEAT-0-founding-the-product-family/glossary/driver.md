@@ -8,9 +8,12 @@ tests in two CI runs with two gates are different orders of the same calls. A dr
 right that the steps lack. The rules that keep a team safe are held by plow's core and by sluice,
 which answer whatever driver calls them and refuse a call that breaks an invariant.
 
-Below the strong identity tier a driver does not call validate, apply or verify itself: it asks
-plow's core to start a step run, a CI run the core starts for that one step and that one attempt,
-which calls the step with its [step ticket](step-ticket.md).
+Below the strong identity tier no attempt starts until the later feature that adds such a CI
+answers OQ-34 in [the intent](../intent.md), and a driver does not call validate, apply or verify
+itself: it asks plow's core to start a step run, a CI run the core starts for that one step and
+that one attempt, which calls the step with its [step ticket](step-ticket.md). At the ticket tier,
+whose token cannot name the run, no such run starts until that feature also decides how it gets
+its step ticket (OQ-42).
 
 The daemon is a driver like any other. It adds host webhooks, a queue and waiting for a person
 without re-running the team's CI; without it, the team's CI and the scheduled [sweep](sweep.md) do

@@ -13,7 +13,7 @@ views {
   dynamic view flow_attempt {
     #obl-no-key-in-vm
     title 'Family flows / 1 · An attempt holds no key'
-    description 'The driver starts an attempt; on a CI of the strong tier plow registers it with sluice before its CI run starts and binds its run identity once the CI run exists, and below that tier a one-time ticket buys the key instead; the VM installs dependencies from the mirror without credentials, then the agent reaches a model only through sluice, which adds the key outside the VM'
+    description 'The driver starts an attempt; on a CI of the strong tier plow registers it with sluice before its CI run starts and binds its run identity once the CI run exists, and below that tier no attempt starts until OQ-34 is answered, after which only a one-time ticket buys the key; the VM installs dependencies from the mirror without credentials, then the agent reaches a model only through sluice, which adds the key outside the VM'
 
     teamCi -> svc_plow 'createAttempt: records an attempt of kind code after checking the task budget and the team daily ceiling; the attempt runs in a fresh VM'
     svc_plow -> svc_sluice 'registerAttempt: before the CI run starts, the team, the attempt key budget and the key lifetime; sluice reserves the whole budget'

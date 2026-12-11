@@ -3,8 +3,9 @@
 // the attempt, registers it with the gateway before its CI run starts and binds
 // its run identity once the CI run exists; the VM then gets its inputs once, in its
 // preparation phase, and installs dependencies from the mirror without credentials.
-// The binding is drawn for a CI of the strong tier; below it, the core gets a
-// one-time ticket for the run it started instead, and binds nothing.
+// The binding is drawn for a CI of the strong tier; below it no attempt starts until OQ-34 is
+// answered, after which the core gets a one-time ticket for the run it started instead, and
+// registers no run identity with the gateway.
 
 specification {
   tag req-PLOW-ATTEMPT

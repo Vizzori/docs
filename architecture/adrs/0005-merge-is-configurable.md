@@ -31,9 +31,9 @@ control it is supposed to sit behind.
   merges nothing. plow's own floor holds whatever the host enforces: approvals from people who
   neither requested the task nor are bots.
 - **Without a capability a guarantee needs, plow merge is off.** plow merge can be on only where the
-  platform adapter declares a merge at an expected head (`merge_at_head`), approvals the host
-  enforces for the repository (`approvals_enforced`), and a CI identity of the strong tier
-  (`identity_tier`). Where one is missing, or the adapter cannot confirm it, plow merge is off and a
+  platform adapter declares a merge at an expected head (`merge_at_head`) and approvals the host
+  enforces for the repository (`approvals_enforced`), and the workload identity profile plow pins
+  gives the CI the strong tier (`identity_tier`). Where one is missing, or the adapter cannot confirm it, plow merge is off and a
   person merges ([0011](0011-fail-closed.md)). [0015](0015-one-api-over-code-hosts-and-cis.md)
   changed this decision: the host was the outer switch everywhere, and on some hosts and plans
   approvals do not block a merge.

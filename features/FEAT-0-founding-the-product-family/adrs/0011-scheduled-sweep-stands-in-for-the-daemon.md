@@ -31,14 +31,17 @@ started (PLOW-IDENTITY-TIERS). That must not make the daemon necessary either.
   never as on.
 - A driver calls the sweep on a schedule: a scheduled CI run of the repository, a cron script
   through its machine identity, or the daemon's timer. The daemon calls it too, so that a missed
-  webhook delays an action but never loses it. The sweep only re-reads what the hosts record, so
-  a CI run of the repository may call it on the run-level identity tier as well as the strong
-  one, and a machine identity the config allows for the repository may call it on any tier
-  (PLOW-IDENTITY-TIERS).
+  webhook delays an action but never loses it. The sweep acts only on what the hosts record, and
+  starts no step run but the verify run requestStepRun would start for the same caller, so
+  a scheduled CI run of the repository may call it on the run-level identity tier as well as the
+  strong one, but only one started by the machine identity the config allows for the
+  repository's sweep, as the run identity's `triggerActor` shows; where the CI's profile maps no
+  `triggerActor`, and on any tier, that machine identity or the daemon calls it with its own
+  token (PLOW-SWEEP, PLOW-IDENTITY-TIERS).
 - The sweep handles no item twice and takes no artifact from its caller. It starts no plan, tests
   or code attempt, pushes nothing and merges nothing; every write it causes, a deep review that a
   reconciliation or a command it applies has run included, is one the core would make for the
-  matching webhook.
+  matching webhook, or is a verify run requestStepRun would start.
 - When a command, or a plow marker whose setter the code host names, releases a waiting task, the
   core re-runs the team's CI for the task through the CI port, with the trigger identity, which
   holds less than maintain permission in the target repository, and only after it checked the
@@ -47,8 +50,11 @@ started (PLOW-IDENTITY-TIERS). That must not make the daemon necessary either.
   applyAttempt and recordVerification are taken only from a step run: a CI run the core itself
   started through the CI port for that one step and that one attempt, presenting the single-use
   [step ticket](../glossary/step-ticket.md) the core issued to it (PLOW-IDENTITY-TIERS); mergeTask
-  stays off there, and a person merges (PLOW-CAPABILITIES). Any caller the repository's steps
-  accept, the driver, the sweep or the daemon, may ask the core to start a step run; the step run,
+  stays off there, and a person merges (PLOW-CAPABILITIES). Any driver the repository's steps
+  accept, that is the repository's own CI with its token on a tier that accepts it for
+  requestStepRun, or a machine identity or the daemon the config allows for the repository, may
+  ask the core to start a step run, and the sweep itself asks only for the verify step run of an
+  applied attempt; the step run,
   not its caller, then calls the step, under that step's own preconditions. Which repository and
   which identity start step runs is OQ-42 in [the intent](../intent.md); until it is answered, the
   core starts them in the team's trusted repository, through a launcher identity of their own that

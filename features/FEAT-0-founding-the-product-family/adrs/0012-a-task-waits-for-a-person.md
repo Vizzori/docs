@@ -16,7 +16,7 @@ tell "refused, try something else" from "stop and wait".
 - A task has four states: open, waiting for a person, stopped and done. Stopped and done are
   final. Each move is recorded in the journal with what caused it.
 - A wait has a kind and a person asked, routed by the kind: content to the requester, code to
-  the code owners, a capability to the platform, a package to the mirror's owners, money to a
+  the code owners, a sandbox permission to the platform, a package to the mirror's owners, money to a
   person with write permission or, above a threshold, to the team lead, a probe to the security
   owner, infrastructure to the platform's on-call.
 - While a task waits, plow keeps no VM, reserves nothing and starts no attempt, apart from the deep
@@ -29,7 +29,7 @@ tell "refused, try something else" from "stop and wait".
   back to open. Without an answer plow reminds after one working day, asks the team lead after
   three, and stops the task with a report at its deadline; the team's config sets these waits.
 - An answer reaches the agent only through the next attempt's brief. No comment widens an agent's
-  rights or sandbox; a capability changes only through the config.
+  rights or sandbox; a sandbox permission changes only through the config.
 - The steps CLI exits with its own "waiting for a person" code, so that the team's CI stops
   calling steps for the task.
 

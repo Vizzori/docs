@@ -30,12 +30,13 @@ integration (CI) system**.
   key. There is no internet, no code host, no CI system and no inputs server in this phase. The
   network denies by default at the network layer, not inside the process.
 - **Two checked channels out.** The patch and the report leave as a run artifact of the attempt's
-  own CI job, which plow takes only from the job it bound to the attempt, and which plow's
+  own CI job, which plow takes only from the job of the run it started for the attempt, and which plow's
   validator checks before anything is pushed ([0009](0009-validate-before-push.md)). Model calls
   leave through the attempt edge, which checks and meters them. Nothing else leaves.
 - **The attempt's key** is issued by sluice's key broker for one CI job, after it checks the job's
   [workload identity token](../../features/FEAT-0-founding-the-product-family/glossary/workload-identity-token.md)
-  where the CI's identity tier is strong, or a one-time ticket below that tier
+  where the CI's identity tier is strong, or a one-time ticket below that tier, once the later
+  feature that adds such a CI answers OQ-34; until then no attempt starts there
   ([0015](0015-one-api-over-code-hosts-and-cis.md)). Its
   budget is the smaller of the attempt limit and what is left of the task's budget (for a review
   attempt, no more than what is left of the budget its deep review is charged to), and it lives no

@@ -28,7 +28,9 @@ plow's core is the only writer to target repositories. Everything else only asks
   to the lifetime the adapter declares, and fetches the token from the secret manager for each
   write. [0015](0015-one-api-over-code-hosts-and-cis.md) changed this from a short-lived token,
   because where a host's token expiry is only a date, expiry alone cannot keep a token's life short
-  and rotation must.
+  and rotation must. On GitLab the adapter rotates at least daily, so a bot token there lives up to
+  a day; the ceiling on the lifetime an adapter declares is OQ-45 in
+  [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md).
 - It never does what the person who asked for the task could not: before each action it reads that
   person's [permission level](../../features/FEAT-0-founding-the-product-family/glossary/permission-level.md)
   in the target repository from the code host, and a level it cannot read counts as none.

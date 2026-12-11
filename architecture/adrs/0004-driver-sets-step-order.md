@@ -51,20 +51,26 @@ driver. A CI job's identity is its
 which plow verifies itself against the profile for that CI that sluice publishes and plow pins; the
 profile is set per adapter and gives the CI its identity tier. Privileged steps (signing, apply,
 merge) run in the core or in a trusted repository whose top-level CI definition is the company's
-own, on a protected branch. The trusted repository and the attempts repository keep that
-definition in themselves, so that the token can prove which commit of it ran. CI runs from forks
+own, on a protected branch; how plow checks that a team cannot change it is OQ-46 in
+[FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md). The trusted repository
+and the attempts repository keep that definition in themselves, so that the token can prove which commit of it ran. CI runs from forks
 are refused. At the strong tier, where the token proves the exact job and the commit of the CI
 definition it ran, validate and apply take only such a CI job, verify takes only the isolated
 verify runner's job, and a machine identity calls only unprivileged steps. Below the strong tier,
-an attempt's key goes through the
+no attempt starts until the later feature that adds such a CI answers OQ-34 in
+[FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md), and then an
+attempt's key goes only through the
 [one-time ticket](../../features/FEAT-0-founding-the-product-family/glossary/one-time-ticket.md)
 the core gets for the run it started; validate, apply and verify are called only from a run the
 core itself started through the CI port, which presents the single-use
 [step ticket](../../features/FEAT-0-founding-the-product-family/glossary/step-ticket.md) the core
-issued to that run for that one step and that attempt; and plow merge is off, so a person merges.
-Any caller, the driver, the sweep or the daemon, may ask the core to start such a run, so no tier
-needs the daemon. [0015](0015-one-api-over-code-hosts-and-cis.md) changed this decision from one
-platform's job token to a profile per adapter, with these tiers.
+issued to that run for that one step and that attempt, and at the ticket tier, whose token cannot
+name the run, no such run starts until that feature also decides how it gets its step ticket
+(OQ-42); and plow merge is off, so a person merges.
+Any driver, such as the team's CI, a machine identity or the daemon, may ask the core to start such
+a run, and the sweep asks only for the verify run, so no tier needs the daemon.
+[0015](0015-one-api-over-code-hosts-and-cis.md) changed this decision from GitLab's job identity
+token alone to a workload identity profile per adapter, with these tiers.
 
 ## Consequences
 

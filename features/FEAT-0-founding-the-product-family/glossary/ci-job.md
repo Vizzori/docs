@@ -5,7 +5,8 @@ One unit of work inside a [CI run](ci-run.md), on one runner: the exact executio
 
 sluice issues at most one attempt key for one CI job, and only for the job plow registered for the
 attempt. Where a CI's token does not name the job, a token cannot tell one job of a run from another,
-so the CI is below the strong tier and its attempts get their keys through a
+so the CI is below the strong tier: no attempt starts there until the later feature that adds such a
+CI answers OQ-34 in [the intent](../intent.md), and its attempts then get their keys only through a
 [one-time ticket](one-time-ticket.md).
 
 | CI | Its word, and the claim that names it | Adapter |

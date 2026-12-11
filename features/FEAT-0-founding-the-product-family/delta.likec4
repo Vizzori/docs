@@ -299,6 +299,14 @@ model {
     #FEAT-0
     metadata { op 'sweepRepository' }
   }
+  svc_plow.client -[calls]-> svc_plow.core 'requestStepRun' {
+    #FEAT-0
+    metadata { op 'requestStepRun' }
+  }
+  svc_plow.client -[calls]-> svc_plow.core 'getStepTicket' {
+    #FEAT-0
+    metadata { op 'getStepTicket' }
+  }
   svc_plow.image -[calls]-> svc_plow.inputs 'getAttemptInputs' {
     #FEAT-0
     metadata { op 'getAttemptInputs' }

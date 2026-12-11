@@ -8,9 +8,9 @@ Date: 2026-12-11
 An attempt's model requests are paid with an attempt key, which the key broker issues to the
 attempt edge in exchange for the CI job's
 [workload identity token](../glossary/workload-identity-token.md), or for a one-time ticket where
-the CI is below the strong identity tier: its token does not prove the exact CI job and the commit
-of the CI definition it ran, or it issues none. The family's design asks three things of that
-exchange:
+the CI is below the strong identity tier: its token does not prove everything that tier requires,
+the exact CI job, the commit of the CI definition it ran and a protected ref among them, or it
+issues none. The family's design asks three things of that exchange:
 
 1. The broker matches the job against plow's record of the attempt: its repository, CI run and CI
    job, the trigger actor (the launcher identity that started the run), the trigger kind and the
