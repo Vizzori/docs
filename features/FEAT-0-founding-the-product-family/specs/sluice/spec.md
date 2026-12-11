@@ -23,10 +23,13 @@ A request reaches sluice through one of two edges. The
 sends its request without a key, and the edge adds the attempt's key outside the VM. The
 [trusted edge](../../glossary/trusted-edge.md) serves plumb and plow's validator. Behind both,
 the [key broker](../../glossary/key-broker.md) issues one [attempt key](../../glossary/attempt-key.md)
-per attempt, and only for an attempt plow has registered with sluice beforehand: by the OpenID
-Connect (OIDC) identity token (`id_token`) of the continuous integration (CI) job the attempt was
-registered for, or by a [one-time ticket](../../glossary/one-time-ticket.md) where the CI issues
-no identity token sluice can trust. Registering an attempt, or issuing its ticket, reserves the
+per attempt, and only for an attempt plow has registered with sluice beforehand: by the
+[workload identity token](../../glossary/workload-identity-token.md) of the continuous integration
+(CI) job the attempt was registered for, where that CI's token proves the exact job and the commit
+of its CI definition (the strong identity tier), or by a
+[one-time ticket](../../glossary/one-time-ticket.md) where it does not. Which CIs' tokens sluice
+trusts, and how far, is set by the workload identity profiles it publishes
+(SLUICE-ARCH-WORKLOAD-IDENTITY). Registering an attempt, or issuing its ticket, reserves the
 attempt's whole budget from its team's monthly budget; no reservation, no key. The core holds the
 provider keys, makes a [reservation](../../glossary/reservation.md) against the budget before each
 request, meters what the provider sends back and logs every request. When it cannot reserve, it
@@ -35,10 +38,10 @@ refuses: nothing passes by default.
 Teams, attempt registrations and tickets, the spend of an attempt and the revocation of its key are
 managed through an admin application programming interface (API) on a separate listener, whose
 only client is plow. sluice also has users without plow, such as plumb run from a team's own
-pipeline, but every caller still comes through one of the two edges with a key the key broker
+CI, but every caller still comes through one of the two edges with a key the key broker
 issued. How such callers get keys and teams without plow is open (OQ-6 and OQ-23 in
 [FEAT-0's intent](../../intent.md)). plumb has settled its side of OQ-6: its command-line interface
-(CLI) in a team pipeline never uses the trusted edge, and asks sluice for a short-lived key for its
+(CLI) in a team's CI never uses the trusted edge, and asks sluice for a short-lived key for its
 job. How sluice issues that key, and which of those jobs its claim policy admits, is still OQ-6.
 
 A deployment sets a few values that no decision fixes yet; until OQ-33 is answered sluice builds
@@ -239,25 +242,26 @@ Requirement-ID: SLUICE-REGISTER
 Operations: registerAttempt
 
 sluice cannot see plow's record of an attempt, so plow tells sluice about each attempt before its
-job asks for a key: which team pays, how much the attempt may spend, how long its key may live,
-and which CI job it runs as.
+CI job asks for a key: which team pays, how much the attempt may spend, how long its key may live,
+and the run identity its CI job will present.
 
-- sluice SHALL register an attempt through `registerAttempt` on the admin listener, with the team that pays, the attempt's budget (which plow works out, for example the smaller of the attempt limit and what is left of the task's budget), the key's lifetime in seconds (the job's timeout), and the CI job: its project, pipeline, job, the user that launched it, its pipeline source and the SHA of the CI configuration it runs.
+- sluice SHALL register an attempt through `registerAttempt` on the admin listener, with the team that pays, the attempt's budget (which plow works out, for example the smaller of the attempt limit and what is left of the task's budget), the key's lifetime in seconds (the job's timeout), and the run identity of its CI job (`runIdentity`) as the workload identity profile of the job's CI will give it (SLUICE-ARCH-WORKLOAD-IDENTITY): the profile, the repository (`repositoryId`), the CI run (`runId`), the CI job (`executionId`), the trigger actor (the launcher identity that started the run), the trigger kind, and the commit of the CI definition the job runs (`configDigest`). Every id SHALL be the CI's stable id, never a path or a name.
+- sluice SHALL register an attempt by its run identity only for a profile the deployment accepts at the strong identity tier. The attempts of a CI below that tier SHALL get their keys only through a one-time ticket (SLUICE-TICKETS).
 - Before the registration exists, sluice SHALL reserve the attempt's whole budget from the team's monthly budget; when it cannot, it SHALL answer 422 `budget_exceeded` and register nothing.
-- sluice SHALL answer 400 `request_refused` for a budget above the team's attempt budget or a job whose project is not one of the team's attempts projects, 404 `team_unknown` for a team it does not hold, and 503 `store_unavailable` when the budget store cannot be reached.
-- Registering SHALL be idempotent: the same registration sent again SHALL answer 200, unchanged, and reserve nothing more. A registration made without its job SHALL take the job from a later registration that differs only by adding it, so plow can reserve before it creates the pipeline and bind the job after. Any other difference, or an attempt that already has a ticket, SHALL be answered 409 `attempt_exists`, and nothing changes.
-- A registration that no job has exchanged SHALL lapse when its key lifetime has passed since it was made: it becomes `expired`, and its reservation goes back to the team's budget.
+- sluice SHALL answer 400 `request_refused` for a budget above the team's attempt budget, a run identity whose repository is not one of the team's attempts repositories (SLUICE-TEAMS), or a run identity whose profile is not one the deployment accepts at the strong identity tier; 404 `team_unknown` for a team it does not hold; and 503 `store_unavailable` when the budget store cannot be reached.
+- Registering SHALL be idempotent: the same registration sent again SHALL answer 200, unchanged, and reserve nothing more. A registration made without its run identity SHALL take the run identity from a later registration that differs only by adding it, so plow can reserve before its CI port starts the CI run and bind the run identity once the run exists (PLOW-PORT-CI). Any other difference, or an attempt that already has a ticket, SHALL be answered 409 `attempt_exists`, and nothing changes.
+- A registration that no CI job has exchanged SHALL lapse when its key lifetime has passed since it was made: it becomes `expired`, and its reservation goes back to the team's budget.
 
 #### Scenario: A registration reserves the attempt's whole budget
 - **Given** a team whose monthly budget has room for one more attempt budget
-- **When** plow registers an attempt of the team with that budget and its CI job
+- **When** plow registers an attempt of the team with that budget and its run identity
 - **Then** sluice answers 201 with the attempt in the state `registered`
 - **And** the team's monthly budget has the attempt's whole budget less to give to any other reservation
 
-#### Scenario: The job is bound after the pipeline exists
-- **Given** an attempt plow registered with its team, budget and key lifetime, and without its job
-- **When** plow registers the same attempt again with the same values and its job
-- **Then** sluice answers 200 with the attempt bound to that job
+#### Scenario: The run identity is bound after the CI run exists
+- **Given** an attempt plow registered with its team, budget and key lifetime, and without its run identity
+- **When** plow registers the same attempt again with the same values and its run identity
+- **Then** sluice answers 200 with the attempt bound to that run identity
 - **And** nothing more is reserved
 
 #### Scenario: Registering the same attempt twice reserves once
@@ -275,7 +279,8 @@ and which CI job it runs as.
 | state | status | code |
 |---|---|---|
 | a budget larger than the team's attempt budget | 400 | request_refused |
-| a job in a project that is not one of the team's attempts projects | 400 | request_refused |
+| a run identity whose repository is not one of the team's attempts repositories | 400 | request_refused |
+| a run identity whose profile is of a tier below strong | 400 | request_refused |
 | a team sluice does not hold | 404 | team_unknown |
 | the same attempt registered before with a different budget | 409 | attempt_exists |
 | an attempt that already has a ticket | 409 | attempt_exists |
@@ -283,7 +288,7 @@ and which CI job it runs as.
 | a budget store that cannot be reached | 503 | store_unavailable |
 
 #### Scenario: An unused registration lapses and gives its budget back
-- **Given** an attempt plow registered whose job never exchanged its identity token
+- **Given** an attempt plow registered whose CI job never exchanged its workload identity token
 - **When** the key lifetime has passed since the registration
 - **Then** the attempt's state is `expired`
 - **And** its reservation is back in the team's monthly budget
@@ -295,35 +300,35 @@ Requirement-ID: SLUICE-ATTEMPT-KEY
 An attempt's model requests are paid with a key made for that attempt alone, and the attempt never
 holds it.
 
-- The key broker SHALL issue an attempt key only for an attempt sluice holds, registered and not lapsed or revoked: in exchange for the identity token of a CI job that passes its claim policy (SLUICE-ARCH-BROKER) and matches the job registered for the attempt, or for a one-time ticket that is unused, unexpired and not revoked.
+- The key broker SHALL issue an attempt key only for an attempt sluice holds, registered and not lapsed or revoked: in exchange for the workload identity token of a CI job on the strong identity tier whose run identity passes the broker's claim policy (SLUICE-ARCH-BROKER, SLUICE-ARCH-WORKLOAD-IDENTITY) and matches the run identity registered for the attempt, or for a one-time ticket that is unused, unexpired and not revoked.
 - The broker SHALL give the key to the attempt edge only; the key SHALL never reach the attempt VM.
-- The broker SHALL issue at most one key per CI job and per attempt: a second exchange for the same job SHALL return the key already issued, never a second key with a second budget.
+- The broker SHALL issue at most one key per CI job, by its `executionId`, and per attempt: a second exchange for the same CI job SHALL return the key already issued, never a second key with a second budget.
 - The key's budget SHALL be the attempt's budget, reserved when the attempt was registered or its ticket issued; no key SHALL exist without that reservation.
-- An attempt key issued for an identity token SHALL expire at the earlier of the token's expiry and the registration's key lifetime, counted from the registration; one issued for a ticket SHALL expire when the ticket's key lifetime has passed since the exchange. Neither SHALL outlive the job's timeout. The key SHALL allow only the team's models and limits.
+- An attempt key issued for a workload identity token SHALL expire at the earlier of the token's expiry and the registration's key lifetime, counted from the registration; one issued for a ticket SHALL expire when the ticket's key lifetime has passed since the exchange. Neither SHALL outlive the job's timeout. The key SHALL allow only the team's models and limits.
 - A key past its time to live SHALL stop exactly as a revoked key does (SLUICE-REVOKE): every request with it is answered 401 `key_invalid`, and what it has not spent goes back to the team once its requests in flight settle.
 
 #### Scenario: A verified job gets a key the VM never sees
-- **Given** an attempt plow registered for a CI job of an attempts project of a team, running on the agent runner pool
-- **When** the attempt edge exchanges the job's identity token with the key broker
+- **Given** an attempt plow registered for a CI job on the strong identity tier, in an attempts repository of a team, running on the agent runner pool
+- **When** the attempt edge exchanges the job's workload identity token with the key broker
 - **Then** the broker gives the attempt edge an attempt key of that team, with the attempt's budget
 - **And** the agent's requests reach the core with that key
 - **And** no request, file or answer inside the VM holds the key
 
-#### Scenario: A pipeline from a fork gets no key
-- **Given** an identity token whose `project_id` differs from its `job_project_id`, as in a merge request pipeline from a fork
+#### Scenario: A CI run from a fork gets no key
+- **Given** a workload identity token whose run identity says it comes from a fork, as in a pull request CI run from a fork
 - **When** the attempt edge exchanges it with the key broker
 - **Then** the broker refuses it and issues no key
 - **And** every request the agent sends through the edge is answered 401 with the code `key_invalid`
 
 #### Scenario: A job no attempt was registered for gets no key
-- **Given** a CI job of an attempts project, on the agent runner pool, whose job identifier no registered attempt names
-- **When** the attempt edge exchanges the job's identity token with the key broker
+- **Given** a CI job in an attempts repository, on the agent runner pool, whose `executionId` no registered attempt names
+- **When** the attempt edge exchanges the job's workload identity token with the key broker
 - **Then** the broker refuses it and issues no key
 - **And** nothing is reserved
 
 #### Scenario: A second exchange for the same job gets the same key
-- **Given** a CI job whose identity token was exchanged for an attempt key
-- **When** the attempt edge exchanges the same job's identity token again
+- **Given** a CI job whose workload identity token was exchanged for an attempt key
+- **When** the attempt edge exchanges the same job's workload identity token again
 - **Then** the broker returns the key already issued
 - **And** the team's budget holds one reservation for the attempt, not two
 
@@ -340,10 +345,11 @@ Operations: putTeam
 A team is what a key belongs to: its money, its models and its limits. Only the admin API changes
 it.
 
-- sluice SHALL create or replace a team only through `putTeam` on the admin listener: its monthly budget, the models its keys may use, its limits (concurrency per key, tokens and requests per minute, the output-token cap and the most one attempt may be given), the reference to its provider key, and the attempts projects whose CI jobs may get its keys.
+- sluice SHALL create or replace a team only through `putTeam` on the admin listener: its monthly budget, the models its keys may use, its limits (concurrency per key, tokens and requests per minute, the output-token cap and the most one attempt may be given), the reference to its provider key, and the attempts repositories (`attemptRepositories`), by stable id, whose CI jobs may get its keys.
 - `putTeam` SHALL replace the whole team, so the same team sent twice leaves one team, unchanged.
 - The provider key SHALL never pass through the admin API: `providerKeyRef` names a key the core already holds.
-- An attempts project SHALL belong to at most one team, so that a job's project always names the team that pays: sluice SHALL refuse with 409 `project_claimed` a team that names a project another team already names.
+- An attempts repository SHALL belong to at most one team, so that a CI job's repository always names the team that pays: sluice SHALL refuse with 409 `repository_claimed` a team that names a repository another team already names.
+- sluice SHALL take a team's attempts repositories only as plow names them here, and SHALL hold no code host credential and check no repository's settings itself ([the dependency decision](../../../../architecture/adrs/0014-dependency-direction.md)). plow names a repository here only while it passes plow's hardening check, and withdraws it, by putting the team again without it, when its scheduled sweep finds the check failing (PLOW-PORT-CI). From the withdrawal on, the key broker SHALL issue no key for a CI job of that repository (SLUICE-ARCH-WORKLOAD-IDENTITY).
 - sluice SHALL refuse with 400 `request_refused` a team whose provider key reference names no key the core holds, or which names a model that has no price in sluice's price table, and with 503 `store_unavailable` when the budget store cannot be reached.
 - A change SHALL apply to the next reservation of every key of the team. A key already issued SHALL keep its own budget; a model removed from the team SHALL be refused with 403 `model_not_allowed` from the key's next request on.
 
@@ -369,6 +375,12 @@ it.
 - **And** the agent sends a Messages request that names the second
 - **Then** sluice answers 403 with the code `model_not_allowed`
 
+#### Scenario: A repository withdrawn from the team buys no more keys
+- **Given** an attempt plow registered for a CI job in an attempts repository of `team-a`
+- **When** plow puts `team-a` again without that repository
+- **And** the attempt edge exchanges the job's workload identity token with the key broker
+- **Then** the broker issues no key
+
 #### Scenario: A team sluice cannot serve is refused
 - **Given** <state>
 - **When** plow puts the team
@@ -379,22 +391,23 @@ it.
 |---|---|---|
 | a team whose provider key reference names no key the core holds | 400 | request_refused |
 | a team that names a model with no price in the price table | 400 | request_refused |
-| a team that names an attempts project another team already names | 409 | project_claimed |
+| a team that names an attempts repository another team already names | 409 | repository_claimed |
 | a budget store that cannot be reached | 503 | store_unavailable |
 
-### Requirement: A one-time ticket stands in for a CI without usable id_tokens
+### Requirement: A one-time ticket stands in for a CI below the strong identity tier
 Requirement-ID: SLUICE-TICKETS
 Operations: createTicket
 
-Some CI systems issue no identity token sluice can trust. For their attempts, plow asks sluice for
-a ticket and hands it to the attempt edge itself, never through the CI's own variables or
-parameters. How it reaches the edge is OQ-34 in [FEAT-0's intent](../../intent.md).
+A CI below the strong identity tier issues no workload identity token that proves the exact CI job
+and the commit of its CI definition, or issues none at all (SLUICE-ARCH-WORKLOAD-IDENTITY). For its
+attempts, plow asks sluice for a ticket and hands it to the attempt edge itself, never through the
+CI's own variables or parameters. How it reaches the edge is OQ-34 in [FEAT-0's intent](../../intent.md).
 
 - sluice SHALL issue, through `createTicket`, a ticket for one attempt of one team, with the attempt's budget and the key's lifetime, SHALL show it only in that answer, and SHALL store only its hash. The ticket registers the attempt: plow does not also call `registerAttempt` for it.
 - Before the ticket exists, sluice SHALL reserve the attempt's whole budget from the team's monthly budget; when it cannot, it SHALL answer 422 `budget_exceeded` and issue nothing.
 - An unused ticket SHALL lapse after the lifetime plow asks for: 300 seconds unless it asks otherwise, and never more than 900 (the default of OQ-21). A lapsed ticket's reservation SHALL go back to the team's budget.
 - The key broker SHALL exchange a ticket for an attempt key once, and SHALL refuse a ticket that is used, expired or revoked.
-- sluice SHALL issue one ticket per attempt: a second request for the same attempt SHALL be answered 409 `ticket_exists`, and a request for an attempt registered for a CI job 409 `attempt_exists`.
+- sluice SHALL issue one ticket per attempt: a second request for the same attempt SHALL be answered 409 `ticket_exists`, and a request for an attempt registered by its run identity 409 `attempt_exists`.
 - sluice SHALL answer 404 `team_unknown` for a team it does not hold, 400 `request_refused` for a budget larger than the team's attempt budget, and 503 `store_unavailable` when the budget store cannot be reached.
 
 #### Scenario: A ticket buys one key, once
@@ -420,7 +433,7 @@ parameters. How it reaches the edge is OQ-34 in [FEAT-0's intent](../../intent.m
 | a budget larger than the team's attempt budget | 400 | request_refused |
 | a team sluice does not hold | 404 | team_unknown |
 | an attempt that already has a ticket | 409 | ticket_exists |
-| an attempt registered for a CI job | 409 | attempt_exists |
+| an attempt registered by its run identity | 409 | attempt_exists |
 | a team whose monthly budget cannot cover the attempt's budget | 422 | budget_exceeded |
 | a budget store that cannot be reached | 503 | store_unavailable |
 

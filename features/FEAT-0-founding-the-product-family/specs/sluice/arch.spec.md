@@ -11,7 +11,8 @@ money and the keys where they belong. The two edges are egress proxies: the atte
 network of attempt virtual machines (VMs), and the trusted edge, for plumb and plow's validator.
 They parse the three request formats, check each request and add a key, and they hold no provider
 key. The key broker, on the core's side, issues keys only to the two edges and only for an attempt
-plow has registered, run by a verified continuous integration (CI) job. The core alone holds the
+plow has registered: run by a continuous integration (CI) job whose workload identity token it
+verifies by the profile sluice publishes for that CI, or holding a one-time ticket. The core alone holds the
 provider keys; it reserves budget in the budget store (Postgres) when an attempt is registered and
 before every request, meters the answer as it streams back, logs every request and serves the
 admin application programming interface (API) on a listener of its own. The mock provider stands
@@ -27,7 +28,9 @@ running a general-purpose one is recorded in
 [decision 7](../../../../architecture/adrs/0007-own-narrow-gateway.md), and why sluice is a
 product of its own in [decision 2](../../../../architecture/adrs/0002-sluice-is-its-own-product.md).
 Why an attempt is registered before its job can have a key is
-[this feature's decision 4](../../adrs/0004-attempts-registered-before-keys.md).
+[this feature's decision 4](../../adrs/0004-attempts-registered-before-keys.md). Which CIs' tokens the
+key broker trusts, and how far, is
+[decision 15](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 
 ## ADDED Requirements
 
@@ -69,7 +72,7 @@ holds the key.
 
 - The attempt edge SHALL run outside the attempt VM, in the network of attempt VMs, as the one address an attempt sends its model requests to.
 - The attempt edge SHALL replace whatever key or authorization header the VM sends with the attempt key, and SHALL set the Host header itself.
-- The attempt edge SHALL get the attempt key from the key broker, in exchange for the job's identity token or a one-time ticket, and SHALL hold it only in memory, for that attempt. Until OQ-34 in [FEAT-0's intent](../../intent.md) is answered, the VM presents its job's identity token in the key header of its requests, and the edge exchanges it once and never passes it on.
+- The attempt edge SHALL get the attempt key from the key broker, in exchange for the CI job's workload identity token or a one-time ticket, and SHALL hold it only in memory, for that attempt. Until OQ-34 in [FEAT-0's intent](../../intent.md) is answered, the VM presents its CI job's workload identity token in the key header of its requests, and the edge exchanges it once and never passes it on.
 - The attempt edge SHALL pass only the three inference routes, `/v1/messages/count_tokens` and `/v1/models`, and SHALL answer any other path itself with 404 and the code `route_unknown`, sending nothing on.
 - The attempt edge SHALL apply the request checks (top-level field allowlist, refused server-side tools, size limit, output-token cap) before anything leaves it.
 
@@ -98,11 +101,11 @@ Requirement-ID: SLUICE-ARCH-BROKER
 The key broker turns a CI job's identity into a key with a budget, and is the only part that does.
 
 - The key broker SHALL run on the core's side and SHALL accept connections only from the two edges, over mTLS.
-- The broker SHALL accept a GitLab job identity token only when its RS256 signature (RSA with SHA-256) verifies against the JSON Web Key Set (JWKS) of the GitLab instance the deployment names, its issuer is that instance, its audience is the broker, and it has not expired.
-- The broker SHALL apply a claim policy: `project_id` equals `job_project_id`, so that a merge request pipeline from a fork is refused; `job_project_id` is an attempts project of exactly one team; `ref_protected` is true; and `runner_id` is in the agent runner pool the deployment names.
-- The broker SHALL then match the token against the attempt registered for its `job_id` (SLUICE-REGISTER): `job_project_id`, `pipeline_id`, `user_id` (the account that launched the pipeline), `pipeline_source` and `ci_config_sha` SHALL equal the registered values. The broker SHALL not match `runner_environment`, which is the same for every runner of a self-managed instance; the runner is bound by the `runner_id` check above. A token for a job no live registration names SHALL buy nothing. These claims exist from GitLab 18.4 on, the oldest instance sluice supports.
-- The broker SHALL issue one key per job identifier: a repeated exchange SHALL return the same key, and two concurrent exchanges SHALL produce one key.
-- The broker SHALL refuse a token whose signing key it cannot find, even when GitLab cannot be reached to refresh the JWKS.
+- The broker SHALL accept a workload identity token only when it verifies by a profile of the strong identity tier that the deployment accepts (SLUICE-ARCH-WORKLOAD-IDENTITY): its signature verifies, with an algorithm the profile allows, against the JSON Web Key Set (JWKS) of the issuer the profile pins, its audience is the broker, it has not expired, and it carries every field the profile requires.
+- The broker SHALL apply its claim policy to the run identity that verification gives: `fork` is false, so that a pull request CI run from a fork is refused; `repositoryId` is an attempts repository of exactly one team; `refProtected` is true; and, where the profile maps a runner, `runnerId` is in the agent runner pool the deployment names.
+- The broker SHALL then match the run identity against the attempt registered for its `executionId` (SLUICE-REGISTER): `profile`, `repositoryId`, `runId`, `triggerActor` (the launcher identity that started the CI run), `triggerKind` and `configDigest` SHALL equal the registered values. The broker SHALL never take a claim that is the same for every runner of a self-hosted installation as proof of the runner; the runner is bound by the `runnerId` check above. A token for a CI job no live registration names SHALL buy nothing. Which claims fill these fields, and from which version of each CI, is set by that CI's profile (SLUICE-ARCH-WORKLOAD-IDENTITY).
+- The broker SHALL issue one key per `executionId`: a repeated exchange SHALL return the same key, and two concurrent exchanges SHALL produce one key.
+- The broker SHALL refuse a token whose signing key it cannot find, even when the identity issuer cannot be reached to refresh its JWKS.
 - For the trusted edge, the broker SHALL exchange the caller's client certificate for a caller key of the team the caller names, which lives 15 minutes unless the deployment sets otherwise (OQ-33). A caller key SHALL have a budget of its own, reserved from that team's monthly budget when the key is issued, exactly as an attempt key's is: sluice knows teams, not tasks. How a caller sets that budget and what one key covers is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a caller key's budget is the team's attempt budget.
 
 Covers: svc_sluice.broker, sluice -> sluice, sluice -> ci
@@ -114,29 +117,29 @@ Covers: svc_sluice.broker, sluice -> sluice, sluice -> ci
 
 | token |
 |---|
-| a token signed by a key that is not in the GitLab instance's JWKS |
+| a token signed by a key that is not in the JWKS of the issuer its profile pins |
 | a token whose audience is not the broker |
 | an expired token |
-| a token from a job in a project no team names as an attempts project |
-| a token with `ref_protected` false |
+| a token from a CI job in a repository no team names as an attempts repository |
+| a token whose run identity has `refProtected` false |
 | a token from a runner outside the agent runner pool |
-| a token whose `project_id` differs from its `job_project_id` |
+| a token whose run identity comes from a fork |
 
 #### Scenario: A token must match its registered attempt
-- **Given** an attempt plow registered for a job, and a token of that job whose <claim> differs from the registered value
+- **Given** an attempt plow registered for a CI job, and a token of that job whose <field> differs from the registered value
 - **When** the attempt edge exchanges the token with the key broker
 - **Then** the broker issues no key
 - **And** the attempt stays `registered`, with its budget reserved
 
-| claim |
+| field |
 |---|
-| `pipeline_id` |
-| `user_id` |
-| `pipeline_source` |
-| `ci_config_sha` |
+| `runId` |
+| `triggerActor` |
+| `triggerKind` |
+| `configDigest` |
 
 #### Scenario: Two concurrent exchanges for one job make one key
-- **Given** a verified job's identity token for a registered attempt
+- **Given** a verified CI job's workload identity token for a registered attempt
 - **When** two exchanges of it reach the key broker at the same time
 - **Then** both get the same attempt key
 - **And** the team's budget holds one reservation for the attempt
@@ -146,11 +149,73 @@ Covers: svc_sluice.broker, sluice -> sluice, sluice -> ci
 - **When** it connects to the key broker
 - **Then** the connection is refused before any token is read
 
-#### Scenario: GitLab unreachable, unknown signing key
-- **Given** GitLab cannot be reached
-- **And** an identity token signed by a key the broker has not seen
+#### Scenario: Identity issuer unreachable, unknown signing key
+- **Given** the identity issuer a profile pins cannot be reached
+- **And** a workload identity token by that profile, signed by a key the broker has not seen
 - **When** the attempt edge exchanges it
 - **Then** the broker issues no key
+
+### Requirement: A CI's token is verified by a workload identity profile that sluice publishes
+Requirement-ID: SLUICE-ARCH-WORKLOAD-IDENTITY
+
+The key broker trusts a CI's token only as far as that CI's profile says the token proves, and plow verifies the same tokens by the same published profile, with no code shared. See [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md) and [the dependency decision](../../../../architecture/adrs/0014-dependency-direction.md).
+
+- sluice SHALL publish the schema `sluice/workload-identity-profile`, the schema `sluice/run-identity`, and one profile by that schema for each CI it supports. A consumer such as plow pins the version its version set names; sluice SHALL share no code package with it.
+- A profile SHALL name the issuer, the address of the issuer's key set (`jwksUri`), the audiences, the allowed signing algorithms, a claim map from the token's claims into a run identity, the fields it requires, how it tells a fork, and its tier: `strong`, `run_level` or `ticket`.
+- A deployment SHALL name the profiles it accepts, each pinned to one issuer. The issuer is not always the CI: for Azure Pipelines it is Microsoft Entra ID for current service connections (the older Azure DevOps issuer is being retired), and for Jenkins the controller.
+- The key broker SHALL verify a token with `verify(token, audience)`, which gives a run identity: the profile, `repositoryId`, `runId`, `ref` and `fork` always, and `executionId`, `triggerActor`, `triggerKind`, `refProtected`, `sha`, `configDigest` and `runnerId` where the profile maps them.
+- `verify` SHALL refuse a token whose signature does not verify, with an algorithm the profile allows, against the key set of the issuer the profile pins; whose audience is not the one asked for; that has expired; or that lacks a field the profile requires. A required field that is present but null SHALL count as missing.
+- `verify` SHALL refuse a token whose signing key is not in the pinned key set, also when the issuer cannot be reached to refresh it.
+- Every id in a run identity SHALL be the CI's stable id, never a path or a name. sluice SHALL refuse to load a profile that fills an id field from a path claim, or from a subject built from paths.
+- A profile SHALL require these fields by its tier:
+
+  | Tier | What the token proves | Fields the profile requires |
+  |---|---|---|
+  | `strong` | the repository, the run, the exact job, who or what started the run, that the ref is protected, and the commit of the CI definition the job ran | `repositoryId`, `runId`, `executionId`, `triggerActor`, `triggerKind`, `ref`, `refProtected`, `configDigest`, `fork` |
+  | `run_level` | the repository and the run, but not both the exact job and the commit of the CI definition | `repositoryId`, `runId`, `ref`, `fork` |
+  | `ticket` | no run | none: the token is not taken as a run identity |
+
+- A CI whose token carries no protected-ref claim, such as GitHub Actions, SHALL reach strong only once its profile says how the verifier proves the ref is protected.
+- The key broker's claim policy SHALL be the same for every profile: the run identity's repository is one of the team's registered attempts repositories (SLUICE-TEAMS), `refProtected` is true, `fork` is false, the runner is in the agent runner pool where the profile maps a runner, and the token equals the registration (SLUICE-REGISTER) on the profile, the repository, the run, the job, the trigger actor, the trigger kind and the CI definition's commit. A value the profile cannot establish SHALL count as the least-privileged one: a token whose profile cannot tell a fork counts as one from a fork, and a ref it cannot prove protected counts as unprotected. The broker SHALL issue one key per `executionId`.
+- sluice SHALL take a team's attempts repositories only as plow registers them through the admin API (SLUICE-TEAMS), and SHALL hold no code host credential and check no repository's settings itself. plow registers a repository there only while it passes plow's hardening check, and withdraws it when its scheduled sweep finds the check failing (PLOW-PORT-CI); from the withdrawal on, the broker SHALL issue no key for a CI job of that repository. A token's `refProtected` SHALL never stand in for that registration: a CI's protected-ref claim may say only that a protection rule covers the ref, not that the branch attempts run on takes no push or force-push from anyone below the `maintain` permission, which is what plow's hardening check proves.
+- The broker SHALL issue an attempt key for a token only when its profile's tier is strong. For a CI of the run-level or the ticket tier, an attempt's key SHALL be issued only for a [one-time ticket](../../glossary/one-time-ticket.md) (SLUICE-TICKETS).
+- The GitLab profile SHALL map the claims in the GitLab column below, and ships with this feature. The other columns are not requirements of this feature: each is to be confirmed, against the CI's own documentation, by the later feature that adds that CI's profile. Every Bitbucket Pipelines cell is to be confirmed, because Bitbucket's official documentation shows the token's payload only as an image.
+
+  | Field | GitLab | GitHub Actions | Forgejo Actions | Bitbucket Pipelines | CircleCI | Azure Pipelines | Jenkins, with its identity token plugin |
+  |---|---|---|---|---|---|---|---|
+  | `repositoryId` | `job_project_id`; a token whose `project_id` differs is from a fork | `repository_id` | `repository_id` | `repositoryUuid`, to be confirmed | `project-id` | none: the token identifies a service connection | none: the default claims carry the job's URL, a path, which this requirement forbids as an id |
+  | `runId` | `pipeline_id` | `run_id` with `run_attempt` | `run_id` with `run_attempt` | `pipelineUuid`, to be confirmed | `workflow-id` or `run-id` | none | `build_number`, a claim of its own |
+  | `executionId` | `job_id` | `check_run_id` | none | `stepUuid`, to be confirmed | `job-id` | none | none |
+  | `triggerActor`, `triggerKind` | `user_id`, `pipeline_source` | `actor_id`, `event_name` | `actor_id`, `event_name` | none seen, to be confirmed | the user in `sub`; none | none | none |
+  | `configDigest` | `ci_config_sha`, with `ci_config_ref_uri` | `workflow_sha`, or `job_workflow_sha` for a reusable workflow | none: `sha` and `workflow_ref` only | none seen, to be confirmed | none: `config-ref` is a ref, not a commit | none | none |
+  | `refProtected` | `ref_protected` | none: proved through the API | `ref_protected` | none seen, to be confirmed | none | none | none |
+  | `runnerId` | `runner_id` | none | none | none seen, to be confirmed | none | none | none |
+  | Tier | `strong`, when the CI definition is in the same project | `strong` once its profile proves through the API that the ref is protected | `run_level` | `run_level` once its claims are confirmed; `ticket` until then | `run_level` | `ticket` | `ticket` |
+
+- sluice SHALL treat Gitea Actions and Bitbucket Pipelines as the ticket tier until a later feature's profile confirms their claims, and SHALL keep Azure Pipelines at ticket unless a profile shows that a token names one CI run.
+- The GitLab profile SHALL pin the GitLab instance the deployment names as its issuer and RS256 as its algorithm; SHALL count a token as one from a fork unless `project_id` equals `job_project_id`; SHALL refuse a token whose `ci_config_sha` is null, as GitLab leaves it when the CI definition lives in another project; SHALL never match `runner_environment`, which is the same for every runner of a self-managed instance; and SHALL hold for GitLab 18.4 and later, the oldest version whose tokens carry the `job_project_*` claims. That floor is the profile's own: sluice takes no webhook, and the later GitLab version that signed webhooks need binds only plow's event intake (PLOW-ARCH-GITLAB-ADAPTER).
+- sluice SHALL NOT take GitLab's `ref_protected` as proof that the branch attempts run on takes no push or force-push below the `maintain` permission, GitLab's Maintainer role: it says only that a protected-branch rule covers the ref. That proof is plow's GitLab hardening check, which a repository passes before plow registers it as an attempts repository (PLOW-ARCH-GITLAB-ADAPTER).
+- sluice SHALL keep a conformance suite for its profiles, and a profile SHALL ship only when it passes: a forged signature, a wrong audience, an expired token, a missing or null required field, an id filled from a path, and a token from a fork are each refused, and a token of a tier below strong buys no key.
+
+Covers: svc_sluice.broker, sluice -> ci
+
+#### Scenario: A GitLab token with no CI definition commit buys nothing
+- **Given** an attempt plow registered for a GitLab job whose top-level CI definition comes from another project, so that the job's token carries a null `ci_config_sha`
+- **When** the attempt edge exchanges that token with the key broker
+- **Then** the broker issues no key
+- **And** the attempt stays `registered`, with its budget reserved
+
+#### Scenario: A run-level token buys no key
+- **Given** a deployment with a profile of the `run_level` tier, and a token by that profile that `verify` accepts
+- **When** the attempt edge exchanges that token with the key broker
+- **Then** the broker issues no key
+- **And** nothing is reserved
+
+#### Scenario: A profile that takes an id from a path is not loaded
+- **Given** a profile whose claim map fills `repositoryId` from GitLab's `project_path` claim
+- **When** a deployment loads that profile
+- **Then** sluice refuses to load it, naming the field
+- **And** no token is verified by it
 
 ### Requirement: Budget is reserved before every request; a store outage refuses
 Requirement-ID: SLUICE-ARCH-RESERVE-FIRST
@@ -205,9 +270,9 @@ Requirement-ID: SLUICE-ARCH-TRUSTED-EDGE
 
 The trusted edge lets a trusted caller use a model without an attempt, and lets nobody else in.
 
-- The trusted edge SHALL accept connections only with a client certificate issued to plow's core, to plumb's review service or to the trusted project, over mTLS.
-- The trusted edge SHALL be unreachable from the network of attempt VMs and from the runners of team pipelines. plumb's command-line interface (CLI) run in a team pipeline is not a trusted caller and never reaches it; how it gets a key is OQ-6 in [FEAT-0's intent](../../intent.md).
-- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. Which teams a certificate may name is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a certificate issued to plow's core or to the trusted project may name any team. plumb's review service puts in that header the team its own deployment configuration sets for the project and connection profile; whether sluice holds its certificate to that team is part of OQ-18 too.
+- The trusted edge SHALL accept connections only with a client certificate issued to plow's core, to plumb's review service or to the trusted repository, over mTLS.
+- The trusted edge SHALL be unreachable from the network of attempt VMs and from the runners of teams' CI. plumb's command-line interface (CLI) run in a team's CI is not a trusted caller and never reaches it; how it gets a key is OQ-6 in [FEAT-0's intent](../../intent.md).
+- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. Which teams a certificate may name is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a certificate issued to plow's core or to the trusted repository may name any team. plumb's review service puts in that header the team its own deployment configuration sets for the project and connection profile; whether sluice holds its certificate to that team is part of OQ-18 too.
 - The trusted edge SHALL refuse a request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team sluice does not hold with 404 `team_unknown`, before anything is reserved.
 - Every request through the trusted edge SHALL be reserved, metered, logged and refused exactly as through the attempt edge: no caller is exempt from the budget.
 
@@ -231,7 +296,7 @@ Covers: svc_sluice.trustedEdge, plumb -> sluice, plow -> sluice
 - **Then** the connection does not open
 
 #### Scenario: A caller without the certificate is turned away
-- **Given** plumb's CLI in a job on a team pipeline's runner, without a client certificate the trusted edge accepts
+- **Given** plumb's CLI in a CI job on a runner of a team's CI, without a client certificate the trusted edge accepts
 - **When** it connects to the trusted edge
 - **Then** the connection is refused before any request is read
 
@@ -260,7 +325,7 @@ Covers: svc_sluice.core, plow -> sluice
 #### Scenario: Every registration is on record
 - **Given** plow registers an attempt of `team-a`
 - **When** an operator reads the admin log
-- **Then** the log holds the call with its caller, its time, the attempt, its budget and its job
+- **Then** the log holds the call with its caller, its time, the attempt, its budget and its run identity
 
 ### Requirement: Spend is metered from the stream, priced by a pinned table, logged for the configured retention period
 Requirement-ID: SLUICE-ARCH-METERING
