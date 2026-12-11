@@ -78,8 +78,9 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
    builds on it. Open each feature's `intent.md` first: it says which document to open next, and
    which questions are still open.
 3. Then [services/](services/), the living documents of each product. Today that is loam's baseline
-   in `services/loam/`. It was written from loam's code as a draft, and a person has not yet
-   confirmed that it matches the code.
+   in `services/loam/`. It was written from loam's code, read against it claim by claim, and
+   vouched for with `loam vouch`, so `loam validate --service loam` run in loam's repository says
+   when the code moves out from under it.
 4. Then the decisions in [architecture/adrs/](architecture/adrs/), starting with
    [0001, the five repositories](architecture/adrs/0001-five-repositories.md).
 5. Last, [architecture/obligations.yaml](architecture/obligations.yaml): the invariants, each with
