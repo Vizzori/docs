@@ -6,13 +6,13 @@ owner: ybotok
 
 ## Purpose
 
-plumb is one daemon made of seven bounded contexts, and these are the obligations that keep them
-apart. Intake is the contract edge: it authenticates, validates, has the archive record what it
+plumb's review service is one daemon made of seven bounded contexts, and these are the obligations
+that keep them apart. Intake is the contract edge: it authenticates, validates, has the archive record what it
 accepted and hands the work to its owner, and it keeps nothing. Archive owns the immutable record
 of everything accepted, file blobs included. Review owns findings, the Rule registry owns rules and
 configuration, Outcomes owns what happened to each finding, Tuning owns what is learned from
-outcomes and is started only by its own scheduler, and the Model gateway owns the only way out of
-plumb.
+outcomes and is started only by its own scheduler, and Model access owns the only way out of
+plumb, which leads only to sluice, the family's model gateway. plumb holds no model provider key.
 
 Each context owns its store — its own database schema, reachable only through its own repository's
 database role. A context is entered only through its port and left only through its own client for
@@ -75,7 +75,7 @@ Requirement-ID: ARCH-PORTS-ONLY
 Every crossing between contexts is visible, named and one-way.
 
 - A call from one context to another SHALL leave through the caller's client for that context — for intake, its dispatcher — and SHALL enter through the callee's port.
-- Context dependencies SHALL point one way: intake to archive, review, outcomes and rules; tuning to outcomes, archive, review, rules and the model gateway; outcomes to archive, review, rules and the model gateway; review to archive, rules and the model gateway.
+- Context dependencies SHALL point one way: intake to archive, review, outcomes and rules; tuning to outcomes, archive, review, rules and model access; outcomes to archive, review, rules and model access; review to archive, rules and model access.
 - Tuning SHALL be started only by its own scheduler; no other context calls it.
 
 Covers: svc_plumb.archive.port, svc_plumb.review.port, svc_plumb.rules.port, svc_plumb.outcomes.port, svc_plumb.review.rulesClient, svc_plumb.review.archiveClient, svc_plumb.outcomes.archiveClient, svc_plumb.outcomes.reviewClient, svc_plumb.outcomes.rulesClient, svc_plumb.tuning.outcomesClient, svc_plumb.tuning.archiveClient, svc_plumb.tuning.reviewClient, svc_plumb.tuning.rulesClient, svc_plumb.intake.dispatcher -> svc_plumb.archive.port, svc_plumb.intake.dispatcher -> svc_plumb.review.port, svc_plumb.intake.dispatcher -> svc_plumb.outcomes.port, svc_plumb.intake.dispatcher -> svc_plumb.rules.port, svc_plumb.review.rulesClient -> svc_plumb.rules.port, svc_plumb.review.archiveClient -> svc_plumb.archive.port, svc_plumb.outcomes.archiveClient -> svc_plumb.archive.port, svc_plumb.outcomes.reviewClient -> svc_plumb.review.port, svc_plumb.outcomes.rulesClient -> svc_plumb.rules.port, svc_plumb.tuning.outcomesClient -> svc_plumb.outcomes.port, svc_plumb.tuning.archiveClient -> svc_plumb.archive.port, svc_plumb.tuning.reviewClient -> svc_plumb.review.port, svc_plumb.tuning.rulesClient -> svc_plumb.rules.port
@@ -150,69 +150,83 @@ Covers: svc_plumb.review.port -> svc_plumb.review.auditor, svc_plumb.review.tria
 - **When** triage starts an area audit and the auditor hands the area to the reviewers
 - **Then** the review result is written before the audit finishes
 
-### Requirement: The model gateway is the only way out
+### Requirement: Model access is the only way out, and it leads only to sluice
 Requirement-ID: ARCH-SINGLE-EGRESS
 
-No component reaches a model except through its own context's model client and the gateway.
+No component reaches a model except through its own context's model client and Model access, and
+Model access reaches models only through sluice, which holds the model provider keys.
 
-- Only the gateway's provider adapters SHALL open network connections, and only to configured model providers.
-- Every other context SHALL reach a model only through its own model client and the gateway's port.
-- Every model request SHALL carry its job id, its step, the provider, model and connection profile that the effective parameters name for that step, the job's limits and whether it is a replay; the gateway SHALL refuse a request that lacks any of them, SHALL fail fast on an unsupported provider, and SHALL never fall back to a default silently.
-- A connection profile SHALL be defined only in the gateway's deployment configuration, as an endpoint and a reference to a secret that the provider adapters resolve at call time.
-- Provider credentials SHALL be held only by the provider adapters, and SHALL NOT appear in a log, an error, a result or a string rendering.
+- Beyond plumb's own stores, only Model access's sluice client SHALL open network connections, and only to sluice's trusted edge.
+- Every other context SHALL reach a model only through its own model client and Model access's port.
+- Every model request SHALL carry its job id, its step, the provider family, model and connection profile that the effective parameters name for that step, the job's limits and whether it is a replay; Model access SHALL refuse a request that lacks any of them, SHALL fail fast on an unknown profile or a request format sluice does not pass through, and SHALL never fall back to a default silently.
+- A connection profile SHALL be defined only in Model access's deployment configuration, as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, which the sluice client resolves at call time.
+- The deployment configuration SHALL name, for each project and connection profile, the sluice team whose budget pays for those model requests, and the sluice client SHALL name that team in the `Sluice-Team` header; nothing in a request SHALL name another team.
+- plumb SHALL hold no model provider key. The client certificate SHALL be held only by the sluice client, and SHALL NOT appear in a log, an error, a result or a string rendering.
 
-Covers: svc_plumb.gateway, svc_plumb.gateway.port, svc_plumb.gateway.router, svc_plumb.gateway.providers, svc_plumb.review.modelClient, svc_plumb.outcomes.modelClient, svc_plumb.tuning.modelClient, svc_plumb.gateway.port -> svc_plumb.gateway.router, svc_plumb.gateway.router -> svc_plumb.gateway.providers, svc_plumb.gateway.providers -> llm, svc_plumb.review.modelClient -> svc_plumb.gateway.port, svc_plumb.outcomes.modelClient -> svc_plumb.gateway.port, svc_plumb.tuning.modelClient -> svc_plumb.gateway.port, svc_plumb.review.triage -> svc_plumb.review.modelClient, svc_plumb.review.contextReader -> svc_plumb.review.modelClient, svc_plumb.review.reviewers -> svc_plumb.review.modelClient, svc_plumb.review.verifier -> svc_plumb.review.modelClient, svc_plumb.outcomes.classifier -> svc_plumb.outcomes.modelClient, svc_plumb.tuning.miner -> svc_plumb.tuning.modelClient, svc_plumb.tuning.critic -> svc_plumb.tuning.modelClient
+Covers: svc_plumb.gateway, svc_plumb.gateway.port, svc_plumb.gateway.router, svc_plumb.gateway.sluiceClient, svc_plumb.review.modelClient, svc_plumb.outcomes.modelClient, svc_plumb.tuning.modelClient, svc_plumb.gateway.port -> svc_plumb.gateway.router, svc_plumb.gateway.router -> svc_plumb.gateway.sluiceClient, svc_plumb.gateway.sluiceClient -> svc_sluice, svc_plumb.review.modelClient -> svc_plumb.gateway.port, svc_plumb.outcomes.modelClient -> svc_plumb.gateway.port, svc_plumb.tuning.modelClient -> svc_plumb.gateway.port, svc_plumb.review.triage -> svc_plumb.review.modelClient, svc_plumb.review.contextReader -> svc_plumb.review.modelClient, svc_plumb.review.reviewers -> svc_plumb.review.modelClient, svc_plumb.review.verifier -> svc_plumb.review.modelClient, svc_plumb.outcomes.classifier -> svc_plumb.outcomes.modelClient, svc_plumb.tuning.miner -> svc_plumb.tuning.modelClient, svc_plumb.tuning.critic -> svc_plumb.tuning.modelClient
 
 #### Scenario: A request without a connection profile is refused
-- **Given** a model request from the review engine's model client that names its step, provider and model but no connection profile
+- **Given** a model request from the review engine's model client that names its step, provider family and model but no connection profile
 - **When** it reaches the model port
-- **Then** the gateway refuses it with the error code for a missing profile
-- **And** nothing is sent to the model provider
+- **Then** Model access refuses it with the error code for a missing profile
+- **And** nothing is sent to sluice
 
-#### Scenario: An unsupported provider fails fast
-- **Given** a project configuration that names a provider family the gateway has no adapter for
-- **When** the provider router receives a request for it
-- **Then** the request fails at once with the error code for an unsupported provider
-- **And** no other provider is tried
+#### Scenario: An unsupported request format fails fast
+- **Given** a connection profile that names a request format sluice does not pass through
+- **When** the profile router resolves a request that names that profile
+- **Then** the request fails at once with the error code for an unsupported format
+- **And** no other profile is tried
 
-### Requirement: Limits are enforced and every call recorded at the gateway
+#### Scenario: A model request reaches only sluice, and carries no provider key
+- **Given** a project and a connection profile for which the deployment configuration names the sluice team that pays
+- **When** the sluice client sends one of the project's model requests under that profile
+- **Then** the only connection plumb opens is to sluice's trusted edge, with the edge's client certificate
+- **And** the request names that team in the `Sluice-Team` header and carries no model provider key
+
+### Requirement: Limits are enforced and every call recorded in Model access
 Requirement-ID: ARCH-LIMITS-AT-GATEWAY
 
 Spend and determinism are decided in one place.
 
 - The budget guard SHALL check the job's token, step, time and spend limits against the job's spend so far before a request leaves — for review, audit, replay and learning jobs alike.
-- The gateway SHALL record every request, response, token count and cost in its call log.
-- During a replay under the active configuration, the gateway SHALL answer from the recorded response instead of calling the provider.
+- Model access SHALL record every request, response, token count and cost in its call log, and every refusal sluice answered.
+- During a replay under the active configuration, Model access SHALL answer from the recorded response instead of calling sluice.
 
 Covers: svc_plumb.gateway.budget, svc_plumb.gateway.port -> svc_plumb.gateway.budget, svc_plumb.gateway.port -> svc_plumb.gateway.repo, svc_plumb.gateway.budget -> svc_plumb.gateway.repo
 
-#### Scenario: A spent review sends nothing more to the model provider
+#### Scenario: A spent review sends nothing more to sluice
 - **Given** a review whose spend has reached its limit
 - **When** the model port receives another request for that review and the budget guard reads the spend so far
 - **Then** the request is refused before it leaves
 - **And** the call log records the refusal with the limit that caused it
 
-### Requirement: Provider errors are retried within the job's limits, and only some of them
+### Requirement: sluice's answers are retried within the job's limits, and only some of them
 Requirement-ID: ARCH-GATEWAY-RETRIES
 
-A transient provider failure does not fail a review, and a permanent one does not burn its budget.
+A transient failure does not fail a review, and a refusal does not burn its budget.
 
-- On a rate limit or a server error, the provider adapters SHALL retry with exponential backoff up to the configured number of attempts, and only while the job's limits allow.
-- On any other error, the provider adapters SHALL fail at once with a typed error naming the provider and the cause.
+- When sluice answers 429 `rate_limited`, the sluice client SHALL wait at least the `Retry-After` delay sluice sent before it tries again; on a server error, among them 502 `provider_error` and 503 `store_unavailable`, it SHALL retry with exponential backoff. Either way it SHALL stop at the configured number of attempts, and sooner when the job's limits are reached.
+- On any other answer, among them 422 `budget_exceeded`, 401 `key_invalid` and 400 `request_refused`, the sluice client SHALL fail at once with a typed error naming sluice's code and the cause. A budget sluice refused SHALL never be retried.
 - The call log SHALL record every attempt.
 
-Covers: svc_plumb.gateway.providers, svc_plumb.gateway.providers -> llm
+Covers: svc_plumb.gateway.sluiceClient, svc_plumb.gateway.sluiceClient -> svc_sluice
 
-#### Scenario: A rate limit is retried
-- **Given** a model provider that answers the first attempt with a rate limit and the second with a response
-- **When** the provider adapters send a request for a job that allows three attempts
-- **Then** the request succeeds on the second attempt
+#### Scenario: A rate limit is retried after the delay sluice asks for
+- **Given** sluice answers the first attempt with 429 `rate_limited` and a `Retry-After` of 2 seconds, and the second with a response
+- **When** the sluice client sends a request for a job that allows three attempts
+- **Then** the request succeeds on the second attempt, sent no sooner than 2 seconds after the first
 - **And** the call log records both attempts
 
-#### Scenario: A rejected request is not retried
-- **Given** a model provider that rejects a request as malformed
-- **When** the provider adapters send it
-- **Then** the request fails at once with a typed error naming the provider and the cause
+#### Scenario: A spent team budget is not retried
+- **Given** sluice answers a request with 422 `budget_exceeded`
+- **When** the sluice client sends it for a job that allows three attempts
+- **Then** the request fails at once with a typed error naming `budget_exceeded`
+- **And** sluice receives no second attempt
+
+#### Scenario: A refused request is not retried
+- **Given** sluice refuses a request with 400 `request_refused`
+- **When** the sluice client sends it
+- **Then** the request fails at once with a typed error naming sluice's code and the cause
 
 ### Requirement: One pipeline, verification before the gate
 Requirement-ID: ARCH-PIPELINE-ORDER
@@ -278,7 +292,7 @@ One project's code and conventions never shape another project's review.
 - plumb SHALL NOT combine records of two projects in one model request, one rule or one statistic.
 - Published rule packs SHALL be the only data that projects share.
 - Every record SHALL carry its organization and its project.
-- The rule miner SHALL compare a finding only with findings of the same project, and the gateway SHALL reuse a recorded response only for a request of the same project.
+- The rule miner SHALL compare a finding only with findings of the same project, and Model access SHALL reuse a recorded response only for a request of the same project.
 
 Covers: plumb, svc_plumb.tuning.miner, svc_plumb.tuning.store, svc_plumb.outcomes.store, svc_plumb.gateway.store
 
