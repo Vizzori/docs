@@ -1,0 +1,23 @@
+// loam's own C4: what is inside the element the fleet map binds to
+// services/loam/. The map (architecture/landscape.likec4) declares the kinds,
+// the element svc_loam with its binding and description, and the store
+// `checkout`. This file extends svc_loam and declares nothing else.
+//
+// Written from loam's code at 0.2.0-alpha.22 (Vizzori/loam). Draft: a person
+// still has to read it against the code and vouch for it.
+
+model {
+  extend svc_loam {
+    // One container, because loam is one program. Every command is a separate,
+    // short-lived process; `loam mcp` is the one long-lived mode, and it runs
+    // the same commands in the same process.
+    cli = container 'Command line' {
+      technology 'Node.js 22.23.3 or newer'
+      description 'The loam binary, published on npm as @ybotok/loam. A person, a coding agent or a continuous integration (CI) job starts it inside a git checkout. It finds loam.json by walking up from the working directory, reads the docs repo that file names (and, in a service repo, the sources and generated Gherkin of that repo), prints a text report or one JSON envelope, and exits 0 or 1. loam mcp keeps one process running and serves the same commands over the Model Context Protocol (MCP) on standard input and output. Its writers lock the docs repo and journal what they change. The only program it starts is git, on the local checkout. No server, no database, no network call'
+    }
+  }
+
+  // Leaves svc_loam, so it is drawn outside the extend block, to the store as
+  // the map spells it.
+  svc_loam.cli -[readsWrites]-> checkout 'Reads the documents, and in a service repo the sources and generated Gherkin they cite; writes documents, generated Gherkin and verification records'
+}

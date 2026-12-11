@@ -1,2 +1,171 @@
 # docs
-The blueprint of loam, plumb, sluice and plow, kept as a loam docs repo.
+
+The design of four open-source products, loam, plumb, sluice and plow, kept as one
+[loam](https://github.com/Vizzori/loam) docs repository. It holds their architecture models,
+contracts, requirements with scenarios, the invariants every product keeps, and the decisions behind
+them. It holds no code, and nobody installs it. Its continuous integration (CI) runs loam, which
+checks that the documents agree with each other.
+
+## The five repositories
+
+| Repository | What it is | What it uses |
+|---|---|---|
+| [loam](https://github.com/Vizzori/loam) | A command-line tool (CLI). It keeps a system's design documents in one docs repository and checks that they agree. The documents are C4 architecture models (context, container and component diagrams) written in LikeC4, OpenAPI and AsyncAPI contracts, requirements with Given/When/Then scenarios, obligations, and architecture decision records (ADRs). | Nothing. |
+| [plumb](https://github.com/Vizzori/plumb) | Judges one change: any merge request, written by a person or by an agent. It has model-free checks that plow runs on a patch before it is pushed, model review at three levels (level 0: a cheap model reviews every merge request; levels 1 and 2: a coding agent in a disposable virtual machine looks deeper), and adapters that read a task from where its specification lives. It works without plow. So far it is requirements only, with no code. | loam, run as a process, and sluice's application programming interface (API). Both are optional. |
+| [sluice](https://github.com/Vizzori/sluice) | A narrow gateway to model providers. Provider keys stay in its core, and neither CI jobs nor people hold one. A CI job proves who it is with the identity token its CI issues, and gets model access for one attempt, one run of a coding agent, without ever holding a key. Before every request, sluice reserves its cost from the team's budget, and it refuses the request when the budget cannot be checked. It works without plow. | Nothing. |
+| [plow](https://github.com/Vizzori/plow) | Runs artificial intelligence (AI) coding agents in a team's own GitLab CI. The agent only proposes a patch, from a disposable virtual machine (VM) that holds no key and no write right. Everything else happens outside the VM. plow has four parts: a sealed core (the only part with rights), a client, the agent image, and a metrics gate. | plumb as a library and through its API, sluice's API, and loam through plumb's loam adapter. |
+| [docs](https://github.com/Vizzori/docs) | This repository: the design of the other four. | Nothing. It describes all four and imports none. |
+
+Four decisions shape how they relate:
+
+- There are five repositories and no more
+  ([ADR 0001](architecture/adrs/0001-five-repositories.md)). A trust boundary, such as plow's
+  sealed core, lives inside a repository. It never becomes a repository of its own.
+- Dependencies point one way
+  ([ADR 0014](architecture/adrs/0014-dependency-direction.md)). loam and sluice depend on nothing.
+  plumb and plow use the others as the table says.
+- There is no shared contracts package. Each repository publishes the schemas of what it issues:
+  loam its `--json` output, plumb its verdict, sluice its API, plow its steps protocol and its
+  configuration.
+- plow's rig, a test stand that runs all four products together, pins one version of each and runs
+  contract tests across them. A version set is tagged only when those tests pass
+  ([ADR 0010](architecture/adrs/0010-version-set.md)).
+
+A team that runs plow also keeps two repositories of its own, created from plow's templates: a
+configuration repository and a trusted pipeline project for the steps that need rights. They belong
+to the team, not to the product family.
+
+What each combination gives:
+
+| You run | You get |
+|---|---|
+| loam | Design documents that are checked. |
+| loam and plumb | Review of people's merge requests against their specifications, with no coding agents. |
+| sluice | Access to models with a budget, and no provider key in CI or in people's hands. |
+| plumb and sluice | Model review in CI with no provider key in CI. |
+| All four | A task goes from its source to a merge request that a bot opens. A person reviews and merges it, unless the team has turned on merge by plow. |
+
+## What is where
+
+| Path | What it holds |
+|---|---|
+| `architecture/landscape.likec4` | The map: every product and the outside systems the products reach. |
+| `architecture/adrs/` | Decisions meant to outlast any single change. |
+| `architecture/obligations.yaml` | The invariants every product keeps, each pointing at the ADR that records it. |
+| `architecture/services.likec4` | One overview view per product. loam generates it from the map; never edit it by hand. |
+| `services/<id>/` | One product's living documents: its model, requirements, architecture requirements and contracts. |
+| `features/<FEAT>/` | A change in flight, written as a difference against the living documents. |
+| `features/archive/` | Finished features. |
+| `glossary/` | Terms, once the feature that brings them is archived. Until then they sit in `features/<FEAT>/glossary/`. |
+| `AGENTS.md` | How to work in this repository, for people and for AI agents. loam generates it. |
+
+Living documents describe what is true now. A feature describes one change as a difference against
+them, and is reviewed as one. When a feature is finished, `loam archive` folds it into the living
+documents and moves it to `features/archive/`.
+
+Inside a feature, `intent.md` says why the change exists and what it leaves out. `delta.likec4` is
+the change to the architecture. `specs/<service>/` holds that product's requirements (`spec.md`),
+architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows inside the product
+(`usecases/`). The feature's own `usecases/` holds flows across products, and its `adrs/` and
+`glossary/` hold its decisions and terms.
+
+## How to read it
+
+1. Start with the map, [architecture/landscape.likec4](architecture/landscape.likec4). Today it
+   holds loam, the repository checkout loam reads and writes, and the model provider. The other
+   products arrive on the map with the features in flight.
+2. Then read the features in flight, under [features/](features/): FEAT-1 before FEAT-0, which
+   builds on it. Open each feature's `intent.md` first: it says which document to open next, and
+   which questions are still open.
+3. Then [services/](services/), the living documents of each product. Today that is loam's baseline
+   in `services/loam/`. It was written from loam's code as a draft, and a person has not yet
+   confirmed that it matches the code.
+4. Then the decisions in [architecture/adrs/](architecture/adrs/), starting with
+   [0001, the five repositories](architecture/adrs/0001-five-repositories.md).
+5. Last, [architecture/obligations.yaml](architecture/obligations.yaml): the invariants, each with
+   the ADR that records it. For example: no key is ever inside an attempt's VM; a step that cannot
+   do its check refuses rather than passes; only one part of plow writes to a team's projects.
+
+## Features in flight, and their order
+
+| Order | Feature | What it brings |
+|---|---|---|
+| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | plumb's review core: a review service with seven bounded contexts, its API, its requirements and five flows. It was written in plumb's repository and imported here unchanged in substance. |
+| 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
+
+FEAT-1 is archived first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
+(`submitReview` and `getReview`), and both features place plumb on the map.
+`npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same order. Where FEAT-0's family
+design and FEAT-1 disagree, the question is recorded under `## Open questions` in FEAT-0's
+`intent.md`, with the default that is built if nobody answers. FEAT-1 itself is left as plumb's
+owner wrote it.
+
+When a feature is archived it moves to `features/archive/`, and this section changes with it.
+
+## How to check it
+
+You need Node.js 22.23.3 or newer. From the repository root:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 validate --all
+```
+
+It exits with 0 when it finds no error, and with 1 when it finds one. Warnings do not fail it.
+While FEAT-1 and FEAT-0 are in flight, it reports these warnings, all expected:
+
+- `obligation.unapplied`: an obligation counts as applied only once the feature that tags it is
+  archived. FEAT-0 tags all seven.
+- `c4-api.op-pending` and `c4.op-ungoverned`, two of each, and one each of
+  `service.no-requirement-delta` and `c4.uncovered`: FEAT-0 calls plumb's `submitReview` and
+  `getReview` and places plumb on the map, while only FEAT-1 defines plumb, its operations and the
+  requirements that govern them. They clear when FEAT-1 is archived.
+- `usecase.step-unlinked` and `usecase.step-contested`, two of each: flow hops over calls that have
+  no operation, because plumb runs loam as a process and plow runs plumb's checks as a library.
+  They stay by design; FEAT-0's decision 0002 explains why.
+
+To learn what any finding means and how to fix it:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 explain <code>
+```
+
+To check one feature, run `npx -y @ybotok/loam@0.2.0-alpha.22 validate FEAT-0`. To see what each
+feature is waiting for, run `npx -y @ybotok/loam@0.2.0-alpha.22 status`.
+
+The workflow in [.github/workflows/validate.yml](.github/workflows/validate.yml) runs the same
+`validate --all` on every pull request and on every push to `main`. It only reads the repository
+and uses no secrets.
+
+## How to render it
+
+From the repository root:
+
+```sh
+npx likec4@1.61.1 start
+```
+
+This is the LikeC4 version loam 0.2.0-alpha.22 parses the models with. LikeC4 reads
+[likec4.config.json](likec4.config.json), which makes the map and every product's model one project
+and leaves `features/` out. Open the `fleet` view for the whole family.
+
+A feature's `delta.likec4` declares its own copy of the map's kinds and ids, so a feature renders on
+its own:
+
+```sh
+npx likec4@1.61.1 start features/FEAT-1-precise-advisory-pull-request-review
+npx likec4@1.61.1 start features/FEAT-0-founding-the-product-family
+```
+
+A feature's views start with `feat_0` or `feat_1`. Its flows start with `flow_` (across products)
+or `uc_` (inside one product).
+
+## Changing the design
+
+Every change to the design is a feature. Start one with:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 new FEAT-<n> --title "<title>" --touches <service>
+```
+
+[AGENTS.md](AGENTS.md) walks through the whole cycle. Do not edit the living documents to make a
+change, and never edit a generated file by hand.

@@ -1,0 +1,30 @@
+// plow: a patch is validated and signed, and only then pushed by the bot-applier.
+// The validator takes the patch from the attempt's own job artifact, runs plumb's
+// model-free checks and the model patch check, and has the verdict signed. The
+// apply step hands the bot-applier the patch with that verdict and nothing else.
+
+specification {
+  tag req-PLOW-APPLY
+}
+
+views {
+  dynamic view uc_plow_validate_apply {
+    #req-PLOW-APPLY
+    title 'Flows / plow: validate, then apply'
+
+    svc_plow.client -> svc_plow.core 'validateAttempt: the attempt CI job'
+    svc_plow.core -> svc_plow.validator 'validate the attempt patch and report'
+    svc_plow.validator -> gitlab 'downloads the patch and report artifact of the attempt own job, proven by its identity token'
+    svc_plow.validator -> svc_plumb 'model-free checks in process: schema, apply at the base SHA, limits, protected paths, hidden Unicode, secrets, test weakening'
+    svc_plow.validator -> svc_plow.signer 'every check passed, the model patch check through sluice trusted edge included: sign the verdict, bound to the patch digest and the base SHA'
+    svc_plow.core -> svc_plow.journal 'records the signed verdict'
+    svc_plow.client <- svc_plow.core 'validateAttempt: 200, the signed verdict'
+    svc_plow.client -> svc_plow.core 'applyAttempt: the verdict id'
+    svc_plow.core -> svc_plow.journal 'the verdict is valid for this patch digest and base SHA, and the task is not stopped'
+    svc_plow.core -> svc_plow.applier 'the patch with its signed verdict'
+    svc_plow.applier -> secrets 'a short-lived bot token for this write'
+    svc_plow.applier -> gitlab 'pushes the agent branch and opens the merge request as a draft, with the agent text cleaned'
+    svc_plow.core -> svc_plow.journal 'links the commit the bot-applier made to the verdict'
+    svc_plow.client <- svc_plow.core 'applyAttempt: 200, the merge request and the commit SHA'
+  }
+}

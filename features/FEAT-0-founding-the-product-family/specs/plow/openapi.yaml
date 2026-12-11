@@ -1,0 +1,1266 @@
+openapi: 3.1.0
+info:
+  title: plow
+  version: "0.1.0"
+  description: |
+    The steps application programming interface (API) of plow. A driver (a team's continuous
+    integration (CI) pipeline, a Jenkinsfile, a cron script, or plow's optional daemon) calls the
+    steps in the order it chooses. The steps command-line interface (CLI) is a thin client of this
+    API: every step it runs is one call below.
+
+    Three parts serve it:
+
+    - the core serves every path except the two named below;
+    - the inputs server serves `/v1/attempts/{attemptId}/inputs`, and only to an attempt in the
+      preparation phase of its virtual machine (VM);
+    - the optional daemon serves `/v1/gitlab/events`, the GitLab webhooks.
+
+    Every step is idempotent: a call repeated with the same identifiers returns the same result
+    and creates nothing new. The core checks each step's preconditions against its journal and
+    refuses when a precondition does not hold or cannot be checked. A refusal carries an `Error`
+    whose `code` is stable and whose `waitingForPerson` says whether the task now waits for a
+    person. The core never trusts the caller: it takes identity from the caller's token, and it
+    reads facts such as who wrote a comment or what was merged from GitLab itself.
+
+servers:
+  - url: http://localhost:7400
+    description: The core, which serves the steps API. Replace with the address where the core is installed.
+
+security:
+  - jobToken: []
+  - personToken: []
+
+tags:
+  - name: Tasks
+  - name: Attempts
+  - name: Review and merge
+  - name: People and config
+  - name: Events
+
+paths:
+  /v1/tasks:
+    post:
+      operationId: intakeTask
+      tags: [Tasks]
+      summary: Take a task from its source and pin it to a base SHA
+      description: |
+        The spec-source adapter for the source kind reads the change and splits it into units. The
+        core pins the task to the base commit hash (SHA), to the SHA of its config and to the
+        profile the config resolver chose. An intake repeated with the same source, change,
+        project and SHA returns the same task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskIntake"
+      responses:
+        "201":
+          description: The task was taken and pinned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "200":
+          description: The same intake was already taken; this is that task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The person who set the label or wrote the command has no right to start tasks in the project (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `precondition_failed`: the SHA is not on a protected branch of the project, the
+            adapter's output does not match its schema, or the source text changed after a person
+            approved it and needs a new approval.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/attempts:
+    post:
+      operationId: createAttempt
+      tags: [Attempts]
+      summary: Start an attempt of one kind, plan, tests or code
+      description: |
+        Before the attempt starts, the core checks the task budget, the team's daily ceiling and
+        the task's progress, and records the attempt in the same transaction. The attempt then
+        runs in a fresh, disposable VM. A call repeated with the same idempotency key, such as a
+        CI job retried after a timeout, returns the same attempt and reserves nothing new.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttemptRequest"
+      responses:
+        "201":
+          description: The attempt was recorded and may start
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "200":
+          description: An attempt with this idempotency key already exists; this is that attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The call comes from a pipeline of a fork (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `precondition_failed`: the task waits for a person or was stopped, the step is out of
+            the order the profile requires, or the spend of a finished attempt of the team is not
+            yet known, so the daily ceiling cannot be checked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            `budget_exceeded`: the task budget or the team's daily ceiling would be passed.
+            `no_progress`: the last attempt repeated the one before it, or a stage used its
+            attempt limit. Either way the task waits for a person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/inputs:
+    servers:
+      - url: http://localhost:7401
+        description: |
+          The inputs server, reachable from the attempt VM only during its preparation phase.
+          Replace with the address where it is installed.
+    get:
+      operationId: getAttemptInputs
+      tags: [Attempts]
+      summary: Give an attempt its inputs, in the preparation phase only
+      description: |
+        The inputs are the code bundle at the base SHA, the brief, the rule packs at their pinned
+        versions, the harness profile and, for an issue, the approved snapshot of its text and
+        attachments. They are given once, and only to the attempt's own identity.
+      security:
+        - attemptToken: []
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      responses:
+        "200":
+          description: The attempt's inputs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptInputs"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The token belongs to another attempt (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The attempt has left its preparation phase, or its inputs were already given (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/artifacts:
+    post:
+      operationId: provideArtifact
+      tags: [People and config]
+      summary: Record an artifact a person brings in place of an attempt
+      description: |
+        A person can bring the artifact of any stage: a plan, tests or code, as content or as a
+        merge request. The core records it as an attempt whose provenance is `human`, set from the
+        identity GitLab reports, and freezes it by its hash. It then passes the same validate and
+        verify steps as an agent's attempt. The same artifact provided again returns the same
+        attempt.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvidedArtifact"
+      responses:
+        "201":
+          description: The artifact was recorded as an attempt with provenance `human`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "200":
+          description: This artifact was already provided; this is its attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The person has no right to start or steer the task (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The task's profile does not expect this stage now, or the stage already has a validated artifact (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/validation:
+    post:
+      operationId: validateAttempt
+      tags: [Attempts]
+      summary: Validate an attempt's patch and report, and sign the verdict
+      description: |
+        The validator takes the patch and the report from the attempt's own CI job artifact, runs
+        plumb's model-free checks, and then the model patch check through sluice's trusted edge.
+        When every check passes, the verdict signer signs a verdict bound to the patch digest and
+        the base SHA. Validating the same patch again returns the same verdict.
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidationRequest"
+      responses:
+        "200":
+          description: Every check passed; the signed verdict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Verdict"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: |
+            `precondition_failed`: the attempt has not finished, or the artifact was not produced
+            by the attempt's own CI job, as that job's identity token proves.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: |
+            The patch is refused and nothing is signed. `protected_path`: it touches a protected
+            path. `patch_refused`: another check refused it; `details` names the check and the
+            reason. A missing or invalid model verdict is a refusal too.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/verification:
+    post:
+      operationId: recordVerification
+      tags: [Attempts]
+      summary: Record the result of the isolated verify run
+      description: |
+        The verify run executes the tests on an isolated runner, including tests the attempt could
+        not read. Its result counts only from that runner's job identity, and only for the patch
+        digest of a signed verdict.
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationResult"
+      responses:
+        "200":
+          description: The result was recorded; the attempt as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The result does not come from the isolated verify runner (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: No signed verdict exists for the patch digest the result names (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/reviews:
+    post:
+      operationId: reviewChange
+      tags: [Review and merge]
+      summary: Ask plumb to review the merge request and record the verdict
+      description: |
+        The core submits the merge request at its head SHA to plumb (`submitReview`) with the spec
+        context the adapter gives, and reads plumb's verdict and its "uncertain" flag from plumb's
+        API (`getReview`), never from a status check or a comment. The core, not plumb, decides
+        the review level. The same head SHA reviewed again returns the same review.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+      responses:
+        "202":
+          description: The review was submitted and plumb has not answered yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "200":
+          description: The review has an outcome, a verdict or no verdict within the configured time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Review"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: The task has no merge request yet, or the head SHA is not the merge request's current head (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/apply:
+    post:
+      operationId: applyAttempt
+      tags: [Review and merge]
+      summary: Push the patch and open or update the merge request
+      description: |
+        Only a patch with a valid signed verdict for its digest and base SHA reaches the
+        bot-applier. It pushes the agent branch, opens or updates the merge request as a draft
+        until verify passes, and cleans the agent's text. The core records which commit the
+        bot-applier made from which verdict. Applying the same verdict again returns the same
+        merge request.
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyRequest"
+      responses:
+        "200":
+          description: The merge request the patch now lives in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeRequestRef"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The task's requester no longer has the role this write needs (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `verdict_missing`: there is no valid signed verdict for this patch digest and base
+            SHA. `precondition_failed`: the task was stopped or waits for a person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/merge:
+    post:
+      operationId: mergeTask
+      tags: [Review and merge]
+      summary: Merge, when the team turned plow merge on
+      description: |
+        By default a person merges. When the team turned plow merge on for the task's profile, the
+        bot-applier merges through the GitLab merge API, pinned to the SHA of the commit it made
+        from the verdict. In shadow mode the core only records whether it would merge.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeDecision"
+      responses:
+        "200":
+          description: The decision, merged or would merge in shadow mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: plow merge is off for this profile or forbidden by the company's bounds, or a person pushed to the source branch (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `precondition_failed`: a merge condition does not hold or cannot be read. Examples: no
+            test or check command, verify not passed, plumb's verdict below the profile's level, a
+            file outside the allowed paths, a change over the size cap, approvals missing or
+            unreadable, or GitLab refused because the source head moved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/merges:
+    post:
+      operationId: reconcileMerge
+      tags: [Review and merge]
+      summary: Compare a merge with the recorded verdict and review
+      description: |
+        The caller names the merge; the core reads the merged head, the approvals and the review
+        threads from GitLab itself. A mismatch calls a person. Reconciling the same merge again
+        returns the same reconciliation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MergeEvent"
+      responses:
+        "200":
+          description: The reconciliation, a match or a mismatch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reconciliation"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: GitLab did not answer, so the merge cannot be compared now; it stays unreconciled and is retried (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/commands:
+    post:
+      operationId: postCommand
+      tags: [People and config]
+      summary: Apply a person's /plow command
+      description: |
+        The caller names the comment; the core reads its author and text from GitLab and checks
+        the author's right for that command. A command never widens an agent's rights.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: The command was applied, or ignored with the reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommandResult"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: |
+            `not_permitted`: the author has no right for this command, such as the requester
+            skipping the review of their own task, or the author is a bot or outside the project.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The command does not apply to the task's current state (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/config/explain:
+    get:
+      operationId: explainConfig
+      tags: [People and config]
+      summary: Show the final config and the layer each value came from
+      parameters:
+        - name: project
+          in: query
+          required: true
+          description: The GitLab project id
+          schema:
+            type: string
+        - name: sha
+          in: query
+          required: false
+          description: The SHA to resolve the config at; the head of the protected default branch when absent
+          schema:
+            type: string
+        - name: profile
+          in: query
+          required: false
+          description: The profile to explain; every matching profile when absent
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The resolved config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigExplanation"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the project (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The config cannot be read at that SHA, or the SHA is not on a protected branch (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks/{taskId}/gate-results:
+    post:
+      operationId: reportGateResult
+      tags: [Review and merge]
+      summary: Record the metrics gate result
+      description: |
+        After a deploy that the team's pipeline runs, the metrics gate reports each query and its
+        value. The core records a fail when any query has no value, whatever outcome the gate
+        reports.
+      parameters:
+        - $ref: "#/components/parameters/TaskId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GateResult"
+      responses:
+        "200":
+          description: The result was recorded; the task as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller is not a job of the project's own pipeline (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The task has no recorded merge to judge (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/gitlab/events:
+    servers:
+      - url: http://localhost:7402
+        description: |
+          The optional daemon, which receives GitLab webhooks. Replace with the address where it
+          is installed.
+    post:
+      operationId: receiveGitlabEvent
+      tags: [Events]
+      summary: Receive a GitLab webhook (merge request, pipeline, comment)
+      description: |
+        The daemon checks the signature over the raw body and the timestamp, stores the delivery
+        by its webhook id, and handles each id once. A delivery already handled is accepted again
+        and not handled twice.
+      security:
+        - webhookSignature: []
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          description: The delivery id; the daemon handles each id once
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          description: When GitLab sent the delivery, in seconds since the epoch
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GitlabEvent"
+      responses:
+        "202":
+          description: Accepted; stored for handling, or already handled
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+
+components:
+  securitySchemes:
+    jobToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        A CI job's OpenID Connect (OIDC) identity token (id_token), a JSON Web Token (JWT) whose
+        audience is plow. The core checks its signature against GitLab's JSON Web Key Set (JWKS),
+        and checks the project id, the protected ref, the pipeline source and the pipeline's
+        top-level config file. A pipeline from a fork is refused. A driver without usable
+        id_tokens calls with a service account token that has no more rights than the steps it
+        calls.
+    personToken:
+      type: http
+      scheme: bearer
+      description: |
+        A person's short-lived token from the platform's OIDC sign-in. It only identifies the
+        person; the core never accepts a personal GitLab token with write rights.
+    attemptToken:
+      type: http
+      scheme: bearer
+      description: |
+        The attempt job's id_token, or a one-time ticket the core issued for a CI without usable
+        id_tokens. It reaches only the attempt's own inputs.
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: webhook-signature
+      description: |
+        GitLab's signature of the delivery: a keyed-hash message authentication code (HMAC) with
+        SHA-256 over the webhook id, the timestamp and the raw body.
+
+  parameters:
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      schema:
+        type: string
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    IdentityInvalid:
+      description: |
+        `identity_invalid`: the call carries no token, its token or signature does not verify, or
+        a webhook's timestamp is outside the allowed window. Nothing is recorded.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      description: |
+        A refusal. The CLI maps it to an exit code: `waitingForPerson` true gives the "waiting for
+        a person" code, any other refusal the "refused" code.
+      required: [code, message, waitingForPerson]
+      properties:
+        code:
+          type: string
+          enum:
+            - identity_invalid
+            - not_permitted
+            - precondition_failed
+            - verdict_missing
+            - budget_exceeded
+            - protected_path
+            - no_progress
+            - patch_refused
+          description: |
+            - `identity_invalid` (401): no token, or a token or signature that does not verify.
+            - `not_permitted` (403): the identity is known and has no right for this call.
+            - `precondition_failed` (409): a precondition of the step does not hold, or the core cannot check it.
+            - `verdict_missing` (409): no valid signed verdict for the patch digest and base SHA.
+            - `budget_exceeded` (422): the task budget or the team's daily ceiling would be passed.
+            - `protected_path` (422): the patch touches a protected path.
+            - `no_progress` (422): the attempt repeated the one before it, or a stage used its limit.
+            - `patch_refused` (422): another validate check refused the patch.
+        message:
+          type: string
+          description: What was refused and why, for a person
+        waitingForPerson:
+          type: boolean
+          description: True when the task now waits for a person, and the driver should stop calling steps for it
+        details:
+          type: array
+          description: For a refused patch, one entry per check that refused it
+          items:
+            type: object
+            required: [check, reason]
+            properties:
+              check:
+                type: string
+                description: The check, for example `protected-paths`, `secrets` or `model-patch-check`
+              path:
+                type: string
+              reason:
+                type: string
+
+    SourceKind:
+      type: string
+      enum: [loam, openspec, kiro, speckit, issue, cli]
+      description: |
+        Where the task comes from. `cli` is a task a person submits from the CLI; it follows the
+        same rules as an issue.
+
+    TaskIntake:
+      type: object
+      required: [source, change, project, sha]
+      properties:
+        source:
+          $ref: "#/components/schemas/SourceKind"
+        change:
+          type: string
+          description: The change in the source, for example a loam feature id, an OpenSpec change id or an issue number
+        project:
+          type: string
+          description: The GitLab project id of the target repository
+        sha:
+          type: string
+          description: The base SHA, which must be on a protected branch of the project
+        units:
+          type: array
+          description: Unit ids to take; every ready unit of the change when absent
+          items:
+            type: string
+
+    Unit:
+      type: object
+      required: [id, number, textHash, state]
+      properties:
+        id:
+          type: string
+        number:
+          type: string
+          description: The unit's number in its source
+        textHash:
+          type: string
+          description: The hash of the unit's text without its checkbox state
+        acceptance:
+          type: array
+          description: The unit's acceptance criteria, as the adapter read them
+          items:
+            type: string
+        assignee:
+          type: string
+          enum: [agent, person]
+        state:
+          type: string
+          enum: [open, in_progress, done, stale]
+
+    Budget:
+      type: object
+      required: [limit, spent, remaining]
+      description: Amounts in the team's budget unit
+      properties:
+        limit:
+          type: number
+        spent:
+          type: number
+        remaining:
+          type: number
+
+    Task:
+      type: object
+      required: [id, state, source, change, project, baseSha, configSha, profile, units, budget]
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+          enum: [open, waiting_for_person, stopped, done]
+        source:
+          $ref: "#/components/schemas/SourceKind"
+        change:
+          type: string
+        project:
+          type: string
+        baseSha:
+          type: string
+        configSha:
+          type: string
+        profile:
+          type: string
+        sourceTextHash:
+          type: string
+          description: The hash of the approved text of an issue or a plan
+        requestedBy:
+          type: array
+          description: The people who requested the task; none of them may approve its merge request
+          items:
+            type: string
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        budget:
+          $ref: "#/components/schemas/Budget"
+        mergeRequest:
+          $ref: "#/components/schemas/MergeRequestRef"
+        waitingFor:
+          type: object
+          description: Present while the task waits for a person
+          properties:
+            kind:
+              type: string
+              description: The kind of block, for example budget, no_progress, protected_path or gate_failed
+            reason:
+              type: string
+        gate:
+          type: string
+          enum: [not_run, passed, failed]
+
+    AttemptRequest:
+      type: object
+      required: [kind, units]
+      properties:
+        kind:
+          type: string
+          enum: [plan, tests, code]
+        units:
+          type: array
+          items:
+            type: string
+        idempotencyKey:
+          type: string
+          description: The same key returns the same attempt; a CI driver passes its job id
+
+    Artifact:
+      type: object
+      properties:
+        patchDigest:
+          type: string
+          description: The SHA-256 digest of the patch
+        reportDigest:
+          type: string
+
+    Attempt:
+      type: object
+      required: [id, taskId, kind, provenance, state, baseSha]
+      properties:
+        id:
+          type: string
+        taskId:
+          type: string
+        kind:
+          type: string
+          enum: [plan, tests, code]
+        provenance:
+          type: string
+          enum: [agent, human, tool]
+          description: Set by the core from the caller's identity, never from the artifact's content
+        state:
+          type: string
+          enum: [preparing, running, finished, validated, refused, verified, applied]
+        baseSha:
+          type: string
+        units:
+          type: array
+          items:
+            type: string
+        keyBudget:
+          type: number
+          description: The attempt key's budget, the smaller of the per-attempt limit and the task's remainder
+        deadline:
+          type: string
+          format: date-time
+        artifact:
+          $ref: "#/components/schemas/Artifact"
+        fingerprint:
+          type: string
+          description: The progress fingerprint, from the patch hash, the failing tests and the unit steps
+        verification:
+          type: string
+          enum: [not_run, passed, failed, needs_person]
+
+    AttemptInputs:
+      type: object
+      required: [attemptId, baseSha, bundle, brief, rulePacks, profile]
+      properties:
+        attemptId:
+          type: string
+        baseSha:
+          type: string
+        bundle:
+          $ref: "#/components/schemas/FileRef"
+        brief:
+          $ref: "#/components/schemas/FileRef"
+        rulePacks:
+          type: array
+          items:
+            type: object
+            required: [name, version]
+            properties:
+              name:
+                type: string
+              version:
+                type: string
+        profile:
+          type: object
+          description: The harness profile
+          properties:
+            harness:
+              type: string
+            model:
+              type: string
+            stepLimit:
+              type: integer
+        sourceSnapshot:
+          $ref: "#/components/schemas/FileRef"
+
+    FileRef:
+      type: object
+      required: [digest, size]
+      properties:
+        digest:
+          type: string
+        size:
+          type: integer
+        href:
+          type: string
+          description: A path on the inputs server to download the file from
+
+    ProvidedArtifact:
+      type: object
+      required: [stage, units]
+      properties:
+        stage:
+          type: string
+          enum: [plan, tests, code]
+        units:
+          type: array
+          items:
+            type: string
+        content:
+          type: string
+          description: The plan text or the patch; absent when a merge request carries the artifact
+        mergeRequest:
+          type: integer
+          description: The merge request number, when the person brings the artifact as a merge request
+
+    ValidationRequest:
+      type: object
+      required: [job]
+      properties:
+        job:
+          type: string
+          description: The CI job whose artifact holds the patch and the report; for a provided artifact, its attempt id
+
+    Verdict:
+      type: object
+      required: [id, attemptId, patchDigest, baseSha, checks, signature, keyId]
+      properties:
+        id:
+          type: string
+        attemptId:
+          type: string
+        patchDigest:
+          type: string
+        baseSha:
+          type: string
+        checks:
+          type: array
+          items:
+            type: object
+            required: [check, result]
+            properties:
+              check:
+                type: string
+              result:
+                type: string
+                enum: [passed]
+        signature:
+          type: string
+        keyId:
+          type: string
+        signedAt:
+          type: string
+          format: date-time
+
+    VerificationResult:
+      type: object
+      required: [patchDigest, outcome, job]
+      properties:
+        patchDigest:
+          type: string
+        outcome:
+          type: string
+          enum: [passed, failed, no_runnable_tests]
+        job:
+          type: string
+          description: The verify runner's job id
+        reportDigest:
+          type: string
+
+    ReviewRequest:
+      type: object
+      required: [mergeRequest, headSha]
+      properties:
+        mergeRequest:
+          type: integer
+        headSha:
+          type: string
+
+    Review:
+      type: object
+      required: [id, taskId, headSha, status, level]
+      properties:
+        id:
+          type: string
+        taskId:
+          type: string
+        headSha:
+          type: string
+        plumbReview:
+          type: string
+          description: The id plumb's `submitReview` returned
+        status:
+          type: string
+          enum: [pending, completed, no_verdict, held]
+          description: "`held` means plumb is unavailable and the review waits until it answers"
+        verdict:
+          type: string
+          description: plumb's verdict, as `getReview` returned it
+        uncertain:
+          type: boolean
+          description: plumb's "uncertain" flag
+        level:
+          type: integer
+          minimum: 0
+          maximum: 2
+          description: The review level plow decided
+        reasons:
+          type: array
+          items:
+            type: string
+
+    ApplyRequest:
+      type: object
+      required: [verdict]
+      properties:
+        verdict:
+          type: string
+          description: The id of the signed verdict for the patch
+
+    MergeRequestRef:
+      type: object
+      required: [project, mergeRequest, sourceBranch, commitSha, draft]
+      properties:
+        project:
+          type: string
+        mergeRequest:
+          type: integer
+        sourceBranch:
+          type: string
+        commitSha:
+          type: string
+          description: The commit the bot-applier made from the verdict's patch
+        draft:
+          type: boolean
+
+    MergeDecision:
+      type: object
+      required: [mergeRequest]
+      properties:
+        mergeRequest:
+          type: integer
+
+    MergeResult:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [merged, would_merge]
+        mergeCommitSha:
+          type: string
+        shadow:
+          type: boolean
+
+    MergeEvent:
+      type: object
+      required: [project, mergeRequest]
+      description: Names the merge only; the core reads everything else from GitLab
+      properties:
+        project:
+          type: string
+        mergeRequest:
+          type: integer
+
+    Reconciliation:
+      type: object
+      required: [id, project, mergeRequest, outcome]
+      properties:
+        id:
+          type: string
+        project:
+          type: string
+        mergeRequest:
+          type: integer
+        outcome:
+          type: string
+          enum: [match, mismatch]
+        mismatches:
+          type: array
+          items:
+            type: object
+            required: [rule, detail]
+            properties:
+              rule:
+                type: string
+              detail:
+                type: string
+        issue:
+          type: integer
+          description: The issue opened for a mismatch
+
+    Command:
+      type: object
+      required: [project, note]
+      description: Names the comment only; the core reads its author and text from GitLab
+      properties:
+        project:
+          type: string
+        note:
+          type: integer
+          description: The GitLab comment id
+
+    CommandResult:
+      type: object
+      required: [command, outcome]
+      properties:
+        command:
+          type: string
+          description: The command as parsed, for example `review skip` or `budget`
+        outcome:
+          type: string
+          enum: [applied, ignored]
+        reason:
+          type: string
+
+    ConfigValue:
+      type: object
+      required: [key, value, layer]
+      properties:
+        key:
+          type: string
+        value:
+          description: The final value
+        layer:
+          type: string
+          enum: [invariant, company, group, repository, profile, waiver]
+        bound:
+          description: The company's bound, for a bounded setting
+        note:
+          type: string
+          description: For example, that a looser team value lost to the company's bound
+
+    ConfigExplanation:
+      type: object
+      required: [project, sha, values]
+      properties:
+        project:
+          type: string
+        sha:
+          type: string
+        profile:
+          type: string
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConfigValue"
+        waivers:
+          type: array
+          items:
+            type: object
+            required: [id, expires, reason]
+            properties:
+              id:
+                type: string
+              expires:
+                type: string
+                format: date
+              reason:
+                type: string
+
+    GateResult:
+      type: object
+      required: [queries, outcome]
+      properties:
+        queries:
+          type: array
+          items:
+            type: object
+            required: [name, query]
+            properties:
+              name:
+                type: string
+              query:
+                type: string
+                description: The Prometheus Query Language (PromQL) query
+              value:
+                type: [number, "null"]
+                description: Null when the query returned no value
+              threshold:
+                type: number
+        outcome:
+          type: string
+          enum: [passed, failed]
+          description: The gate's own outcome; the core records a fail whenever a value is null
+
+    GitlabEvent:
+      type: object
+      description: The GitLab webhook body for a merge request, pipeline or comment event, as GitLab sends it
+      required: [object_kind]
+      properties:
+        object_kind:
+          type: string
+          enum: [merge_request, pipeline, note]
+      additionalProperties: true

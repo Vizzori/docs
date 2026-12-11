@@ -1,0 +1,194 @@
+---
+feature: FEAT-0
+title: Founding the product family
+status: proposed
+owner: ybotok
+---
+
+# Founding the product family
+
+## Why
+
+Teams want artificial intelligence (AI) coding agents to take on routine work inside their own GitLab continuous integration
+(CI): one unit of a feature, a failing test, a dependency bump. They want a merge request a person
+can review at the end. Running an agent that way today means handing it what it should never hold.
+
+- **Keys and write rights.** An agent's command-line tool (CLI) expects a model provider key in its
+  environment, and a CI job usually carries a token that can push. The agent reads text it did not
+  write: the repository, issues, dependency code. Any of that text can carry instructions. If the
+  environment holds a key or a write token, a crafted text can use it.
+- **Checks that run too late.** A patch that edits the CI configuration, weakens the test that
+  judges it, or hides an instruction in invisible characters does its harm when it is pushed,
+  before any person reviews it.
+- **Money with no natural stop.** An agent loop spends tokens until something stops it. A budget on
+  a key is not a budget on a task, and an outage of whatever counts the money must not turn into
+  unlimited spending.
+- **One process for everyone.** Teams work differently: tests first with a gate, code first and tests after,
+  or code and tests in two pipelines. A few keep their requirements in loam; many use OpenSpec,
+  Kiro, Spec Kit or a plain issue. A tool that fixes one order or one spec format fits only its
+  authors.
+- **A gateway in the chain of trust.** Whatever holds the provider keys and counts the money is as
+  sensitive as an identity provider. A large general-purpose gateway brings its upstream's code and
+  release lines into that chain.
+
+The family answers each of these with a product that also works on its own. **loam** keeps the
+design as checked plain files. **plumb** judges one change, from a person or an agent. **sluice**
+holds the model keys and the budgets. **plow** carries a task from its spec to a merge request,
+while the agent only proposes a patch: the key is added outside the agent's virtual machine (VM),
+the patch is checked before any push, only a bot writes to GitLab, and people approve. All four
+together are "the conveyor".
+
+This feature founds that family in this docs repo. It brings in sluice and plow, places the systems
+around them, and records the decisions and obligations that hold the four products together.
+
+## Scope
+
+What this feature does:
+
+- **Introduces sluice**, the narrow model gateway: the attempt edge, the trusted edge, the key
+  broker, the core, the budget store and the mock provider. Its requirements and contract are in
+  [specs/sluice/](specs/sluice/).
+- **Introduces plow**, which carries a task to a merge request. Its sealed core is the core service, the journal, the config
+  resolver, the inputs server, the validator, the verdict signer, the bot-applier and the
+  post-merge reconciler. Its parts without rights are the client, the agent image and the metrics
+  gate. Requirements and contract are in [specs/plow/](specs/plow/).
+- **Places the systems outside the family** that plow and sluice reach: GitLab, the package mirror,
+  the metrics backend, the secret manager, the team CI that drives plow, and the developer.
+- **Draws plumb's place in the family** at the product level only, co-tagged with FEAT-1
+  ([decision 0003](adrs/0003-plumb-placed-by-two-features.md)).
+- **Adds one architecture requirement to loam**: other products run it as a read-only process and
+  read its JavaScript Object Notation (JSON) envelope ([specs/loam/](specs/loam/)). loam's own baseline is adopted from its code
+  separately, as a draft, under `services/loam/`.
+- **Records the family's decisions**: fourteen system decisions in `architecture/adrs/`, seven
+  obligations in `architecture/obligations.yaml`, and eight fleet flows in [usecases/](usecases/),
+  each applying one obligation.
+
+What it deliberately leaves to FEAT-1: plumb's interior, its stores, and its review contract
+(`submitReview`, `getReview`), which this feature only calls. FEAT-1's requirements stay exactly as
+plumb's owner wrote them. Every place where they differ from the family design is an open question
+below, never an edit to FEAT-1.
+
+What it leaves to later plumb features: the model-free checks as a library, the spec-source
+adapters, plumb's CLI and CI component, and review levels 1 and 2 (OQ-2, OQ-4, OQ-5).
+
+Out of scope altogether:
+
+- how a platform deploys the family: runner pools, the VM isolation technology, network policy;
+- the company's config repository and the trusted project, which users create from plow templates;
+- the learning loop around review: review sets (all findings on one merge request head, answered by one fix attempt) and rules learned from rejected findings, beyond what FEAT-1 designs inside plumb;
+- the agent harness registry and each harness adapter in detail (a harness is the agent's command-line tool an attempt runs, such as OpenCode, Claude Code or Codex);
+- a GitHub platform adapter; plow targets GitLab first;
+- using this docs repo as plow's own task source.
+
+## How to read this feature
+
+Start with the picture: the `feat_0` view in [delta.likec4](delta.likec4) shows who talks to whom
+across the family, `feat_0_sluice` and `feat_0_plow` show the inside of the two new products, and
+`feat_0_sealed_core` shows the parts of plow that hold rights and every system they reach.
+Then read the decisions, [0001](../../architecture/adrs/0001-five-repositories.md) first, and the
+seven obligations they ground. Then each product: [specs/sluice/spec.md](specs/sluice/spec.md) and
+[specs/plow/spec.md](specs/plow/spec.md) say what each promises a caller, the `openapi.yaml` beside
+each is the contract, and each `arch.spec.md` says how the obligations are kept. The eight flows in
+[usecases/](usecases/) walk one obligation each across the products; the flows under
+`specs/<product>/usecases/` walk inside one product.
+
+## Business requirements and what keeps them
+
+| Business requirement | Kept by | Where |
+|---|---|---|
+| An agent never holds a model key or a write right | PLOW-ATTEMPT, PLOW-ARCH-NO-KEY-IN-VM, SLUICE-ATTEMPT-KEY, SLUICE-ARCH-KEY-AT-EDGE, SLUICE-ARCH-KEYS-IN-CORE, `flow_attempt` | [plow](specs/plow/arch.spec.md), [sluice](specs/sluice/arch.spec.md), [attempt.likec4](usecases/attempt.likec4) |
+| Nothing reaches a code project unchecked | PLOW-VALIDATE, PLOW-APPLY, PLOW-ARCH-VERDICT-BEFORE-PUSH, PLOW-ARCH-PROTECTED-PATHS, `flow_validate_and_apply`, `flow_protected_path_refused` | [plow](specs/plow/spec.md), [validate-and-apply.likec4](usecases/validate-and-apply.likec4), [protected-path-refused.likec4](usecases/protected-path-refused.likec4) |
+| One writer to code projects, and plow never approves | PLOW-ARCH-SINGLE-WRITER, PLOW-ARCH-NO-APPROVAL, PLOW-MERGE, `flow_bot_writes`, `flow_merge` | [plow](specs/plow/arch.spec.md), [bot-writes.likec4](usecases/bot-writes.likec4), [merge.likec4](usecases/merge.likec4) |
+| Spending stops before the money runs out, and never passes by default | PLOW-BUDGETS, PLOW-NO-PROGRESS, SLUICE-BUDGET-REFUSAL, SLUICE-ATTEMPT-SPEND, SLUICE-REVOKE, SLUICE-ARCH-RESERVE-FIRST, SLUICE-ARCH-METERING, `flow_budget` | [sluice](specs/sluice/spec.md), [plow](specs/plow/spec.md), [budget.likec4](usecases/budget.likec4) |
+| Any agent tool works through the gateway unchanged | SLUICE-PASS-THROUGH, SLUICE-REQUEST-CHECKS, SLUICE-TOKEN-COUNT, SLUICE-MODEL-LIST | [sluice](specs/sluice/spec.md) |
+| Each team runs its own process, and a person can do any stage | PLOW-STEPS-CLI, PLOW-PROVIDE, PLOW-CONFIG-EXPLAIN, PLOW-COMMANDS, PLOW-EVENTS, PLOW-ARCH-DRIVER | [plow](specs/plow/spec.md) |
+| plow works without loam, and a task cannot change what judges it | PLOW-INTAKE, PLOW-ARCH-READ-FROM-BASE, LOAM-ARCH-RUN-AS-PROCESS, `flow_task_from_source` | [plow](specs/plow/arch.spec.md), [loam](specs/loam/), [task-from-source.likec4](usecases/task-from-source.likec4) |
+| Every change is reviewed, and a missing review never looks clean | PLOW-REVIEW, PLOW-ARCH-PLUMB-INTEGRATOR, SLUICE-ARCH-TRUSTED-EDGE, `flow_review` | [plow](specs/plow/spec.md), [review.likec4](usecases/review.likec4) |
+| A merge that bypassed the record calls a person | PLOW-RECONCILE, PLOW-ARCH-RECONCILE, `flow_merge` | [plow](specs/plow/spec.md), [merge.likec4](usecases/merge.likec4) |
+| Every step is on record, and verification is its own step | PLOW-VERIFY, PLOW-ARCH-JOURNAL | [plow](specs/plow/arch.spec.md) |
+| A deploy whose metrics are missing is not healthy | PLOW-GATE, PLOW-ARCH-GATE | [plow](specs/plow/spec.md) |
+| The trusted parts cannot be changed or reached from the untrusted ones | PLOW-ARCH-SEALED-CORE, SLUICE-TEAMS, SLUICE-TICKETS, SLUICE-ARCH-BROKER, SLUICE-ARCH-ADMIN-LISTENER | [plow](specs/plow/arch.spec.md), [sluice](specs/sluice/arch.spec.md) |
+| No lock-in to one gateway | PLOW-ARCH-GATEWAY-ADAPTER, [decision 0007](../../architecture/adrs/0007-own-narrow-gateway.md) | [plow](specs/plow/arch.spec.md) |
+| Four products released apart and proven together | PLOW-ARCH-VERSION-SET, SLUICE-ARCH-MOCK | [plow](specs/plow/arch.spec.md), [sluice](specs/sluice/arch.spec.md) |
+
+## Decisions
+
+The system decisions are meant to outlive this feature, so they live in `architecture/adrs/`:
+
+| # | Decision |
+|---|---|
+| [0001](../../architecture/adrs/0001-five-repositories.md) | Five repositories; trust boundaries go inside a repository |
+| [0002](../../architecture/adrs/0002-sluice-is-its-own-product.md) | sluice is its own product; plow's core holds no provider key |
+| [0003](../../architecture/adrs/0003-plow-core-sealed.md) | plow's core is sealed inside its monorepo |
+| [0004](../../architecture/adrs/0004-driver-sets-step-order.md) | The driver sets the order of steps; the core and sluice are passive |
+| [0005](../../architecture/adrs/0005-merge-is-configurable.md) | Merge is configurable; plow never approves |
+| [0006](../../architecture/adrs/0006-plow-works-without-loam.md) | plow works without loam; the spec-source adapters live in plumb |
+| [0007](../../architecture/adrs/0007-own-narrow-gateway.md) | Our own narrow gateway; LiteLLM only as a pilot bridge |
+| [0008](../../architecture/adrs/0008-attempt-in-disposable-vm.md) | Each attempt runs in a disposable VM with no key |
+| [0009](../../architecture/adrs/0009-validate-before-push.md) | A patch is validated before any push |
+| [0010](../../architecture/adrs/0010-version-set.md) | One version set for the whole family |
+| [0011](../../architecture/adrs/0011-fail-closed.md) | Every gate fails closed |
+| [0012](../../architecture/adrs/0012-single-writer.md) | One writer to target projects |
+| [0013](../../architecture/adrs/0013-read-from-base.md) | Config and specs are read at the pinned base |
+| [0014](../../architecture/adrs/0014-dependency-direction.md) | Which product may depend on which |
+
+Three decisions are only about how this feature draws, and stay with it:
+[0001 parts as containers](adrs/0001-parts-as-containers.md),
+[0002 process and library edges](adrs/0002-process-and-library-edges.md) and
+[0003 plumb placed by two features](adrs/0003-plumb-placed-by-two-features.md).
+
+The obligations, each tagged in [delta.likec4](delta.likec4) and applied by one fleet flow:
+
+| Obligation | Decision | Fleet flow |
+|---|---|---|
+| `no-key-in-vm` | [0008](../../architecture/adrs/0008-attempt-in-disposable-vm.md) | `flow_attempt` |
+| `fail-closed` | [0011](../../architecture/adrs/0011-fail-closed.md) | `flow_review`, `flow_budget` |
+| `single-writer` | [0012](../../architecture/adrs/0012-single-writer.md) | `flow_bot_writes` |
+| `verdict-before-push` | [0009](../../architecture/adrs/0009-validate-before-push.md) | `flow_validate_and_apply` |
+| `protected-paths` | [0009](../../architecture/adrs/0009-validate-before-push.md) | `flow_protected_path_refused` |
+| `read-from-base` | [0013](../../architecture/adrs/0013-read-from-base.md) | `flow_task_from_source` |
+| `no-approval` | [0005](../../architecture/adrs/0005-merge-is-configurable.md) | `flow_merge` |
+
+The words this feature brings are defined in [glossary/](glossary/), starting with
+[attempt](glossary/attempt.md), [task](glossary/task.md) and [step](glossary/step.md).
+
+## Open questions
+
+FEAT-1's requirements stay as plumb's owner wrote them. Every conflict with the newer family design
+is recorded here. The others are questions that the family, sluice, plow and loam documents leave
+open. Each row states the default that is built if nobody answers it.
+
+| ID | Question | Blocks | Owner | Current default |
+|---|---|---|---|---|
+| OQ-1 | FEAT-1 gives plumb a model gateway of its own whose provider adapters hold the credentials (FEAT-1's Q16, MODEL-CHOICE, ARCH-SINGLE-EGRESS). The family keeps every provider key in sluice's core, and plumb calls sluice's trusted edge. Which holds? | the meaning of plumb → sluice; FEAT-1's Model gateway context | plumb owner | plumb's gateway names sluice's trusted edge as its connection-profile endpoint, with a short-lived sluice key as the secret; FEAT-1 unchanged |
+| OQ-2 | FEAT-1 draws plumb as one daemon with an application programming interface (API). The family also ships plumb as an npm CLI, a CI component and a library. Both? | the library edge plow → plumb | plumb owner | both: FEAT-1's review service, plus a library and CLI that a later plumb feature introduces |
+| OQ-3 | FEAT-1 says plumb fetches nothing and follows no link. In the family, plumb's loam adapter runs loam. Where does the adapter run? | plumb → loam; `flow_review` | plumb owner | in the integrator's process (plow, or the plumb CLI in a team pipeline); the review service still fetches nothing |
+| OQ-4 | The model-free checks (patch schema, `git apply --check`, limits, protected paths, hidden Unicode, secrets and personal data, test weakening) and the spec-source adapters are absent from FEAT-1. FEAT-1 goes further: it puts reading specification tools out of plumb's scope, as the integrator's job, and says plumb never blocks anything. [Decision 0006](../../architecture/adrs/0006-plow-works-without-loam.md) puts the adapters in plumb, and plow's validate step refuses a patch on these checks. Which holds? | the validator's library call, plow → plumb; the spec-source adapters | plumb owner | a later plumb feature adds both to plumb's library, which runs in the integrator's process; FEAT-1's review service still reads no specification tool, and the refusal is plow's validator's, never plumb's |
+| OQ-5 | plumb's review levels 0 to 2 (level 0: a cheap-model review by plumb through the trusted edge; levels 1 and 2: a harness in a VM at plumb's request) differ from FEAT-1's triage-and-depth model. How do they map? | [review level](glossary/review-level.md), PLOW-REVIEW | plumb owner | level 0 is FEAT-1's normal depth; levels 1 and 2 are its escalation |
+| OQ-6 | plumb run from a team pipeline without plow cannot reach the trusted edge, which only plow's core and the trusted project reach. What does it call? | plumb without plow | plumb owner, sluice owner | from the trusted project, the trusted edge; from a team pipeline, a short-lived key obtained the way an attempt gets one (the key broker checks the job's OpenID Connect (OIDC) identity token, its id_token, and reserves the key's budget from the team's budget), with an advisory result that is never a validate verdict. sluice's claim policy (SLUICE-ARCH-BROKER) admits only jobs of an attempts project on the agent runner pool today, so this path needs a policy of its own |
+| OQ-7 | Which product owns the model patch check? | plow's validator → sluice's trusted edge | family owner | plow's validator, through the trusted edge |
+| OQ-8 | Archive order: FEAT-0 calls FEAT-1's `submitReview` and `getReview`, and co-tags `svc_plumb`. | archiving FEAT-0 | family owner | FEAT-1 first ([decision 0003](adrs/0003-plumb-placed-by-two-features.md)) |
+| OQ-9 | How is a one-time ticket minted and checked: registered through sluice's admin API, or signed by plow with a key sluice trusts? | `createTicket`, SLUICE-TICKETS | sluice owner | registered through `createTicket` |
+| OQ-10 | Who receives GitLab webhooks, and how does reconciliation run without the daemon? | `receiveGitlabEvent`, `reconcileMerge` | plow owner | the daemon receives them; `reconcileMerge` is also a step the team pipeline calls after a merge |
+| OQ-11 | Do `/plow` commands work without the daemon? | PLOW-COMMANDS | plow owner | no; they need the daemon |
+| OQ-12 | Which request formats does plumb send through sluice? | plumb → sluice operations | plumb owner | Anthropic Messages is drawn; the other two formats are allowed by the same contract |
+| OQ-13 | What exactly is the top-level field allowlist for each request format, and the cap on output tokens (`max_tokens`)? | SLUICE-REQUEST-CHECKS | sluice owner | the fields each vendor documents for text and tool use, minus server-side tools |
+| OQ-14 | What thresholds must sluice's canary meet before the LiteLLM bridge is switched off: the gap between metered spend and the provider's billing per team and day, a key's overspend at its budget under parallel requests, and the added latency? | [decision 0007](../../architecture/adrs/0007-own-narrow-gateway.md) | family owner | the bridge is switched off once one team has run on sluice through a canary with daily billing reconciliation inside the thresholds and the other teams have moved; the thresholds are recorded before work on sluice starts |
+| OQ-15 | Are agent transcripts a third artifact out of the VM, with a schema and a size limit, or not kept? | [decision 0008](../../architecture/adrs/0008-attempt-in-disposable-vm.md) | plow owner | not kept: two channels only |
+| OQ-16 | Does plow ever open a revert merge request itself, after a reconcile mismatch or a failed metrics gate? The design notes have the bot-applier open one (which a person merges) when a merge by plow disagrees with its record. PLOW-RECONCILE pauses plow merge for the team, opens an issue and calls a person, and reverts nothing; PLOW-GATE marks the task as waiting for a person. | PLOW-RECONCILE, PLOW-GATE | plow owner | no; a person decides, and plow opens no revert merge request |
+| OQ-17 | On the id_token path, how does sluice tie an attempt key to plow's record of the attempt? The key broker is meant to check the pipeline and job against that record, and plow wants the key's budget to be the lower of the attempt limit and what is left of the task's budget, but sluice cannot see plow's record and no operation registers an attempt. | SLUICE-ATTEMPT-KEY, SLUICE-ARCH-BROKER, PLOW-BUDGETS; the `attemptId` of `getAttemptSpend` and `revokeAttemptKey` | sluice owner, plow owner | the decided rule stands ([decision 0008](../../architecture/adrs/0008-attempt-in-disposable-vm.md), PLOW-BUDGETS): the key's budget is the smaller of the attempt limit and what is left of the task's budget, so plow registers every attempt with that budget, through `createTicket` or a new admin operation, before the job exchanges its id_token. Until that operation exists, SLUICE-ATTEMPT-KEY binds the key to the CI job, uses the job id as `attemptId` and the team's `limits.attemptBudget` as the budget, which can be more than the task has left |
+| OQ-18 | Which team pays for a request through the trusted edge, and may any trusted certificate name any team? | SLUICE-ARCH-TRUSTED-EDGE, the `Sluice-Team` header | sluice owner | the caller names the team in `Sluice-Team`; a certificate issued to plow's core or to the trusted project may name any team |
+| OQ-19 | When a client cuts a stream off, does sluice settle it by reading the provider's stream to its usage or by cancelling it, for each provider, and what does such a request cost until that is measured? | SLUICE-ARCH-RESERVE-FIRST, SLUICE-ARCH-METERING | sluice owner | the request stays reserved until it is settled or swept, and the record never shows less than was metered |
+| OQ-20 | Does `revokeAttemptKey` close a stream that is still in flight, or let it finish? | SLUICE-REVOKE | sluice owner, plow owner | close it, and charge what was metered |
+| OQ-21 | How long does an unused one-time ticket live, and how long does the key it buys live? | SLUICE-TICKETS, `TicketRequest` | sluice owner | an unused ticket expires after 300 seconds by default and 900 at most; the key lives for `keyTimeToLive`, which plow sets to the attempt's timeout |
+| OQ-22 | Do token counting (`count_tokens`) and the model list (`/v1/models`) stay open for a key whose budget is spent? | SLUICE-TOKEN-COUNT, SLUICE-MODEL-LIST | sluice owner | yes, because both are free; they are refused only for an invalid key, the rate limit (token counting only) or a budget store that is down |
+| OQ-23 | sluice has users without plow ([decision 0002](../../architecture/adrs/0002-sluice-is-its-own-product.md)), but teams change only through the admin API, and its listener accepts only plow's admin client certificate. Who sets up teams, tickets and revocations where sluice runs without plow? | SLUICE-TEAMS, SLUICE-ARCH-ADMIN-LISTENER | sluice owner | as written: only plow's admin client; a deployment without plow has no admin client yet |
+| OQ-24 | What are the numeric exit codes of the steps CLI for done, refused, waiting for a person and core unreachable? | PLOW-STEPS-CLI | plow owner | four distinct codes, published in the core's steps-protocol schema; the numbers are fixed at the first release and then change only as an API change |
+| OQ-25 | Several values the requirements use have no product default: the review time after a green pipeline, the daily cap per team on "no verdict" escalations, the budget above which a team lead must approve, the attempts allowed per stage, the rounds allowed to fix a failed CI pipeline, and the webhook timestamp window. | PLOW-REVIEW, PLOW-COMMANDS, PLOW-NO-PROGRESS, PLOW-EVENTS | plow owner | each is set per profile in the config, with no product default |
+| OQ-26 | Should the edge from plow's validator to sluice carry the operation `createMessage`, so that plow's own validate flow can draw the model patch check as a hop? | `uc_plow_validate_apply`; the edge `svc_plow.validator -> svc_sluice` | family owner | no operation on that edge; the fleet flow `flow_validate_and_apply` draws the check as `createMessage`, and plow's own flow names it in the signer hop's title |
+| OQ-27 | Which loam commands does plumb's loam adapter run? loam's tests pin only `status`, `tasks` and `validate` as writing nothing; `show`, `context` and `delta` write nothing by a reading of the code, but no test pins them. | LOAM-ARCH-RUN-AS-PROCESS | plumb owner, loam owner | any read command; loam promises only the three that tests pin |
+| OQ-28 | Does plumb's loam adapter refuse an envelope whose `version` is not the loam version the version set pins? | LOAM-ARCH-RUN-AS-PROCESS, [decision 0010](../../architecture/adrs/0010-version-set.md) | plow owner | the envelope carries `version`, and nothing yet says the adapter checks it |
+| OQ-29 | Should loam's no-network promise say what holds in a partial clone, where a local `git show` can fetch from the remote? | LOAM-ARCH-NO-NETWORK in `services/loam/arch.spec.md` | loam owner | loam opens no connection itself; what git does is outside it |
+| OQ-30 | plow reads "plumb's verdict" and its "uncertain" flag from `getReview`, but FEAT-1's `ReviewResult` carries a status, findings and a depth decision (`level`, `audit`, `confidence`), and neither a verdict nor a flag. What does plow read as each? | PLOW-REVIEW, PLOW-ARCH-PLUMB-INTEGRATOR, `flow_review` | plumb owner, plow owner | the verdict is a `completed` result with its findings; the flag is a depth decision whose `audit` is `suggested` or `recommended`, or whose `confidence` is below the profile's threshold; FEAT-1 unchanged |
+| OQ-31 | PLOW-ATTEMPT gives an attempt its inputs only once, so the inputs server must record the handover, but its edge to the journal is `reads` and no part draws that write. Which part records it? | PLOW-ATTEMPT, `getAttemptInputs` | plow owner | the inputs server records the handover in the journal in the transaction that reads it; its edge to the journal becomes `readsWrites` |
+| OQ-32 | FEAT-1 leaves plumb's implementation language open (its Q14: TypeScript on Node.js, or Java). The family has plow, a pnpm monorepo, call plumb's model-free checks and spec-source adapters in process, as a library. Which language does plumb's library ship in? | the library edge plow → plumb; [decision 0014](../../architecture/adrs/0014-dependency-direction.md) | plumb owner | TypeScript on Node.js, FEAT-1's own default, so that plow can load the library in its own process |

@@ -1,0 +1,57 @@
+# The family's architectural obligations: rules decided once and applied where
+# they are tagged. Each decision is written in the ADR its `adr:` names; a
+# `#obl-<id>` tag on an element or an edge says WHERE it holds; and a `Covers:`
+# line in the owning product's arch.spec.md says it is met, with a scenario.
+#
+# The seven tags are declared in architecture/landscape.likec4. Until FEAT-0 is
+# archived they are carried only by its delta and its fleet flows, so
+# `obligation.unapplied` warns for each one: expected.
+#
+# An id is its own tag suffix: letters, digits, `_` and `-` only. An `adr:` path
+# is relative to the docs repo root and must exist (`obligation.adr-missing`).
+obligations:
+  no-key-in-vm:
+    description: >-
+      No model provider key, no sluice key and no GitLab write credential is
+      ever inside an attempt's virtual machine (VM). sluice's attempt edge adds
+      the attempt's key to each model request outside the VM, and the VM has no
+      GitLab access at all.
+    adr: architecture/adrs/0008-attempt-in-disposable-vm.md
+  fail-closed:
+    description: >-
+      When a check, a budget reservation, a record or a metric cannot be done,
+      the step refuses. Nothing passes by default: a budget store that is down
+      refuses the request, a step the journal cannot record fails, a missing
+      verdict stops apply, and a missing metric fails the metrics gate.
+    adr: architecture/adrs/0011-fail-closed.md
+  single-writer:
+    description: >-
+      plow's bot-applier is the only writer to target projects. The agent, the
+      driver and every other part only ask; none of them holds a token that
+      writes to a target project.
+    adr: architecture/adrs/0012-single-writer.md
+  verdict-before-push:
+    description: >-
+      Nothing reaches a target project before plow's validator has checked the
+      patch and a verdict bound to the patch's digest is signed. The
+      bot-applier accepts only a patch with such a verdict.
+    adr: architecture/adrs/0009-validate-before-push.md
+  protected-paths:
+    description: >-
+      A patch that touches a protected path is refused. The protected paths
+      include at least: continuous integration (CI) configuration, CODEOWNERS, dependency manifests and lock files,
+      existing tests, generated Gherkin, spec folders, agent instruction files,
+      plow's config files, and any path the team adds.
+    adr: architecture/adrs/0009-validate-before-push.md
+  read-from-base:
+    description: >-
+      Config, specs and the task are read from protected branches at the base
+      commit hash (SHA) pinned at intake. Nothing an attempt changes can change
+      what it is judged by.
+    adr: architecture/adrs/0013-read-from-base.md
+  no-approval:
+    description: >-
+      plow never approves a merge request and never changes branch protection
+      or approval rules. Merging stays a person's decision unless the team turns
+      plow merge on.
+    adr: architecture/adrs/0005-merge-is-configurable.md

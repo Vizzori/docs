@@ -1,0 +1,15 @@
+# Review level
+
+How deep a model review of a merge request goes, from plumb level 0 to level 2.
+
+- **Level 0** is plumb's own review of every merge request, by a cheap model through sluice's
+  [trusted edge](trusted-edge.md). It sees the diff, the units' scenarios and the team's rules, and
+  has no tools.
+- **Level 1** is a light harness in a virtual machine (VM), reading the repository at the merge
+  request's head to answer one narrow question plumb asked.
+- **Level 2** is a full harness in a VM, reading the whole repository and the continuous integration (CI) log. It runs on
+  plow's triggers, on plumb's "uncertain" flag or request, on a person's command, or in a sample.
+
+A level only goes up: a level that cannot decide asks for the next one. Only a person who did not
+request the task may lower it, and that is recorded. Every level is advisory. None of them is the
+[model-free checks](model-free-checks.md), which block.

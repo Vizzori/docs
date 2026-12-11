@@ -1,0 +1,19 @@
+// A fleet flow: a team budget is set, an attempt spends from it, and an
+// exhausted budget is final.
+//
+// Tagged #obl-fail-closed: sluice reserves budget before every request, and
+// refuses when it cannot (budget exhausted, or its store down). See
+// architecture/adrs/0011-fail-closed.md.
+
+views {
+  dynamic view flow_budget {
+    #obl-fail-closed
+    title 'Family flows / 7 · Budget fails closed'
+    description 'plow sets a team budget in sluice; each model request of an attempt reserves before it is sent; an exhausted budget is refused and not retried; plow reads what the attempt spent'
+
+    svc_plow -> svc_sluice 'putTeam: sets the team budget, its models and its limits'
+    teamCi -> svc_plow 'createAttempt: starts an attempt; plow checks the task budget and the team daily ceiling first'
+    svc_plow -> svc_sluice 'createMessage: reserves budget before sending; 422 budget_exceeded when none is left, 503 when the store is down'
+    svc_plow -> svc_sluice 'getAttemptSpend: reads what the attempt key spent, as metered by sluice'
+  }
+}

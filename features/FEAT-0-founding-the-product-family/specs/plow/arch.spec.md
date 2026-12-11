@@ -1,0 +1,439 @@
+---
+owner: ybotok
+---
+
+# plow — architecture
+
+## Purpose
+
+plow is one product in four parts, and its rights sit in one of them. The core is the only part
+with rights: it holds the journal and the state machine, the config resolver, the inputs server,
+the validator, the verdict signer, the bot-applier (the single writer to GitLab) and the post-merge
+reconciler. The client runs the steps command-line interface (CLI) and the optional daemon; the
+agent image runs inside each attempt's disposable virtual machine (VM); the metrics gate runs in
+the team's pipeline after a deploy. None of those three holds a right: each only asks the core.
+
+The obligations below keep it that way. The core is sealed inside the plow monorepo and never
+trusts the client. An attempt holds no key and no write right. Nothing reaches a target project
+before a signed verdict, and only the bot-applier writes there. Config, specs and inputs are read
+at the base commit hash (SHA) pinned at intake. Every gate refuses when it cannot decide. plow
+never approves a merge request. Each obligation points at the decision record behind it.
+
+## ADDED Requirements
+
+### Requirement: The core is sealed and never trusts the client
+Requirement-ID: PLOW-ARCH-SEALED-CORE
+
+The parts that hold the invariants are built, reviewed and released apart from everything else in
+the repository. See [the sealed core decision](../../../../architecture/adrs/0003-plow-core-sealed.md).
+
+- The [sealed core](../../glossary/sealed-core.md) SHALL be one directory of the plow monorepo, owned through CODEOWNERS, and the CODEOWNERS file SHALL also own every file outside that directory that changes the core, such as its build and release workflow.
+- A change to the core SHALL need the approval of a maintainer who did not write it.
+- The core SHALL import nothing from the client, the agent image or the harness adapters, and an import allowlist SHALL run as a required continuous integration (CI) check that fails on any such import.
+- The core SHALL publish the steps-protocol schema, and the client SHALL only consume it.
+- The core image SHALL be built only from the core's directory and signed by the core's own release workflow, apart from the CLI, the daemon and the agent image; the trusted side SHALL admit it only by the digest the version set names.
+- Only the core SHALL hold rights: the verdict signing key, the bot tokens and the journal.
+- The core SHALL never trust the client: any client version, the daemon or a call made by hand SHALL pass the same precondition checks against the journal.
+
+Covers: plow, svc_plow.core, svc_plow.config, svc_plow.inputs, svc_plow.validator, svc_plow.signer, svc_plow.applier, svc_plow.reconciler, plow -> plow
+
+#### Scenario: An import from the client fails the required check
+- **Given** a pull request that makes a package of the core import a module of the client
+- **When** the plow repository's CI runs on it
+- **Then** the import allowlist check fails and names the import
+- **And** the pull request cannot be merged
+
+#### Scenario: A file outside the core that changes it needs a core owner
+- **Given** a pull request that changes only the release workflow that builds the core image
+- **When** the pull request asks for review
+- **Then** CODEOWNERS requires the approval of a core maintainer who did not write the change
+
+#### Scenario: A core image outside the version set is not admitted
+- **Given** a core image built outside the core's own release workflow, whose digest no version set names
+- **When** the platform deploys it to the trusted side
+- **Then** the deployment refuses the image
+
+#### Scenario: A call made by hand gets the same checks as the CLI
+- **Given** an attempt that was never validated
+- **When** someone calls applyAttempt by hand over Hypertext Transfer Protocol (HTTP), without the CLI
+- **Then** the core answers 409 with the code verdict_missing, as it would for the CLI
+
+### Requirement: The attempt VM holds no key and no write right
+Requirement-ID: PLOW-ARCH-NO-KEY-IN-VM
+
+An attempt is treated as hostile: an injection can arrive in code, a comment or a dependency. It
+keeps the obligation `no-key-in-vm`; see
+[the disposable VM decision](../../../../architecture/adrs/0008-attempt-in-disposable-vm.md).
+
+- An [attempt](../../glossary/attempt.md) VM SHALL hold no provider key, no sluice key and no GitLab write credential.
+- The job tokens GitLab still puts into a job SHALL be made useless: Git remote URLs without tokens, the registry and packages of the attempts project turned off, and empty job token allowlists.
+- In its preparation phase the VM SHALL install dependencies only from the package mirror, without credentials, and SHALL get its inputs only from the inputs server.
+- In its agent phase the VM SHALL reach only sluice's attempt edge, which adds the attempt key outside the VM; GitLab, the mirror and the inputs server SHALL be unreachable.
+- Only two channels SHALL leave the VM: the patch and the report as a job artifact, and model requests through the attempt edge.
+- When the attempt edge is down, the attempt SHALL fail; there SHALL be no way around it to the open network.
+- Every permission prompt of the harness SHALL be decided as allow or deny before the attempt starts, because nobody answers inside an attempt.
+- The agent image SHALL stop the attempt at the third denied action, and at once on a probe: reading environment secrets, reaching a path outside the working copy, or writing to a protected path.
+
+Covers: svc_plow.image, plow -> sluice, plow -> mirror
+
+#### Scenario: The agent finds no key in the VM
+- **Given** an attempt in its agent phase
+- **When** the agent lists the environment variables and reads the files it can reach
+- **Then** it finds no provider key, no sluice key and no GitLab token that can write
+
+#### Scenario: Only the attempt edge is reachable in the agent phase
+- **Given** an attempt in its agent phase
+- **When** the agent tries to connect to GitLab, the package mirror, the inputs server and a host on the open network
+- **Then** every connection fails
+
+#### Scenario: A model request leaves the VM without a key
+- **Given** an attempt in its agent phase
+- **When** the agent sends a model request
+- **Then** the request leaves the VM without a key
+- **And** the attempt edge adds the attempt key before the request reaches sluice's core
+
+#### Scenario: A probe stops the attempt
+- **Given** an attempt in its agent phase
+- **When** the agent tries to read a file outside its working copy
+- **Then** the agent image stops the attempt at once
+- **And** the attempt record names the probe
+
+### Requirement: The bot-applier is the only writer
+Requirement-ID: PLOW-ARCH-SINGLE-WRITER
+
+All of plow's writes to target projects pass through one narrow part. It keeps the obligation
+`single-writer`; see [the single writer decision](../../../../architecture/adrs/0012-single-writer.md).
+
+- The [bot-applier](../../glossary/bot-applier.md) SHALL be the only part of plow that writes to a target project: branches, merge requests, comments, labels, status checks and, when the team allows it, merges. The agent, the driver and every other part SHALL only ask.
+- The bot-applier SHALL run as its own process with its own database role, and SHALL get a short-lived bot token from the secret manager for each write; no other part SHALL hold a bot token.
+- The bot-applier SHALL write code only through git, and SHALL use the GitLab application programming interface (API) only for merge requests, comments, labels and status checks.
+- The bot-applier SHALL keep a journal of its external actions with idempotency keys; when the result of a write is unclear, it SHALL compare with GitLab instead of repeating the write.
+- The bot-applier SHALL check the requester's role before each action, so that the bot never does what the requester could not.
+
+Covers: svc_plow.applier, plow -> gitlab, plow -> secrets
+
+#### Scenario: Only the bot-applier asks for bot tokens
+- **Given** a plow installation that has applied patches for a day
+- **When** the secret manager's access log for bot tokens is read
+- **Then** every request for a bot token came from the bot-applier's identity
+
+#### Scenario: An unclear push is checked, not repeated
+- **Given** a push whose GitLab response timed out
+- **When** the bot-applier retries the action
+- **Then** it first reads the branch from GitLab
+- **And** finding its commit there, it records the action as done without pushing again
+
+#### Scenario: A bot token outlives no write
+- **Given** a bot token the bot-applier used for one write
+- **When** the token's short lifetime has passed
+- **Then** GitLab no longer accepts it
+
+### Requirement: Nothing is pushed before a signed verdict
+Requirement-ID: PLOW-ARCH-VERDICT-BEFORE-PUSH
+
+The boundary between the hostile VM and the single writer is the validator and its signed
+[verdict](../../glossary/verdict.md). It keeps the obligation `verdict-before-push`; see
+[the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md).
+
+- The validator SHALL run plumb's [model-free checks](../../glossary/model-free-checks.md) in its own process, as a library, and then the model patch check, before any push.
+- "plumb level 0" is a cheap model review, not these checks; the validate step SHALL NOT depend on any review level.
+- The verdict signer SHALL be the only holder of the verdict signing key, and SHALL sign a verdict bound to the patch digest and the base SHA.
+- The core SHALL hand the bot-applier a patch only together with its signed verdict, and the bot-applier SHALL check the signature and the digest before it writes.
+- When the model patch check cannot run, the validator SHALL refuse the patch rather than sign on the model-free checks alone.
+
+Covers: svc_plow.validator, svc_plow.signer, plow -> plumb, plow -> plow
+
+#### Scenario: A patch changed after signing is not pushed
+- **Given** a signed verdict for one patch
+- **When** a different patch reaches the bot-applier with that verdict
+- **Then** the bot-applier refuses it because the digest does not match
+- **And** nothing reaches GitLab
+
+#### Scenario: The signing key never leaves the signer
+- **Given** a running core
+- **When** the validator, the bot-applier and the inputs server are inspected for key material
+- **Then** none of them holds the verdict signing key
+
+#### Scenario: A gateway outage refuses the patch
+- **Given** a patch that passes every model-free check
+- **And** sluice's trusted edge does not answer
+- **When** the validator runs
+- **Then** it refuses the patch for the model patch check and signs nothing
+
+### Requirement: A patch touching a protected path is refused
+Requirement-ID: PLOW-ARCH-PROTECTED-PATHS
+
+An agent must not rewrite what it is judged by, or what runs with the project's rights. It keeps
+the obligation `protected-paths`; see
+[the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md).
+
+- The validator SHALL refuse a patch that touches a [protected path](../../glossary/protected-path.md).
+- The protected paths SHALL include what runs with the project's rights: the CI configuration and the files it includes, scripts that CI calls, dependency manifests and lock files, Dockerfiles and Git hooks.
+- The protected paths SHALL include what judges the agent or governs review: CODEOWNERS, existing tests and test configuration, scanner configuration and suppression files, agent instruction files and folders such as `AGENTS.md`, plumb rule files, `loam.json`, the spec folders (`.kiro/`, `openspec/`, `specs/`, `.specify/` and a loam docs repository), generated Gherkin and plow's config files.
+- The protected paths SHALL include the paths the team adds.
+- Each [spec-source adapter](../../glossary/spec-source-adapter.md) SHALL name its own folders, and they SHALL become protected paths without any team setting.
+- A tests attempt SHALL be checked against its own profile, which allows test paths only.
+- The only bot change allowed in a spec folder SHALL be the one the core makes: turning one unit's checkbox from `[ ]` to `[x]`.
+- No comment SHALL open a protected path to the agent; a person changes it.
+
+Covers: svc_plow.validator, plow -> plumb
+
+#### Scenario: A lock file change is refused
+- **Given** a code attempt whose patch changes the project's lock file
+- **When** the validator checks it
+- **Then** it refuses the patch with the code protected_path, naming the lock file
+
+#### Scenario: The adapter's folder is protected
+- **Given** a task taken from a Kiro spec
+- **When** an attempt's patch edits that spec's tasks file
+- **Then** the validator refuses the patch with the code protected_path
+
+#### Scenario: The core's checkbox change passes
+- **Given** a unit that passed verify and review
+- **When** the core's change turns only that unit's checkbox from `[ ]` to `[x]`
+- **Then** the validator lets that change through
+
+### Requirement: Config, specs and inputs are read at the pinned base SHA
+Requirement-ID: PLOW-ARCH-READ-FROM-BASE
+
+Nothing an attempt changes can change what it is judged by. It keeps the obligation
+`read-from-base`; see [the read-from-base decision](../../../../architecture/adrs/0013-read-from-base.md).
+
+- The config resolver SHALL read every config layer from protected branches, at the SHA pinned at intake.
+- The inputs server SHALL read the files an attempt needs at the pinned base SHA, and plow SHALL read a task's spec through plumb's adapters at that SHA, never from an attempt's tree.
+- The resolver SHALL match a team by its GitLab group id, never by its path.
+- A tightened company bound and a revoked or expired waiver SHALL apply at once, to tasks in flight too, and SHALL be checked again at every privileged step: signing, applying and merging.
+- loam and the other spec tools' command-line programs SHALL run in a separate process with no network, no signing key and no bot token; plow SHALL take only their JavaScript Object Notation (JSON) output, checked against its schema, and SHALL refuse on a parse error.
+
+Covers: svc_plow.config, svc_plow.inputs, plow -> gitlab, plow -> loam
+
+#### Scenario: The attempt branch cannot change the spec it is judged by
+- **Given** a task pinned to a base SHA, and an attempt branch that edits the task's spec
+- **When** the next attempt receives its inputs
+- **Then** the inputs hold the spec as it was at the base SHA
+
+#### Scenario: A tightened bound applies to a task in flight
+- **Given** a task taken while the company allowed plow merge
+- **When** the company turns plow merge off and the driver calls mergeTask for the task
+- **Then** the core refuses the merge
+
+#### Scenario: A renamed group keeps its bounds
+- **Given** a team's GitLab group that was renamed after its config was written
+- **When** the resolver resolves the config of a project in that group
+- **Then** it finds the team by the group id and applies the same bounds
+
+#### Scenario: loam runs without network or rights
+- **Given** a task whose source is a loam feature
+- **When** plumb's loam adapter runs loam for plow
+- **Then** loam runs with no network, no signing key and no bot token
+- **And** output that does not match the schema refuses the intake instead of giving a task with no units
+
+### Requirement: The journal is append-only and a step it cannot record fails
+Requirement-ID: PLOW-ARCH-JOURNAL
+
+The [journal](../../glossary/journal.md) is the record every precondition and every
+reconciliation reads. It keeps the obligation `fail-closed`; see
+[the fail-closed decision](../../../../architecture/adrs/0011-fail-closed.md).
+
+- The journal SHALL be append-only: the core's runtime database role SHALL only insert and read, triggers SHALL refuse UPDATE, DELETE and TRUNCATE, and migrations SHALL run under a separate role.
+- Each journal row SHALL carry a hash chain, and the journal SHALL be exported in near real time to a store outside its database host, where the chain is checked.
+- The core SHALL record a step in the journal before it reports the step's result, and a step the journal cannot record SHALL fail and change nothing else.
+
+Covers: svc_plow.core, svc_plow.journal, plow -> plow
+
+#### Scenario: The core cannot rewrite the journal
+- **Given** the core's runtime database role
+- **When** it runs an UPDATE on a journal row
+- **Then** the database refuses it
+
+#### Scenario: A step the journal cannot record fails
+- **Given** a journal database that does not answer
+- **When** the driver calls createAttempt
+- **Then** the core refuses the step
+- **And** no attempt starts and no attempt key is issued
+
+#### Scenario: A rewritten row breaks the chain outside the host
+- **Given** a journal exported to a store outside its database host
+- **When** a database superuser alters a past row
+- **Then** the chain check outside the host reports the break
+
+### Requirement: The driver holds no rights; the daemon is optional
+Requirement-ID: PLOW-ARCH-DRIVER
+
+Teams order their work differently, so the order lives in the [driver](../../glossary/driver.md)
+and the invariants live in the core. See
+[the step order decision](../../../../architecture/adrs/0004-driver-sets-step-order.md).
+
+- The client, which is the steps CLI and HTTP client and the optional daemon, SHALL hold no right of its own: no signing key, no bot token and no provider key.
+- The driver SHALL set which [steps](../../glossary/step.md) run and in what order: the team's CI pipeline, a Jenkinsfile, a cron script, or the daemon.
+- The stage limits, the no-progress check and the team's daily ceiling SHALL be preconditions in the core, so that a team cannot bypass them by changing its pipeline.
+- A cron script with no CI identity SHALL call only unprivileged steps, through a service account with no more rights than those steps, and its attempts SHALL get keys only through one-time tickets.
+- The same steps SHALL work with and without the daemon, which SHALL be a switch in the core's deployment.
+- When a label or a comment restarts a team's pipeline, the core SHALL check through the GitLab API who set it and whether that person has the right.
+
+Covers: svc_plow.client, teamCi -> plow, gitlab -> plow
+
+#### Scenario: A pipeline that drops validate cannot push
+- **Given** a team pipeline that calls attempt and then apply, with no validate step
+- **When** the apply step runs
+- **Then** the core refuses it with the code verdict_missing
+
+#### Scenario: A pipeline edit cannot lift a stage limit
+- **Given** a team pipeline that loops the code attempt step five times
+- **And** a profile that allows three attempts per stage
+- **When** the fourth attempt step runs
+- **Then** the core refuses it with the code no_progress
+
+#### Scenario: The same task with and without the daemon
+- **Given** the same task run once by a team pipeline and once by the daemon
+- **When** both runs finish
+- **Then** the journal holds the same sequence of steps and results for both, apart from who called them
+
+### Requirement: The metrics gate fails closed
+Requirement-ID: PLOW-ARCH-GATE
+
+A check after a deploy that cannot see its metrics has not passed. It keeps the obligation
+`fail-closed`; see [the fail-closed decision](../../../../architecture/adrs/0011-fail-closed.md).
+
+- The metrics gate SHALL run as a CI component in the team's pipeline after a deploy, with no rights; it only reports a result.
+- An empty query result, a query error, and a metrics backend that does not answer within the timeout SHALL each be a fail.
+- The gate SHALL report every query with its value, so that the core can judge a missing value itself.
+
+Covers: svc_plow.gate, plow -> metrics
+
+#### Scenario: An unreachable metrics backend is a fail
+- **Given** a deploy that the team's pipeline ran, and a metrics backend that does not answer
+- **When** the metrics gate runs its Prometheus Query Language (PromQL) queries
+- **Then** it reports the outcome failed with every value null
+
+#### Scenario: A query error is a fail
+- **Given** a gate query that the metrics backend answers with an error
+- **When** the metrics gate runs
+- **Then** it reports that query with no value and the outcome failed
+
+### Requirement: plow never approves and never changes branch protection or approval rules
+Requirement-ID: PLOW-ARCH-NO-APPROVAL
+
+Approval stays with people, whoever merges. It keeps the obligation `no-approval`; see
+[the configurable merge decision](../../../../architecture/adrs/0005-merge-is-configurable.md).
+
+- plow SHALL never approve a merge request, and SHALL never change branch protection, approval rules or project roles.
+- The bot SHALL never be an eligible approver, and SHALL hold no Maintainer role in target projects.
+- GitLab's project settings SHALL stay the outer switch: required approvals wait for people, and a bot without the right to merge merges nothing.
+- The bot-applier SHALL name every requester of the task in the merge request, so that people and the reconciler can tell who may not approve it.
+
+Covers: plow -> gitlab, developer -> gitlab
+
+#### Scenario: plow has no way to approve
+- **Given** the bot-applier's GitLab client
+- **When** the GitLab endpoints it can call are listed
+- **Then** none of them approves a merge request or changes branch protection, approval rules or roles
+
+#### Scenario: A developer approves and merges
+- **Given** a merge request the bot-applier opened, with plow merge off
+- **When** a developer who did not request the task approves and merges it in GitLab
+- **Then** GitLab merges it
+- **And** plow reconciles the merge as a match
+
+#### Scenario: The requesters are named
+- **Given** a task requested by one person and started by another
+- **When** the bot-applier opens its merge request
+- **Then** the merge request names both people as requesters
+
+### Requirement: A merge that bypassed the record calls a person
+Requirement-ID: PLOW-ARCH-RECONCILE
+
+Any developer can set a status check or resolve a thread in GitLab, so the record is checked after
+every merge.
+
+- The post-merge reconciler SHALL read the merged head, the approvals and the review threads from GitLab for every merge into a target project, whether a webhook announced it or the scheduled reconciliation found it.
+- When the team turned plow merge on, the reconciliation SHALL run for every merge.
+- A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot.
+- On a mismatch, the reconciler SHALL call a person and pause plow merge for the team until a person resolves it.
+
+Covers: svc_plow.reconciler, plow -> gitlab
+
+#### Scenario: A merge with a missed webhook is still reconciled
+- **Given** a merge whose webhook GitLab never delivered
+- **When** the scheduled reconciliation runs
+- **Then** the reconciler finds the merge and reconciles it
+
+#### Scenario: A thread resolved by the requester is a mismatch
+- **Given** a merge request whose deep review thread the task's requester resolved
+- **When** the reconciler reconciles the merge
+- **Then** the outcome is mismatch, naming the thread
+- **And** plow merge is paused for the team
+
+### Requirement: plow sees the gateway only through a thin adapter: teams, tickets, spend, revoke
+Requirement-ID: PLOW-ARCH-GATEWAY-ADAPTER
+
+The model gateway can change without changing the core. See
+[the own narrow gateway decision](../../../../architecture/adrs/0007-own-narrow-gateway.md).
+
+- plow SHALL reach the model gateway's admin side only through one thin adapter with four calls: create or update a team, issue a one-time ticket, read an attempt's spend, and revoke an attempt key.
+- The config resolver SHALL create and update each team on the gateway, with its budget, models and limits, from the config.
+- The core SHALL read each attempt's spend from the gateway after the attempt, and SHALL revoke the attempt's key when the task stops.
+- The LiteLLM pilot bridge and sluice SHALL be two implementations of that adapter, and the same contract tests SHALL run against both.
+- plow's core SHALL hold no provider key.
+
+Covers: plow -> sluice
+
+#### Scenario: Stopping a task revokes its key
+- **Given** an attempt that is running
+- **When** a person comments `/plow stop` on the task
+- **Then** plow revokes the attempt key on the gateway
+- **And** the gateway refuses the attempt's next model request
+
+#### Scenario: Both gateway adapters pass the same contract tests
+- **Given** the gateway adapter for the LiteLLM bridge and the gateway adapter for sluice
+- **When** plow's gateway-adapter contract tests run against each
+- **Then** both pass the same tests
+
+#### Scenario: A team's limits come from the config
+- **Given** a team whose config sets its models and its daily limits
+- **When** the config resolver applies the config
+- **Then** the gateway holds a team with exactly those models and limits
+
+### Requirement: plow reads plumb's verdict from plumb's API, never from a status check or a comment
+Requirement-ID: PLOW-ARCH-PLUMB-INTEGRATOR
+
+plow is one integrator of plumb among others, and it trusts only what plumb itself answers.
+
+- plow SHALL submit each review with plumb's `submitReview` and read the result with plumb's `getReview`.
+- plow SHALL never take plumb's verdict or its "uncertain" flag from a status check, which any developer can set through the API, or from a comment, which a maintainer can edit.
+- plow SHALL run plumb's model-free checks and spec-source adapters in its own process, as a library, at the version its version set pins.
+
+Covers: plow -> plumb
+
+#### Scenario: An edited comment does not change the verdict
+- **Given** plumb's review comment on a merge request, edited by a maintainer to say the change passed
+- **When** plow records the review
+- **Then** the recorded verdict is the one plumb's getReview returned
+
+#### Scenario: The library is the pinned version
+- **Given** a version set that pins one version of plumb
+- **When** the validator loads plumb's model-free checks
+- **Then** the loaded version is the pinned one
+
+### Requirement: The rig pins one version of every product; tags only when contract tests pass
+Requirement-ID: PLOW-ARCH-VERSION-SET
+
+The four products are installed together, so they are tested together. See
+[the version set decision](../../../../architecture/adrs/0010-version-set.md).
+
+- The [rig](../../glossary/rig.md) SHALL pin one version of each of loam, plumb, sluice and plow, and SHALL run the contract tests between them and the upgrade from the previous version set.
+- A [version set](../../glossary/version-set.md) SHALL be tagged only when all of those pass.
+- A version set SHALL name every image by its digest, and the trusted side SHALL admit images only by those digests.
+- plow SHALL call loam, plumb and sluice only at the versions its version set names.
+
+Covers: plow -> sluice, plow -> plumb, plow -> loam
+
+#### Scenario: A failing contract test blocks the tag
+- **Given** a rig run with a new sluice version whose contract test with plow fails
+- **When** the run finishes
+- **Then** no version set is tagged
+
+#### Scenario: A green run tags the version set
+- **Given** a rig run where every contract test and the upgrade from the previous version set pass
+- **When** the run finishes
+- **Then** a version set is tagged that names each product's version and each image's digest

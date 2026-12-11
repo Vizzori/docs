@@ -1,0 +1,24 @@
+// plow: one attempt, from the step that starts it to the inputs its VM receives.
+// The core checks the budget, the team ceiling and the progress before it records
+// the attempt; the VM then gets its inputs once, in its preparation phase, and
+// installs dependencies from the mirror without credentials.
+
+specification {
+  tag req-PLOW-ATTEMPT
+}
+
+views {
+  dynamic view uc_plow_attempt {
+    #req-PLOW-ATTEMPT
+    title 'Flows / plow: one attempt and its inputs'
+
+    svc_plow.client -> svc_plow.core 'createAttempt: kind code for one unit, with the CI job as the idempotency key'
+    svc_plow.core -> svc_plow.config 'the profile limits, at the config SHA pinned at intake'
+    svc_plow.core -> svc_plow.journal 'checks the task budget, the team daily ceiling and the progress fingerprint, then records the attempt, in one transaction'
+    svc_plow.client <- svc_plow.core 'createAttempt: 201, the attempt with its key budget'
+    svc_plow.image -> svc_plow.inputs 'getAttemptInputs: with the attempt own token, in the preparation phase'
+    svc_plow.inputs -> svc_plow.journal 'the attempt is in its preparation phase and has not received its inputs yet'
+    svc_plow.image <- svc_plow.inputs 'getAttemptInputs: 200, the bundle at the base SHA, the brief, the pinned rule packs and the profile'
+    svc_plow.image -> mirror 'installs dependencies without credentials; after this the agent phase reaches only the attempt edge'
+  }
+}

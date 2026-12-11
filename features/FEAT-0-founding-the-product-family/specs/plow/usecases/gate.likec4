@@ -1,0 +1,20 @@
+// plow: after a deploy that the team's pipeline runs, the metrics gate queries
+// the metrics and reports each value. A query with no value is a fail, and the
+// core records a fail whatever outcome the gate reports.
+
+specification {
+  tag req-PLOW-GATE
+}
+
+views {
+  dynamic view uc_plow_gate {
+    #req-PLOW-GATE
+    title 'Flows / plow: the metrics gate after a deploy'
+
+    svc_plow.gate -> metrics 'runs the profile PromQL queries after the deploy'
+    svc_plow.gate <- metrics 'one query returns no value'
+    svc_plow.gate -> svc_plow.core 'reportGateResult: every query with its value, one of them null; outcome failed'
+    svc_plow.core -> svc_plow.journal 'records the gate as failed and marks the task as waiting for a person'
+    svc_plow.gate <- svc_plow.core 'reportGateResult: 200, the task with its gate failed'
+  }
+}

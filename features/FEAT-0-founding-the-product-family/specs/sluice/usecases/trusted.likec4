@@ -1,0 +1,22 @@
+// sluice: a trusted caller (plumb, or plow validator) sends a request through the trusted edge.
+// The body reaches the provider unchanged, in its own format, and is paid like any other.
+
+specification {
+  tag req-SLUICE-PASS-THROUGH
+}
+
+views {
+  dynamic view uc_sluice_trusted {
+    #req-SLUICE-PASS-THROUGH
+    title 'Flows / sluice: a trusted request passes through unchanged'
+
+    svc_sluice.trustedEdge -> svc_sluice.broker 'the caller certificate and the team it acts for, over mTLS'
+    svc_sluice.trustedEdge <- svc_sluice.broker 'a short-lived caller key of that team'
+    svc_sluice.trustedEdge -> svc_sluice.core 'createMessage: the checked request, body unchanged, with the caller key'
+    svc_sluice.core -> svc_sluice.store 'reserves against the key and the team budget, like any request'
+    svc_sluice.core -> llm 'the same body, in the same format, with the team provider key'
+    svc_sluice.core <- llm 'the answer, metered as it passes'
+    svc_sluice.core -> svc_sluice.store 'settles at the metered cost and writes the request log row'
+    svc_sluice.trustedEdge <- svc_sluice.core 'the provider answer, unchanged'
+  }
+}

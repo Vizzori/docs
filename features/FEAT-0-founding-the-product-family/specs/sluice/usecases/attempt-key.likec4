@@ -1,0 +1,20 @@
+// sluice: the key broker turns a verified CI job into one attempt key, which only the attempt
+// edge ever holds. The attempt VM sends its requests without a key.
+
+specification {
+  tag req-SLUICE-ATTEMPT-KEY
+}
+
+views {
+  dynamic view uc_sluice_attempt_key {
+    #req-SLUICE-ATTEMPT-KEY
+    title 'Flows / sluice: one key for one attempt'
+
+    svc_sluice.edge -> svc_sluice.broker 'the job id_token the attempt handed over, over mTLS'
+    svc_sluice.broker -> gitlab 'reads the JWKS and verifies the RS256 signature'
+    svc_sluice.broker -> svc_sluice.core 'the claims pass the policy (no fork, attempts project, protected ref, agent runner): issue one key for this job id'
+    svc_sluice.core -> svc_sluice.store 'reserves the attempt budget and records the key against the job id'
+    svc_sluice.edge <- svc_sluice.broker 'the attempt key, to the edge only, never to the VM'
+    svc_sluice.edge -> svc_sluice.core 'each model request of the attempt, with the attempt key added outside the VM'
+  }
+}

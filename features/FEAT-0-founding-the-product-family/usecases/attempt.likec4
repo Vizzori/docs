@@ -1,0 +1,23 @@
+// A fleet flow: one attempt, from the driver's call to the model provider.
+//
+// Tagged #obl-no-key-in-vm: every hop drawn here is one where no key may
+// cross into the attempt's virtual machine. The agent's model request leaves
+// the VM key-less; sluice's attempt edge adds the attempt key outside it, and
+// only sluice's core holds the provider key. See
+// architecture/adrs/0008-attempt-in-disposable-vm.md.
+//
+// A fleet flow names top-level elements only: each product's parts live in
+// the product's own model after the archive.
+
+views {
+  dynamic view flow_attempt {
+    #obl-no-key-in-vm
+    title 'Family flows / 1 · An attempt holds no key'
+    description 'The driver starts an attempt; the VM installs dependencies from the mirror without credentials, then the agent reaches a model only through sluice, which adds the key outside the VM'
+
+    teamCi -> svc_plow 'createAttempt: records an attempt of kind code after checking the task budget and the team daily ceiling; the attempt runs in a fresh VM'
+    svc_plow -> mirror 'preparation phase: installs dependencies without credentials, install scripts off'
+    svc_plow -> svc_sluice 'createMessage: the agent asks the model; the attempt edge adds the attempt key outside the VM'
+    svc_sluice -> llm 'sends the request with the team provider key, which only sluice core holds'
+  }
+}

@@ -1,0 +1,28 @@
+// A fleet flow: plow asks plumb to review a merge request and records the
+// verdict.
+//
+// Tagged #obl-fail-closed: a missing review verdict raises the review level
+// instead of passing, a budget reservation sluice cannot make refuses the
+// model call, and a step the journal cannot record fails. See
+// architecture/adrs/0011-fail-closed.md.
+//
+// The hop to loam runs plumb's loam adapter inside plow's process, a process
+// call with no operation: it is unlinked on purpose. plumb's review service
+// fetches nothing; the units and scenarios reach it in submitReview (the
+// default answer to open question OQ-3 in FEAT-0's intent).
+
+views {
+  dynamic view flow_review {
+    #obl-fail-closed
+    title 'Family flows / 6 · Review fails closed'
+    description 'plow reads the spec through plumb loam adapter in its own process, then submits the merge request with that context to plumb, which asks a model through sluice; plow reads the result from plumb itself, and the bot-applier publishes it'
+
+    teamCi -> svc_plow 'reviewChange: asks plow to have the merge request reviewed'
+    svc_plow -> svc_loam 'reads the units and scenarios the change claims at the base commit, through plumb loam adapter in its own process'
+    svc_plow -> svc_plumb 'submitReview: the diff, the units and their scenarios, and the rules'
+    svc_plumb -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
+    svc_sluice -> llm 'sends the request with the team provider key'
+    svc_plow -> svc_plumb 'getReview: reads the result and its uncertain flag from plumb, never from a status check; no result in time raises the review level instead of passing'
+    svc_plow -> gitlab 'the bot-applier publishes the review threads and the status check'
+  }
+}

@@ -1,0 +1,54 @@
+# 8. Each attempt runs in a disposable virtual machine with no key
+
+Status: accepted
+Date: 2026-12-11
+
+## Context
+
+An AI coding agent reads text it did not write: the repository, issues, dependency code, tool
+output. Any of it can carry instructions. Supply-chain attacks already run in package install
+scripts, and some have driven AI agent command-line tools with their permission checks switched
+off. Whatever the agent can reach, a crafted text can reach too.
+
+So the question is not how to make the agent trustworthy. It is what the agent's environment
+holds: if there is a model provider key, a token that writes to GitLab, or a network path to
+anything else, a crafted text can use it.
+
+## Decision
+
+Each [attempt](../../features/FEAT-0-founding-the-product-family/glossary/attempt.md) runs in a
+fresh virtual machine (VM) that is thrown away when the attempt ends. The VM holds **no model
+provider key, no sluice key, no write right and no GitLab access**.
+
+- **Phase 1, preparation.** The VM installs dependencies from the package mirror, without
+  credentials and with install-time lifecycle scripts off, and fetches its inputs from plow's
+  inputs server. The inputs server is reachable in this phase only.
+- **Phase 2, the agent.** The only network path is sluice's
+  [attempt edge](../../features/FEAT-0-founding-the-product-family/glossary/attempt-edge.md). The
+  edge checks each model request and adds the attempt's key outside the VM; the agent never sees a
+  key. There is no internet, no GitLab and no inputs server in this phase. The network denies by
+  default at the network layer, not inside the process.
+- **Two checked channels out.** The patch and the report leave as a job artifact, which plow's
+  validator checks before anything is pushed ([0009](0009-validate-before-push.md)). Model calls
+  leave through the attempt edge, which checks and meters them. Nothing else leaves.
+- **The attempt's key** is issued by sluice's key broker for one continuous integration (CI) job, after it checks the job's
+  OpenID Connect (OIDC) id_token, or a one-time ticket where the CI has no usable id_token. Its
+  budget is the smaller of the attempt limit and what is left of the task's budget, and it lives no
+  longer than the job. On the id_token path sluice cannot yet see plow's record of the attempt, so
+  until open question OQ-17 in FEAT-0 is answered, the key there carries the team's attempt budget,
+  which can be more than the task has left.
+- **No approvals during an attempt.** Every permission the agent could ask for is decided as allow
+  or deny before the attempt starts. A refused action is visible to the agent, which looks for
+  another way. An agent that truly lacks something ends the attempt with a "blocked" report, and
+  plow routes the block to the right person. Their answer reaches the next attempt as data in its
+  brief.
+
+## Consequences
+
+- A leaked environment leaks no key and no write right. The worst a hijacked attempt can do is
+  spend its own budget and propose a bad patch, which the validator and people then see.
+- The code arrives as a bundle with no Git remote and no token. Anything the agent needs beyond its
+  inputs, it must ask for in its report.
+- Agent transcripts are not a third channel today; whether to add one, with a schema and a limit,
+  is open question OQ-15 in FEAT-0.
+- This is the `no-key-in-vm` obligation, tagged on sluice's attempt edge and plow's agent image.

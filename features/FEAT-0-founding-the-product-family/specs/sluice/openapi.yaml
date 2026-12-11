@@ -1,0 +1,850 @@
+openapi: 3.1.0
+info:
+  title: sluice
+  version: "0.1.0"
+  description: |
+    The contract of sluice, a narrow model gateway.
+
+    The data plane takes model requests in three formats (Anthropic Messages, OpenAI Responses
+    and OpenAI Chat Completions) and passes each to a provider that speaks the same format,
+    without converting it. sluice reads only the top-level fields it has to check; everything
+    else in the body passes through unchanged, and so does the provider's answer. Two edges
+    serve the data plane: the attempt edge, in the network of attempt virtual machines (VMs),
+    and the trusted edge, for plumb and plow's validator. The caller never holds a provider
+    key: the edge adds the key that pays for the request.
+
+    The admin plane manages teams, one-time tickets, the spend of an attempt and the
+    revocation of its key. It is served only on the core's admin listener, on its own network,
+    and all of its paths start with `/v1/admin/`.
+
+    Every refusal has one body, `Error`. A 422 `budget_exceeded` is final: sending the same
+    request again cannot succeed. A 429 `rate_limited` is not: the same request may be sent
+    again after the `Retry-After` delay. A request that cannot be reserved in the budget store
+    is refused with 503 `store_unavailable`; it is never passed on.
+
+servers:
+  - url: https://{edge}
+    description: |
+      The data plane, served by both edges. The attempt edge is reachable only from the network
+      of attempt VMs and adds the attempt key itself. The trusted edge is reachable only from
+      plow's core and the trusted project, with a mutual Transport Layer Security (mTLS) client
+      certificate. Neither edge serves an admin path.
+    variables:
+      edge:
+        default: localhost:8443
+  - url: https://{admin}
+    description: |
+      The admin listener of the core, on its own network. plow is its only client and presents
+      the admin client certificate over mTLS. It serves only the paths under `/v1/admin/`.
+    variables:
+      admin:
+        default: localhost:9443
+
+paths:
+  /v1/messages:
+    post:
+      operationId: createMessage
+      summary: Send a request in the Anthropic Messages format
+      description: |
+        The body passes to the provider unchanged, except that an output-token limit above the
+        team's cap is lowered to the cap. The `anthropic-version` and `anthropic-beta` headers
+        pass unchanged. The request's highest possible cost is reserved before it is sent.
+      security:
+        - attemptKey: []
+        - trustedClient: []
+      parameters:
+        - $ref: "#/components/parameters/AnthropicVersion"
+        - $ref: "#/components/parameters/AnthropicBeta"
+        - $ref: "#/components/parameters/SluiceTeam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagesRequest"
+      responses:
+        "200":
+          description: The provider's answer, unchanged; a Server-Sent Events (SSE) stream when the request set `stream`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessagesResponse"
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/EventStream"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "401":
+          $ref: "#/components/responses/KeyInvalid"
+        "422":
+          $ref: "#/components/responses/BudgetExceeded"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/ProviderError"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/messages/count_tokens:
+    post:
+      operationId: countMessageTokens
+      summary: Count the input tokens of a Messages request
+      description: |
+        Checked like a Messages request and passed to the provider of the model with the team's
+        provider key. A count reserves and charges no budget, so a key whose budget is spent can
+        still count; it does count against the key's requests per minute.
+      security:
+        - attemptKey: []
+        - trustedClient: []
+      parameters:
+        - $ref: "#/components/parameters/AnthropicVersion"
+        - $ref: "#/components/parameters/AnthropicBeta"
+        - $ref: "#/components/parameters/SluiceTeam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessagesRequest"
+      responses:
+        "200":
+          description: The provider's count of the input tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenCount"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "401":
+          $ref: "#/components/responses/KeyInvalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/ProviderError"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/responses:
+    post:
+      operationId: createResponse
+      summary: Send a request in the OpenAI Responses format
+      description: |
+        The body passes to the provider unchanged, except that `max_output_tokens` is set to the
+        team's cap when it is missing and lowered to the cap when it is higher. The request's
+        highest possible cost is reserved before it is sent.
+      security:
+        - attemptKey: []
+        - trustedClient: []
+      parameters:
+        - $ref: "#/components/parameters/SluiceTeam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResponsesRequest"
+      responses:
+        "200":
+          description: The provider's answer, unchanged; an SSE stream when the request set `stream`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResponsesResponse"
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/EventStream"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "401":
+          $ref: "#/components/responses/KeyInvalid"
+        "422":
+          $ref: "#/components/responses/BudgetExceeded"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/ProviderError"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/chat/completions:
+    post:
+      operationId: createChatCompletion
+      summary: Send a request in the OpenAI Chat Completions format
+      description: |
+        The body passes to the provider unchanged, with two exceptions: an output-token limit is
+        set to the team's cap when it is missing and lowered to the cap when it is higher, and on
+        a stream `stream_options.include_usage` is set, because the provider reports usage in a
+        stream only when asked. The request's highest possible cost is reserved before it is sent.
+      security:
+        - attemptKey: []
+        - trustedClient: []
+      parameters:
+        - $ref: "#/components/parameters/SluiceTeam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatCompletionsRequest"
+      responses:
+        "200":
+          description: The provider's answer, unchanged; an SSE stream when the request set `stream`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCompletionsResponse"
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/EventStream"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "401":
+          $ref: "#/components/responses/KeyInvalid"
+        "422":
+          $ref: "#/components/responses/BudgetExceeded"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/ProviderError"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/models:
+    get:
+      operationId: listModels
+      summary: List the models the calling key may use
+      description: |
+        Answered from sluice's own record of the key's team, without asking a provider. A
+        request for a model outside this list is refused with 400 `request_refused`.
+      security:
+        - attemptKey: []
+        - trustedClient: []
+      parameters:
+        - $ref: "#/components/parameters/SluiceTeam"
+      responses:
+        "200":
+          description: Exactly the models of the key's team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelList"
+        "401":
+          $ref: "#/components/responses/KeyInvalid"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/admin/teams/{teamId}:
+    put:
+      operationId: putTeam
+      summary: "Create or update a team: budget, models, limits, provider key reference"
+      description: |
+        Replaces the whole team, so sending the same team twice leaves one team, unchanged. The
+        provider key never passes through this API: `providerKeyRef` names a key the core
+        already holds. A change applies to the next reservation of every key of the team.
+      security:
+        - adminClient: []
+      parameters:
+        - $ref: "#/components/parameters/TeamId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Team"
+      responses:
+        "200":
+          description: The team as sluice now holds it, with what it has spent this month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/admin/tickets:
+    post:
+      operationId: createTicket
+      summary: Issue a one-time ticket for one attempt
+      description: |
+        For a continuous integration (CI) system whose jobs have no identity token sluice can
+        trust. The attempt's whole budget is reserved from the team's monthly budget before the
+        ticket exists. The ticket is shown once, in this answer, and stored only as a hash; the
+        key broker exchanges it for an attempt key once.
+      security:
+        - adminClient: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketRequest"
+      responses:
+        "201":
+          description: The ticket, shown only here
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "400":
+          $ref: "#/components/responses/RequestRefused"
+        "404":
+          $ref: "#/components/responses/TeamUnknown"
+        "409":
+          $ref: "#/components/responses/TicketExists"
+        "422":
+          $ref: "#/components/responses/BudgetExceeded"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/admin/attempts/{attemptId}/spend:
+    get:
+      operationId: getAttemptSpend
+      summary: Read the metered spend of one attempt key
+      description: |
+        Spend is written when each request settles, so the answer is current. It is `final` only
+        when the key can no longer spend and none of its requests is still in flight.
+      security:
+        - adminClient: []
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      responses:
+        "200":
+          description: The attempt's budget, spend, open reservations, tokens and state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptSpend"
+        "404":
+          $ref: "#/components/responses/AttemptUnknown"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+  /v1/admin/attempts/{attemptId}/key:
+    delete:
+      operationId: revokeAttemptKey
+      summary: Revoke the key of one attempt
+      description: |
+        From then on every request with the key is answered 401 `key_invalid`, and a stream in
+        flight is closed. Revoking is idempotent, and works before a key exists: the attempt's
+        ticket becomes void and no key is ever issued for the attempt. What the key has not
+        spent goes back to the team's budget once its requests in flight settle.
+      security:
+        - adminClient: []
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      responses:
+        "204":
+          description: Revoked, now or earlier
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
+
+components:
+  securitySchemes:
+    attemptKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: |
+        The attempt key. The attempt edge adds it outside the attempt VM, in the header the
+        format expects (`x-api-key` for Messages, `Authorization: Bearer` for the two OpenAI
+        formats). A caller inside the VM sends no key; whatever it sends in those headers is
+        replaced.
+    trustedClient:
+      type: mutualTLS
+      description: |
+        The trusted edge's callers: plow's core and the trusted project, each with a client
+        certificate. The trusted edge exchanges the certificate for a short-lived caller key and
+        adds it, as the attempt edge does.
+    adminClient:
+      type: mutualTLS
+      description: |
+        plow's admin client certificate. A client without it does not complete the connection to
+        the admin listener, so it gets no answer at all.
+
+  parameters:
+    AnthropicVersion:
+      name: anthropic-version
+      in: header
+      required: false
+      description: Passed to the provider unchanged.
+      schema:
+        type: string
+    AnthropicBeta:
+      name: anthropic-beta
+      in: header
+      required: false
+      description: Passed to the provider unchanged.
+      schema:
+        type: string
+    SluiceTeam:
+      name: Sluice-Team
+      in: header
+      required: false
+      description: |
+        Trusted edge only: the team whose budget pays for the request. The attempt edge removes
+        it, because an attempt key already belongs to one team. The header never reaches a
+        provider.
+      schema:
+        type: string
+    TeamId:
+      name: teamId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      description: |
+        The attempt a key belongs to: the attempt a ticket names, or, for a key issued for a CI
+        job's identity token, the job's identifier.
+      schema:
+        type: string
+
+  headers:
+    RetryAfter:
+      description: Seconds to wait before sending the same request again.
+      schema:
+        type: integer
+        minimum: 1
+
+  responses:
+    RequestRefused:
+      description: |
+        The request is outside the allowed shape and reached no provider: a top-level field
+        outside the allowlist for its format, a tool the provider would run itself, a model the
+        key may not use, or a body over the size limit. On the admin plane: a team or ticket
+        sluice cannot hold, such as a provider key reference the core does not hold.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    KeyInvalid:
+      description: The key is unknown, revoked or past its time to live. Final.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    BudgetExceeded:
+      description: |
+        The key's budget or the team's monthly budget cannot cover the reservation. Final: do
+        not retry. On `createTicket`, the team's budget cannot cover the attempt, and no ticket
+        is issued.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: |
+        The key has as many requests in flight as its concurrency limit, or has used its tokens
+        or requests for the minute. The same request may be sent again after `Retry-After`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ProviderError:
+      description: |
+        The provider could not be reached or failed before it answered. The request's
+        reservation is released.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    StoreUnavailable:
+      description: |
+        The budget store cannot be reached, so nothing could be reserved or recorded. The
+        request was refused, never passed on; it may be sent again later.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TeamUnknown:
+      description: No team with this identifier.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AttemptUnknown:
+      description: sluice has issued no ticket and no key for this attempt.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TicketExists:
+      description: This attempt already has a ticket; an attempt gets one.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    MessagesRequest:
+      type: object
+      description: |
+        An Anthropic Messages request. Only the fields below are read. Every other top-level
+        field must be on the allowlist for the format, or the request is refused; nested
+        content is never read and passes unchanged.
+      required: [model, messages]
+      properties:
+        model:
+          type: string
+          description: One of the models the key may use (`listModels`).
+        max_tokens:
+          type: integer
+          minimum: 1
+          description: Set to the team's cap when missing, lowered to it when higher; the reservation is made from the result.
+        messages:
+          type: array
+          items: {}
+          description: Passed unchanged.
+        stream:
+          type: boolean
+          description: When true, the answer is the provider's SSE stream.
+        tools:
+          type: array
+          items:
+            type: object
+          description: |
+            Tools the client runs. A tool the provider runs itself (web search, web fetch, code
+            execution) is refused, and so is the Model Context Protocol (MCP) connector field
+            `mcp_servers`.
+      additionalProperties: true
+
+    ResponsesRequest:
+      type: object
+      description: |
+        An OpenAI Responses request. Only the fields below are read. Every other top-level field
+        must be on the allowlist for the format, or the request is refused; nested content is
+        never read and passes unchanged.
+      required: [model, input]
+      properties:
+        model:
+          type: string
+          description: One of the models the key may use (`listModels`).
+        input:
+          description: Passed unchanged.
+        max_output_tokens:
+          type: integer
+          minimum: 1
+          description: Set to the team's cap when missing, lowered to it when higher; the reservation is made from the result.
+        stream:
+          type: boolean
+          description: When true, the answer is the provider's SSE stream.
+        tools:
+          type: array
+          items:
+            type: object
+          description: Tools the client runs. The provider's own `web_search` and `mcp` tools are refused.
+      additionalProperties: true
+
+    ChatCompletionsRequest:
+      type: object
+      description: |
+        An OpenAI Chat Completions request. Only the fields below are read. Every other
+        top-level field must be on the allowlist for the format, or the request is refused;
+        nested content is never read and passes unchanged.
+      required: [model, messages]
+      properties:
+        model:
+          type: string
+          description: One of the models the key may use (`listModels`).
+        messages:
+          type: array
+          items: {}
+          description: Passed unchanged.
+        max_completion_tokens:
+          type: integer
+          minimum: 1
+          description: Set to the team's cap when neither output limit is given, lowered to it when higher.
+        max_tokens:
+          type: integer
+          minimum: 1
+          description: The older spelling of the output limit; lowered to the team's cap when higher.
+        stream:
+          type: boolean
+          description: When true, the answer is the provider's SSE stream.
+        stream_options:
+          type: object
+          description: On a stream, `include_usage` is set to true so that the stream can be metered.
+          properties:
+            include_usage:
+              type: boolean
+        tools:
+          type: array
+          items:
+            type: object
+          description: Tools the client runs.
+      additionalProperties: true
+
+    MessagesResponse:
+      type: object
+      description: The provider's answer, unchanged. sluice reads only `model` and `usage`, to meter it.
+      properties:
+        model:
+          type: string
+        usage:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+            cache_creation_input_tokens:
+              type: integer
+            cache_read_input_tokens:
+              type: integer
+          additionalProperties: true
+      additionalProperties: true
+
+    ResponsesResponse:
+      type: object
+      description: The provider's answer, unchanged. sluice reads only `model`, `service_tier` and `usage`, to meter it.
+      properties:
+        model:
+          type: string
+        service_tier:
+          type: string
+        usage:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+          additionalProperties: true
+      additionalProperties: true
+
+    ChatCompletionsResponse:
+      type: object
+      description: The provider's answer, unchanged. sluice reads only `model`, `service_tier` and `usage`, to meter it.
+      properties:
+        model:
+          type: string
+        service_tier:
+          type: string
+        usage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+            completion_tokens:
+              type: integer
+          additionalProperties: true
+      additionalProperties: true
+
+    EventStream:
+      type: string
+      description: |
+        The provider's SSE stream, event by event, unchanged. sluice meters it as it passes: in
+        Messages from `message_start` and the last `message_delta`, in Responses from
+        `response.completed`, in Chat Completions from the final usage chunk.
+
+    TokenCount:
+      type: object
+      required: [input_tokens]
+      properties:
+        input_tokens:
+          type: integer
+          minimum: 0
+
+    ModelList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Model"
+
+    Model:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: The model identifier, as a request names it.
+
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: "^[0-9]+(\\.[0-9]+)?$"
+          description: A decimal amount, written as a string so that it is never rounded.
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: An ISO 4217 currency code.
+
+    Team:
+      type: object
+      required: [budget, models, limits, providerKeyRef]
+      properties:
+        budget:
+          $ref: "#/components/schemas/Money"
+          description: The monthly limit. When it is spent, every key of the team is refused until the month turns.
+        models:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: The models the team's keys may use. Each must have a price in sluice's price table.
+        limits:
+          $ref: "#/components/schemas/TeamLimits"
+        providerKeyRef:
+          type: string
+          description: The name of a provider key the core holds. The key itself never passes through this API.
+        attemptProjects:
+          type: array
+          items:
+            type: integer
+          description: |
+            The GitLab projects, by numeric identifier, whose CI jobs may exchange their identity
+            token for one of the team's attempt keys.
+        spent:
+          readOnly: true
+          $ref: "#/components/schemas/Money"
+          description: What the team has spent this month, settled requests only.
+
+    TeamLimits:
+      type: object
+      required: [concurrencyPerKey, tokensPerMinute, requestsPerMinute, maxTokens, attemptBudget]
+      properties:
+        concurrencyPerKey:
+          type: integer
+          minimum: 1
+          description: How many requests one key may have in flight at once.
+        tokensPerMinute:
+          type: integer
+          minimum: 1
+        requestsPerMinute:
+          type: integer
+          minimum: 1
+        maxTokens:
+          type: integer
+          minimum: 1
+          description: The cap on the output tokens of one request.
+        attemptBudget:
+          $ref: "#/components/schemas/Money"
+          description: The budget of an attempt key issued for a CI job's identity token, and the most a ticket may ask for.
+
+    TicketRequest:
+      type: object
+      required: [attemptId, teamId, budget]
+      properties:
+        attemptId:
+          type: string
+          description: plow's identifier of the attempt; the ticket and the key it buys belong to it alone.
+        teamId:
+          type: string
+        budget:
+          $ref: "#/components/schemas/Money"
+          description: The attempt's budget; no larger than the team's attempt budget.
+        expiresIn:
+          type: integer
+          minimum: 1
+          maximum: 900
+          default: 300
+          description: Seconds until an unused ticket expires.
+        keyTimeToLive:
+          type: integer
+          minimum: 1
+          description: Seconds the attempt key lives once the ticket is exchanged; set to the attempt's timeout.
+
+    Ticket:
+      type: object
+      required: [ticket, attemptId, teamId, budget, expiresAt]
+      properties:
+        ticket:
+          type: string
+          description: The secret the attempt edge exchanges for the key. Shown only in this answer.
+        attemptId:
+          type: string
+        teamId:
+          type: string
+        budget:
+          $ref: "#/components/schemas/Money"
+        expiresAt:
+          type: string
+          format: date-time
+
+    AttemptSpend:
+      type: object
+      required: [attemptId, teamId, state, budget, spent, reserved, final]
+      properties:
+        attemptId:
+          type: string
+        teamId:
+          type: string
+        state:
+          type: string
+          enum: [ticketed, active, expired, revoked]
+          description: "`ticketed`: a ticket exists and no key yet; `active`: the key can spend."
+        budget:
+          $ref: "#/components/schemas/Money"
+        spent:
+          $ref: "#/components/schemas/Money"
+          description: The metered cost of the requests that have settled.
+        reserved:
+          $ref: "#/components/schemas/Money"
+          description: What requests still in flight hold.
+        final:
+          type: boolean
+          description: True when the key can no longer spend and no request of it is in flight.
+        requests:
+          type: integer
+          minimum: 0
+        tokens:
+          type: object
+          properties:
+            input:
+              type: integer
+            output:
+              type: integer
+            cacheRead:
+              type: integer
+            cacheWrite:
+              type: integer
+
+    Error:
+      type: object
+      required: [type, code, message]
+      properties:
+        type:
+          type: string
+          enum:
+            - invalid_request_error
+            - authentication_error
+            - not_found_error
+            - conflict_error
+            - budget_exceeded
+            - rate_limit_error
+            - provider_error
+            - unavailable_error
+          description: |
+            The class of the error, as harnesses read it from a model gateway. `budget_exceeded`
+            means do not retry; `rate_limit_error` means retry after `Retry-After`.
+        code:
+          type: string
+          enum:
+            - request_refused
+            - key_invalid
+            - budget_exceeded
+            - rate_limited
+            - provider_error
+            - store_unavailable
+            - team_unknown
+            - attempt_unknown
+            - ticket_exists
+          description: The stable code a client branches on.
+        message:
+          type: string
+          description: For a person. Never branch on it.

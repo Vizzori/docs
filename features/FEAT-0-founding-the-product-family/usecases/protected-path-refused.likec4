@@ -1,0 +1,18 @@
+// A fleet flow: a patch that touches a protected path is refused before any
+// push.
+//
+// Tagged #obl-protected-paths. The list of protected paths and why it exists
+// are in architecture/adrs/0009-validate-before-push.md.
+
+views {
+  dynamic view flow_protected_path_refused {
+    #obl-protected-paths
+    title 'Family flows / 3 · A protected path is refused'
+    description 'The validator finds that the patch touches a protected path, such as the continuous integration configuration or an existing test, and refuses it; nothing is pushed and the task waits for a person'
+
+    teamCi -> svc_plow 'validateAttempt: asks plow to validate the attempt patch and report'
+    svc_plow -> gitlab 'downloads the attempt patch and report artifact'
+    svc_plow -> svc_plumb 'runs plumb model-free checks in process; the protected-path check refuses the patch'
+    teamCi <- svc_plow 'validateAttempt: refused with protected_path; the task waits for a person'
+  }
+}

@@ -1,0 +1,21 @@
+// plow: a task is taken from its source and pinned to a base SHA, a config SHA
+// and a profile. Everything is read from protected branches at that SHA, so no
+// attempt can change what the task is judged by.
+
+specification {
+  tag req-PLOW-INTAKE
+}
+
+views {
+  dynamic view uc_plow_intake {
+    #req-PLOW-INTAKE
+    title 'Flows / plow: a task is taken and pinned'
+
+    svc_plow.client -> svc_plow.core 'intakeTask: source, change, project and a SHA on a protected branch'
+    svc_plow.core -> svc_plow.config 'resolve the config and choose the profile at that SHA'
+    svc_plow.config -> gitlab 'reads the company, group, repository and profile layers from protected branches at that SHA'
+    svc_plow.core <- svc_plow.config 'the config SHA and the profile'
+    svc_plow.core -> svc_plow.journal 'records the task with its units, the base SHA, the config SHA, the profile and the hash of the approved text'
+    svc_plow.client <- svc_plow.core 'intakeTask: 201, the pinned task'
+  }
+}

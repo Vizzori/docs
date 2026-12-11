@@ -1,0 +1,14 @@
+# Verdict
+
+plow's validator's signed statement that one patch passed every check, bound to the patch's digest
+and the base commit it was checked against. A patch that fails a check gets no verdict: plow
+returns a refusal that names the check and the reason, records it, and signs nothing.
+
+The validator runs plumb's [model-free checks](model-free-checks.md), then the model patch check.
+When both pass, the verdict signer signs the verdict. The [bot-applier](bot-applier.md) pushes a
+patch only when its digest matches a valid verdict, and a merge by plow uses the commit hash the
+verdict names.
+
+The word has two other senses nearby. Inside a plumb review, a verifier's verdict confirms or
+refutes one candidate finding. And plow's documents call plumb's review result "plumb's verdict";
+that one is advisory, comes from plumb's application programming interface (API), and is never signed by plow.

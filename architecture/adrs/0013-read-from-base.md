@@ -1,0 +1,36 @@
+# 13. Config and specs are read at the pinned base
+
+Status: accepted
+Date: 2026-12-11
+
+## Context
+
+An attempt changes files in a working copy. If anything that judges the attempt were read from that
+working copy, the attempt could change what it is judged by: edit its own task, loosen its
+acceptance criteria, or switch off a check in the team's config.
+
+Config also changes while work is in flight. A task that started under one process and finished
+under another would be judged by rules nobody chose for it.
+
+## Decision
+
+- At intake, a [task](../../features/FEAT-0-founding-the-product-family/glossary/task.md) is pinned
+  to a base commit hash (SHA), to the config's SHA and to a profile.
+- plow's config resolver reads the config layers (company, group, repository, profile) from
+  protected branches at that pinned SHA.
+- The trusted side reads the spec at the base SHA, never from the attempt's tree. plumb's loam
+  adapter runs loam on a checkout at that SHA.
+- The inputs server serves an attempt only files at the base SHA.
+- Spec folders and plow's config files are protected paths ([0009](0009-validate-before-push.md)),
+  so an attempt cannot even propose to change them.
+- A task whose source changed after intake (for example a regenerated `tasks.md`) is stale and is
+  split again, rather than carried on under the old text.
+- A process change does not reach a task in flight: the task finishes under the config it pinned.
+  Tightened bounds and expired waivers are the exception; they apply at once.
+
+## Consequences
+
+- Nothing an attempt changes can change what it is judged by.
+- `plow config explain` can say exactly which layer each value came from, at which SHA.
+- This is the `read-from-base` obligation, tagged on plow's config resolver, on the config
+  resolver's and the inputs server's reads from GitLab, and on the core's read of tasks from loam.

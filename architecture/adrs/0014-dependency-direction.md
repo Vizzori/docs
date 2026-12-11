@@ -1,0 +1,38 @@
+# 14. Which product may depend on which
+
+Status: accepted
+Date: 2026-12-11
+
+## Context
+
+Four products that call each other can grow a cycle, after which none of them can be installed,
+tested or released alone. A shared contracts package looks like a cure, but it becomes a fifth
+product every other one depends on, and every schema change becomes a release of all of them.
+
+## Decision
+
+Dependencies point one way:
+
+| Product | Depends on | How |
+|---|---|---|
+| loam | nothing | |
+| sluice | nothing | |
+| plumb | loam, optionally | runs loam as a read-only process and reads its JavaScript Object Notation (JSON) envelope |
+| plumb | sluice, optionally | calls it over the Hypertext Transfer Protocol (HTTP) |
+| plow | plumb | as a library (model-free checks, spec-source adapters) and through its review application programming interface (API) |
+| plow | sluice | over HTTP |
+| plow | loam | only through plumb's loam adapter |
+| docs | nobody | describes all four, imports none |
+
+Each repository publishes the schemas of what it emits: loam its `--json` envelope, plumb its
+verdict, sluice its API, plow its brief, report, job, config and steps protocol. There is no shared
+contracts package.
+
+## Consequences
+
+- loam and sluice can be installed and released with no other product present; plumb with loam,
+  sluice, both or neither.
+- A consumer pins the producer's schema version, and the [version set](0010-version-set.md) proves
+  a set of versions works together.
+- An edge drawn against this direction in the model is a design change, made in a feature and
+  recorded here.

@@ -1,0 +1,22 @@
+{
+  "docsDir": ".",
+  "agentTools": [
+    "claude",
+    "agents"
+  ],
+  "agentProfile": "docs",
+  "agentFiles": {
+    ".claude/commands/loam-feature.md": "5cd5de7e91824fd42c4720dc012d56cefcf3ba097bad5459c65b81f1182ac73c",
+    ".claude/commands/loam-check.md": "5bfb4a00f8d5838e9aa658da7c6cb80c51dd5eda89f37d8d6d84156eec9ba029",
+    ".claude/commands/loam-ship.md": "8c8935dad8f4f00456a2485b04f4eb115f1cd8602f6d797db5c9d06d7e257b60",
+    ".claude/commands/loam-report.md": "7bb61fd15f1916df73ab6279304f6f8bbbef7626eac4d0ab95d6cea6df81a4b5",
+    ".claude/skills/loam-feature/SKILL.md": "a9d850677a952dd8d8c87248f624525e9dc6e5111fe98bf4c51d1874d942f203",
+    ".claude/skills/loam-check/SKILL.md": "edc333806c7d94e413d957a1cff401e5fa535223fd4424bbe026ffa9faf2d4ff",
+    ".claude/skills/loam-ship/SKILL.md": "1804d0855bdcd4ef4a206a46fb9a0d8d12d1ff022fa6989fc213850d86064279",
+    ".claude/skills/loam-report/SKILL.md": "820aa3f379a6f7575147e85e06e61ef41da1034262b94a3358190bd74adc64c9",
+    ".agents/skills/loam-feature/SKILL.md": "2ec77a2a99ddd67d520fe22f4af8a33c872b7708eea294cf64b415e15a2d2b43",
+    ".agents/skills/loam-check/SKILL.md": "55d1c9ac136559ace42a318ac042ea806d11d160c5b6cd67760043d4a181d1a7",
+    ".agents/skills/loam-ship/SKILL.md": "79ca8976e17a9d31ab9dc7d223ea3a6d154709043c498a99ec3874acc7ed7c87",
+    ".agents/skills/loam-report/SKILL.md": "6daa877b95c51459004f8241420becd356e3ee15811a06dc450e6ea0bf6cf777"
+  }
+}

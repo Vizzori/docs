@@ -1,0 +1,30 @@
+// sluice: every request is reserved before it is sent, and a request the core cannot reserve is
+// refused. A spent budget is final (422); a budget store that cannot be reached refuses (503) and
+// sends nothing.
+
+specification {
+  tag req-SLUICE-BUDGET-REFUSAL
+}
+
+views {
+  dynamic view uc_sluice_reserve {
+    #req-SLUICE-BUDGET-REFUSAL
+    title 'Flows / sluice: reserve before every request'
+
+    svc_sluice.edge -> svc_sluice.broker 'the job id_token, once per attempt, over mTLS'
+    svc_sluice.broker -> svc_sluice.core 'issue one attempt key for the job'
+    svc_sluice.core -> svc_sluice.store 'reserves the whole attempt budget from the team monthly budget'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: the checked request, with the attempt key'
+    svc_sluice.core -> svc_sluice.store 'reserves input plus max_tokens at the highest price, against the key and the team'
+    svc_sluice.core -> llm 'sends the request with the team provider key'
+    svc_sluice.core <- llm 'the stream, metered as it passes'
+    svc_sluice.core -> svc_sluice.store 'settles at the metered cost and releases the rest'
+    svc_sluice.edge <- svc_sluice.core 'the provider stream, unchanged'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request the rest of the key budget cannot cover'
+    svc_sluice.core -> svc_sluice.store 'the reservation does not fit'
+    svc_sluice.edge <- svc_sluice.core '422 budget_exceeded: final, the same request cannot succeed'
+    svc_sluice.edge -> svc_sluice.core 'createMessage: a request while the budget store is down'
+    svc_sluice.core -> svc_sluice.store 'the reservation fails: the store cannot be reached'
+    svc_sluice.edge <- svc_sluice.core '503 store_unavailable: nothing was sent to the provider'
+  }
+}
