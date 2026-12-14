@@ -45,36 +45,41 @@ generate a CI definition for a team that does not want to write one.
 | Waiting days for a person | a marker or comment, whose author the code host names, re-runs the team's CI | the daemon waits |
 | What to install | sluice and plow's core | the same; the daemon is a switch in the core's chart |
 
-The core tells a legitimate call from another by the caller's identity, not by trusting the
-driver. A CI job's identity is its
-[workload identity token](../../features/FEAT-0-founding-the-product-family/glossary/workload-identity-token.md),
-which plow verifies itself against the profile for that CI that sluice publishes and plow pins; the
-profile is set per adapter and gives the CI its identity tier. CI runs from forks are refused.
+The core tells a legitimate call from another by the caller's identity, not by trusting the driver.
+A team's CI shows the
+[workload identity token](../../features/FEAT-0-founding-the-product-family/glossary/workload-identity-token.md)
+its CI signs, which plow verifies itself against the profile the CI's adapter publishes. Where the
+CI signs no token that names the CI project, the run, the ref and its kind, and tells a fork, the
+team's CI calls as a
+[machine identity](../../features/FEAT-0-founding-the-product-family/glossary/machine-identity.md).
+CI runs from forks are refused.
 
-Four steps are privileged: validate, which signs a verdict; apply, which pushes; verify, which says
-the tests passed; and merge. A driver never makes these calls. It asks, and on every CI the core
-itself starts a CI run that makes the one call, a step run. The step run runs in a trusted
+Three steps are privileged: validate, which signs a verdict; apply, which pushes; and merge. A
+driver never makes these calls. It asks, and on every CI the core itself starts a CI run that makes
+the one call, a step run. Whether the tests passed is as sensitive, and no driver and no job reports
+it: the core starts the verify run in the same way and reads the result from that run itself. Only
+where a repository has no runnable tests does a person record it. A step run runs in a trusted
 repository whose top-level CI definition is the company's own, on a protected branch, so a team
 cannot change the job that reports on its own code; how plow checks that is OQ-46 in
 [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md). The core starts it
-through a launcher identity whose credential no CI job holds, and the run presents the single-use
+through a launcher identity whose credential no CI job holds. The run first proves that it is the
+run the core started, with its
+[run proof](../../features/FEAT-0-founding-the-product-family/glossary/run-proof.md). It then gets
+the single-use
 [step ticket](../../features/FEAT-0-founding-the-product-family/glossary/step-ticket.md) the core
-issued to it for that one step and one attempt. Any driver, such as the team's CI, a machine
-identity or the daemon, may ask for a step run, and the sweep asks only for the verify run, so no
-CI needs the daemon. The core stays passive: it starts a run only when asked. The trusted repository
-and the attempts repository keep their CI definition in themselves, so that a token can prove which
-commit of it ran.
+issues to it for that one step and one attempt or, as a verify run, the code it tests. Any driver,
+such as the team's CI, a machine identity or the daemon, may ask for a step run, and the sweep asks
+only for the verify run, so no CI needs the daemon. The core stays passive: it starts a run only
+when asked. The trusted repository and the attempts repository keep their CI definition in
+themselves, so that the commit the core reads back from the CI says which definition ran.
 
-The identity tier decides the rest. At the strong tier, where the token proves the exact job and
-the commit of the CI definition it ran, attempts start and a team may turn plow merge on. Below it,
-plow merge is off and a person merges, and no attempt starts until the later feature that adds such
-a CI answers OQ-34 in the intent; an attempt's key then goes only through the
-[one-time ticket](../../features/FEAT-0-founding-the-product-family/glossary/one-time-ticket.md)
-the core gets for the run it started. At the ticket tier, whose token cannot name the run, no step
-run starts either until that feature decides how one gets its step ticket (OQ-42).
-[0015](0015-one-api-over-code-hosts-and-cis.md) changed this decision from GitLab's job identity
-token alone to a workload identity profile per adapter, with these tiers, and gave the privileged
-calls to runs the core starts.
+The run proof decides the rest. Where every run plow started for an attempt, one that got and gave
+nothing aside, was proved by a token the CI signs (`signed`), a team may turn plow merge on. Where a run proved itself with a key of its
+own (`read_back`), attempts and step runs work the same way, plow merge is off and a person merges.
+Where a run can prove nothing (`none`), no attempt and no step run starts. An attempt's key is
+bought in one way on every CI, with the
+[attempt ticket](../../features/FEAT-0-founding-the-product-family/glossary/attempt-ticket.md) the
+core hands to the run it started. [0015](0015-one-api-over-code-hosts-and-cis.md) says why.
 
 ## Consequences
 

@@ -11,8 +11,8 @@
 // (features/FEAT-0-founding-the-product-family/adrs/0002).
 //
 // The driver never calls validateAttempt or applyAttempt itself: on every CI it
-// asks, and the core starts a step run, which makes the call with the step
-// ticket the core issued to it (architecture/adrs/0004-driver-sets-step-order.md).
+// asks, and the core starts a step run, which proves itself, claims its step ticket
+// and makes the call with both (architecture/adrs/0004-driver-sets-step-order.md).
 
 views {
   dynamic view flow_validate_and_apply {
@@ -22,13 +22,15 @@ views {
 
     teamCi -> svc_plow 'requestStepRun: asks plow to validate the attempt'
     svc_plow -> ci 'the core starts the step run in the trusted repository, through its launcher identity for step runs'
-    ci -> svc_plow 'validateAttempt: the step run, with its own token and its step ticket'
+    ci -> svc_plow 'claimRun: the step run proves itself and gets its step ticket'
+    ci -> svc_plow 'validateAttempt: the step run, with its step ticket and its run proof again'
     svc_plow -> ci 'downloads the attempt patch and report run artifact'
     svc_plow -> svc_plumb 'runs plumb model-free checks on the patch, in process, as a library'
     svc_plow -> svc_sluice 'createMessage: the model patch check, through the trusted edge; it can only add a refusal'
     teamCi -> svc_plow 'requestStepRun: asks plow to push the patch; refused without a signed verdict for the same digest'
     svc_plow -> ci 'the core starts the step run in the trusted repository, through its launcher identity for step runs'
-    ci -> svc_plow 'applyAttempt: the step run, with its own token and its step ticket'
+    ci -> svc_plow 'claimRun: the second step run proves itself and gets its own step ticket'
+    ci -> svc_plow 'applyAttempt: the step run, with its step ticket and its run proof again'
     svc_plow -> codeHost 'the bot-applier pushes the branch and opens or updates the pull request'
   }
 }

@@ -1,14 +1,16 @@
 # Key broker
 
-The part of sluice that exchanges a continuous integration (CI) job's identity for a key that
-serves one [attempt](attempt.md).
+The part of sluice that exchanges an [attempt ticket](attempt-ticket.md) for the key that serves one
+[attempt](attempt.md).
 
-It accepts calls only from sluice's two edges, over mutual Transport Layer Security (mTLS). It checks a CI job's
-[workload identity token](workload-identity-token.md), and only from a CI of the strong identity
-tier: its signature against the JSON Web Key Set (JWKS) of the issuer that the CI's workload
-identity profile pins, with an algorithm the profile allows, and the run identity the profile maps
-from its claims against sluice's claim policy (not from a fork, from a repository that one team
-registered as its attempts repository, on a protected ref) and against the attempt plow registered
-for that CI job. Below the strong tier it checks a [one-time ticket](one-time-ticket.md) instead.
-It issues at most one [attempt key](attempt-key.md) per CI job. The key has the attempt's budget and
-a time to live no longer than the job, and it stays in the edge: the job never sees it.
+It accepts calls only from sluice's two edges, over mutual Transport Layer Security (mTLS). From the
+[attempt edge](attempt-edge.md) it takes a ticket that sluice issued for an attempt plow registered,
+that has not lapsed and is not revoked, and that names that edge. It issues one
+[attempt key](attempt-key.md) for one attempt: the same ticket from the same edge gets the same key
+while the key lives. The key has the attempt's budget and never outlives the job, and it stays in the
+edge: the job never sees it. From the [trusted edge](trusted-edge.md) it takes no ticket; there it
+exchanges a caller's client certificate for a caller key.
+
+The broker reads no token of a continuous integration (CI) system and knows no CI. That a ticket went
+to the right run is shown by the [run proof](run-proof.md), which plow's core checks before it asks
+for the ticket.

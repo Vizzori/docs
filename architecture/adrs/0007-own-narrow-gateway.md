@@ -28,9 +28,11 @@ adds the work of carrying the fork.
   source at the recorded commit of a release tag, never taken from a tag or an image alone, is not
   forked as a base, and carries at most two emergency patches. Before it serves a
   pilot it passes the same gateway test suite that sluice must pass.
-- **Bridge and sluice are two adapters behind one thin application programming interface (API).** plow sees the gateway only through
-  its adapter: register an attempt or issue its one-time ticket, read the spend of its key and revoke it; create and update a team. Changing the
-  gateway changes one adapter, not plow.
+- **Bridge and sluice are two adapters behind one thin application programming interface (API).**
+  plow sees the gateway only through its adapter: register an attempt, issue its
+  [attempt ticket](../../features/FEAT-0-founding-the-product-family/glossary/attempt-ticket.md),
+  read the spend of its key and revoke it; create and update a team. Changing the gateway changes
+  one adapter, not plow.
 - **Kill criterion for the bridge:** it is switched off once sluice passes a canary. One team moves
   to sluice first, and its metered spend is reconciled with the provider's billing every day; when
   the gap and the overspend stay below the recorded thresholds for the whole canary, the other

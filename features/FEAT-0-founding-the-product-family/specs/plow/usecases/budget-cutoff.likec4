@@ -11,13 +11,14 @@ views {
     #req-PLOW-BUDGETS
     title 'Flows / plow: a budget cut-off reaches plow'
 
-    svc_plow.image -> svc_sluice 'createMessage: a model request with the attempt key, whose budget is spent'
+    svc_plow.image -> svc_sluice 'createMessage: a model request with the attempt ticket; the budget of the key the attempt edge adds is spent'
     svc_plow.image <- svc_sluice 'createMessage: 422 budget_exceeded; the agent image does not retry it and ends the attempt'
     svc_plow.client -> svc_plow.core 'getAttempt: has the attempt ended'
     svc_plow.core -> ci 'reads the attempt CI run: it ended and left its run artifact'
     svc_plow.core -> svc_plow.validator 'read the attempt report'
     svc_plow.validator -> ci 'downloads the report from the attempt own run artifact'
     svc_plow.core <- svc_plow.validator 'the report, checked against its schema: ended for its budget, with no patch'
+    svc_plow.core -> svc_sluice 'revokeAttemptKey: the job has ended, so the key can spend nothing more and its spend becomes final'
     svc_plow.core -> svc_sluice 'getAttemptSpend: reads what the attempt key spent, as sluice metered it'
     svc_plow.core -> svc_plow.journal 'records the ending and charges the task with the metered spend; nothing is left of the task budget'
     svc_plow.client <- svc_plow.core 'getAttempt: 200, finished, ending budget'

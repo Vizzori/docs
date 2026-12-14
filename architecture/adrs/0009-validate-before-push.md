@@ -40,17 +40,16 @@ gates in the target repository's own CI, and their rules and suppression files a
 paths.
 
 A **protected path** is one a patch may not touch. The list covers at least: the CI definition of
-every CI that can build the repository and every file each includes: what the CI adapter lists
-for the repository's configured CI (for a CI whose adapter publishes no such list, every
-patch is refused) and, whatever CI the installation configures, the CI definition paths of every
-CI a platform adapter or a workload identity profile names, such as `.gitlab-ci.yml`, `.gitlab/`,
-`.github/`, `.forgejo/`, `.gitea/`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml` and
-`bitbucket-pipelines.yml`, and of any other CI the team names; every file named CODEOWNERS, at any path;
-scripts that CI calls; dependency manifests and lock files;
-existing tests and test configuration; Dockerfiles and Git hooks; scanner configuration and
-suppression files; agent instruction files and folders; plumb rule files and `loam.json`; spec
-folders (`.kiro/`, `openspec/`, `specs/`, `.specify/`, and a loam docs repo); generated Gherkin;
-plow's own config files; and any path the team adds.
+every CI that can build the repository and every file each includes: what the CI adapter lists for
+the repository's configured CI (where the adapter can give no complete list for the repository,
+every patch is refused) and, whatever CI the installation configures, the CI definition paths of
+every CI a platform adapter names, such as `.gitlab-ci.yml`, `.gitlab/`, `.github/`, `.forgejo/`,
+`.gitea/`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml` and `bitbucket-pipelines.yml`, and of
+any other CI the team names; every file named CODEOWNERS, at any path; scripts that CI calls;
+dependency manifests and lock files; existing tests and test configuration; Dockerfiles and Git
+hooks; scanner configuration and suppression files; agent instruction files and folders; plumb rule
+files and `loam.json`; spec folders (`.kiro/`, `openspec/`, `specs/`, `.specify/`, and a loam docs
+repo); generated Gherkin; plow's own config files; and any path the team adds.
 
 "plumb level 0" is a cheap-model review that plumb runs on every pull request. It is **not** the
 model-free checks, and the two are kept apart: the model-free checks block, level 0 advises.

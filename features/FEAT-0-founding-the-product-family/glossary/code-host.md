@@ -8,9 +8,5 @@ plow reaches it only through its code host port, `codeHost`: files at a commit, 
 comments and threads, [markers](marker.md), approvals, [permission levels](permission-level.md) and
 actors, and merges at an expected head. The [bot-applier](bot-applier.md) holds the code host's
 write token, and no other part writes. In the model, the code host is the element `codeHost`; a
-team's [CI system](ci-system.md) is a separate element, because the two need not come from one vendor.
-
-| Host | Adapter |
-|---|---|
-| GitLab, self-hosted or cloud | this feature |
-| GitHub, Gitea, Forgejo, Bitbucket, Azure DevOps | a later feature each |
+team's [CI system](ci-system.md) is a separate element, because the two need not come from one
+vendor. What is known about each host is in [the host notes](../../../hosts/README.md).

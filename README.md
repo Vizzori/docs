@@ -12,8 +12,8 @@ checks that the documents agree with each other.
 |---|---|---|
 | [loam](https://github.com/Vizzori/loam) | A command-line tool (CLI). It keeps a system's design documents in one docs repository and checks that they agree. The documents are C4 architecture models (context, container and component diagrams) written in LikeC4, OpenAPI and AsyncAPI contracts, requirements with Given/When/Then scenarios, obligations, and architecture decision records (ADRs). | Nothing. |
 | [plumb](https://github.com/Vizzori/plumb) | Judges one change: any pull request, written by a person or by an agent. It has model-free checks that plow runs on a patch before it is pushed, model review at three levels (level 0: a cheap model reviews every pull request; levels 1 and 2: a coding agent in a disposable virtual machine looks deeper), and adapters that read a task from where its specification lives. It works without plow. So far it is requirements only, with no code. | loam, run as a process, and sluice's application programming interface (API). Both are optional. |
-| [sluice](https://github.com/Vizzori/sluice) | A narrow gateway to model providers. Provider keys stay in its core, and neither CI jobs nor people hold one. An attempt, one run of a coding agent, is registered with sluice, and its whole budget reserved, before its CI job can have a key. The job then proves who it is with the workload identity token its CI issues, checked by the profile sluice publishes for that CI; where that token cannot prove everything the strong identity tier requires, the exact job, the commit of its CI definition and a protected ref among them, the attempt's key is bought only with a one-time ticket that plow gets for the attempt, and how that ticket reaches sluice's edge is still an open question of FEAT-0 (OQ-34). The job gets model access for that attempt alone, without ever holding a key. Before every request, sluice reserves its cost from the team's budget, and it refuses the request when the budget cannot be checked. It works without plow; who sets up teams and registers attempts where plow is absent is FEAT-0's open question OQ-23. | Nothing. |
-| [plow](https://github.com/Vizzori/plow) | Runs artificial intelligence (AI) coding agents in a team's own CI. The agent only proposes a patch, from a disposable virtual machine (VM) that holds no key and no write right. Everything else happens outside the VM. It reaches a team's code host and CI only through ports, with one adapter per host or CI, and turns off what an adapter cannot prove ([ADR 0015](architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)). plow has four parts: a sealed core (the only part with rights), a client, the agent image, and a metrics gate. | plumb as a library and through its API, sluice's API, and loam through plumb's loam adapter. |
+| [sluice](https://github.com/Vizzori/sluice) | A narrow gateway to model providers. Provider keys stay in its core, and neither CI jobs nor people hold one. An attempt, one run of a coding agent, is registered with sluice, and its whole budget reserved, before its CI run starts. plow checks that the run is the one it started, the same way on every CI, and only then gets a ticket for the attempt from sluice. sluice's edge, outside the machine the agent runs in, exchanges that ticket for the attempt's key. The job gets model access for that attempt alone, without ever holding a key, and sluice itself checks no CI job. Before every request, sluice reserves its cost from the team's budget, and it refuses the request when the budget cannot be checked. It works without plow; who sets up teams and registers attempts where plow is absent is FEAT-0's open question OQ-23. | Nothing. |
+| [plow](https://github.com/Vizzori/plow) | Runs artificial intelligence (AI) coding agents in a team's own CI. The agent only proposes a patch, from a disposable virtual machine (VM) that holds no key and no write right. Everything else happens outside the VM. It reaches a team's code host and CI only through ports, the same for every host, with one adapter per host or CI, and turns off what an adapter cannot prove ([ADR 0015](architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)). plow has four parts: a sealed core (the only part with rights), a client, the agent image, and a metrics gate. | plumb as a library and through its API, sluice's API, and loam through plumb's loam adapter. |
 | [docs](https://github.com/Vizzori/docs) | This repository: the design of the other four. | Nothing. It describes all four and imports none. |
 
 Four decisions shape how they relate:
@@ -25,9 +25,9 @@ Four decisions shape how they relate:
   ([ADR 0014](architecture/adrs/0014-dependency-direction.md)). loam and sluice depend on nothing.
   plumb and plow use the others as the table says.
 - There is no shared contracts package. Each repository publishes the schemas of what it issues:
-  loam its `--json` output, plumb its verdict, sluice its API and the workload identity profile of
-  each CI it supports ([ADR 0015](architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)), plow
-  its steps protocol and its configuration.
+  loam its `--json` output, plumb its verdict, sluice its API, plow its steps protocol, its
+  configuration and the workload identity profile of each CI adapter whose CI signs tokens
+  ([ADR 0015](architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)).
 - plow's rig, a test stand that runs all four products together, pins one version of each and runs
   contract tests across them. A version set is tagged only when those tests pass
   ([ADR 0010](architecture/adrs/0010-version-set.md)).
@@ -59,6 +59,7 @@ What each combination gives:
 | `features/<FEAT>/` | A change in flight, written as a difference against the living documents. |
 | `features/archive/` | Finished features. |
 | `glossary/` | Terms, once the feature that brings them is archived. Until then they sit in `features/<FEAT>/glossary/`. |
+| `hosts/` | What is known about each code host and CI, one note for each, all in one form ([hosts/README.md](hosts/README.md)). A note holds facts that an adapter's own feature starts from, not requirements, and no adapter exists yet. |
 | `AGENTS.md` | How to work in this repository, for people and for AI agents. loam generates it. |
 
 Living documents describe what is true now. A feature describes one change as a difference against
@@ -95,7 +96,7 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 | Order | Feature | What it brings |
 |---|---|---|
 | 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | plumb's review core: a review service with seven bounded contexts, its API, its requirements and five flows. It was first written in plumb's repository and has since been edited here to match the family: plumb reaches models only through sluice and holds no provider key. |
-| 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and its first platform adapter; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
+| 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and the conformance suite every platform adapter must pass; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
 
 FEAT-1 comes first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
 (`submitReview` and `getReview`), and both features place plumb on the map.

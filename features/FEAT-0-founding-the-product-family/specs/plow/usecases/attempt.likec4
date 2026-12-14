@@ -1,11 +1,10 @@
 // plow: one attempt, from the step that starts it to the inputs its VM receives.
 // The core checks the budget, the team ceiling and the progress before it records
-// the attempt, registers it with the gateway before its CI run starts and binds
-// its run identity once the CI run exists; the VM then gets its inputs once, in its
-// preparation phase, and installs dependencies from the mirror without credentials.
-// The binding is drawn for a CI of the strong tier; below it no attempt starts until OQ-34 is
-// answered, after which the core gets a one-time ticket for the run it started instead, and
-// registers no run identity with the gateway.
+// the attempt, and registers it with the gateway before its CI run starts. The run
+// then proves that it is the one the core started, and gets the attempt ticket. The
+// VM has the attempt edge exchange that ticket for the key, gets its inputs with it
+// once, in its preparation phase, and installs dependencies from the mirror without
+// credentials. The flow is the same on every CI; only the kind of the run proof differs.
 
 specification {
   tag req-PLOW-ATTEMPT
@@ -16,15 +15,20 @@ views {
     #req-PLOW-ATTEMPT
     title 'Flows / plow: one attempt and its inputs'
 
-    svc_plow.client -> svc_plow.core 'createAttempt: kind code for one unit, with the idempotency key a retried CI job keeps'
+    svc_plow.client -> svc_plow.core 'createAttempt: kind code for one unit, with its idempotency key'
     svc_plow.core -> svc_plow.config 'the profile limits, at the config SHA pinned at intake'
     svc_plow.core -> svc_plow.journal 'checks the task budget, the team daily ceiling and the progress fingerprint, then records the attempt, in one transaction'
-    svc_plow.core -> svc_sluice 'registerAttempt: the team, the attempt key budget and the key lifetime, which is the job timeout; sluice reserves the whole budget before the CI run starts'
-    svc_plow.core -> ci 'starts the attempt CI run in the attempts repository through the launcher identity'
-    svc_plow.core -> svc_sluice 'registerAttempt: the same attempt again, bound to its run identity: its repository, CI run and CI job, its trigger actor, which is the launcher identity, its trigger kind and the SHA of its CI definition'
+    svc_plow.core -> svc_sluice 'registerAttempt: the team, the attempt key budget and how long the reservation may wait for a key; sluice reserves the whole budget before the CI run starts'
+    svc_plow.core -> ci 'starts the attempt CI run in the attempts repository through the launcher identity for attempts'
     svc_plow.client <- svc_plow.core 'createAttempt: 201, the attempt with its key budget'
-    svc_plow.image -> svc_plow.inputs 'getAttemptInputs: with the attempt own token, in the preparation phase'
-    svc_plow.inputs -> svc_plow.journal 'the attempt is in its preparation phase and has not received its inputs yet'
+    svc_plow.client -> svc_plow.core 'claimRun: the job of that run, with its run proof, before any untrusted code runs in it'
+    svc_plow.core -> ci 'reads the run back: the first execution of the run the core started, at a commit of the protected branch where the hardening check passes'
+    svc_plow.core -> svc_plow.journal 'records the kind of the proof, the execution and the accepted key, before anything is handed over'
+    svc_plow.core -> svc_sluice 'createTicket: how long the ticket may wait, and when its key stops, which is the end of the job timeout'
+    svc_plow.client <- svc_plow.core 'claimRun: 200, the attempt ticket, which the job hands to the attempt VM'
+    svc_plow.image -> svc_sluice 'listModels: the first call of the VM, with the ticket in the key header; the attempt edge exchanges the ticket for the attempt key and keeps the key outside the VM'
+    svc_plow.image -> svc_plow.inputs 'getAttemptInputs: with the attempt ticket, in the preparation phase'
+    svc_plow.inputs -> svc_plow.journal 'the hash of the ticket names the attempt, which is in its preparation phase and has not received its inputs yet'
     svc_plow.image <- svc_plow.inputs 'getAttemptInputs: 200, the bundle at the base SHA, the brief, the pinned rule packs and the profile'
     svc_plow.image -> mirror 'installs dependencies without credentials; after this the agent phase reaches only the attempt edge'
   }

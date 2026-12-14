@@ -25,8 +25,12 @@ Dependencies point one way:
 | docs | nobody | describes all four, imports none |
 
 Each repository publishes the schemas of what it emits: loam its `--json` envelope, plumb its
-verdict, sluice its API, plow its brief, report, job, config and steps protocol. There is no shared
-contracts package.
+verdict, sluice its API, plow its brief, report, job, config, workload identity profile and steps
+protocol. There is no shared contracts package.
+
+sluice verifies no CI token. Only plow reads the tokens a CI signs, by the profile its CI adapter
+publishes ([0015](0015-one-api-over-code-hosts-and-cis.md)), so no product depends on another for a
+CI's rules.
 
 ## Consequences
 

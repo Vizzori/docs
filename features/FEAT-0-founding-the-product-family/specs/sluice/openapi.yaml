@@ -7,20 +7,20 @@ info:
 
     The data plane takes model requests in three formats (Anthropic Messages, OpenAI Responses
     and OpenAI Chat Completions) and passes each to a provider that speaks the same format,
-    without converting it. sluice reads only the top-level fields it has to check; everything
-    else in the body passes through unchanged, and so does the provider's answer. Two edges
+    without converting it. sluice reads only the top-level fields it has to check and the
+    addresses the content names; everything else in the body passes through unchanged, and so does the provider's answer. Two edges
     serve the data plane: the attempt edge, in the network of attempt virtual machines (VMs),
     and the trusted edge, for plumb and plow's validator. The caller never holds a provider
     key: the edge adds the key that pays for the request.
 
-    The admin plane manages teams, registers attempts and issues one-time tickets for them,
+    The admin plane manages teams, registers attempts and issues attempt tickets for them,
     reads the spend of an attempt and revokes its key. It is served only on the core's admin
     listener, on its own network, and all of its paths start with `/v1/admin/`. An attempt
-    exists in sluice only once the admin plane has registered it (`registerAttempt`, for a CI
-    job whose CI is on the strong identity tier, by its workload identity token) or issued a
-    ticket for it (`createTicket`, for a CI below the strong tier); either way its whole budget
-    is reserved from its team's monthly budget first, and no key is ever issued without that
-    reservation.
+    exists in sluice only once the admin plane has registered it (`registerAttempt`); its whole
+    budget is reserved from its team's monthly budget first, and no key is ever issued without
+    that reservation. The attempt's key is issued only for its ticket (`createTicket`), which
+    the attempt edge exchanges at the key broker. sluice reads no token a continuous integration
+    (CI) system signs: plow checks the run it started before it asks for the ticket.
 
     Every refusal has one body, `Error`, and a stable `code` a client branches on. A 422
     `budget_exceeded` is final: sending the same request again cannot help until the budget is
@@ -32,16 +32,16 @@ info:
     Values a deployment sets, with the defaults sluice proposes until OQ-33 in FEAT-0's intent
     is answered: the largest request body (32 MiB), the time zone in which a team's month turns
     (UTC), the lifetime of a trusted caller key (15 minutes) and the age after which a reservation that no
-    running request holds any more is swept (15 minutes). The lifetime of an attempt key is set
-    per attempt and never exceeds the job's timeout.
+    running request holds any more is swept (15 minutes). When an attempt key stops is set per
+    attempt, with its ticket, and is never later than the end of the timeout of its CI job.
 
 servers:
   - url: https://{edge}
     description: |
       The data plane, served by both edges. The attempt edge is reachable only from the network
-      of attempt VMs and adds the attempt key itself. The trusted edge is reachable only from
-      plow's core, plumb's review service and the trusted repository, with a mutual Transport Layer Security (mTLS) client
-      certificate. Neither edge serves an admin path.
+      of attempt VMs, takes the attempt's ticket and adds the attempt key itself. The trusted edge
+      is reachable only from plow's core, plumb's review service and the trusted repository, with a
+      mutual Transport Layer Security (mTLS) client certificate. Neither edge serves an admin path.
     variables:
       edge:
         default: localhost:8443
@@ -276,12 +276,7 @@ paths:
         provider key never passes through this API: `providerKeyRef` names a key the core
         already holds. A change applies to the next reservation of every key of the team; a key
         already issued keeps its own budget, and a model removed from the team is refused from
-        its next request on. An attempts repository belongs to at most one team, so that a CI
-        job's repository always names the team that pays. plow names a repository among the
-        team's `attemptRepositories` only while it passes plow's hardening check (PLOW-PORT-CI),
-        and withdraws it, by sending the team again without it, when plow's scheduled sweep finds
-        the check failing; sluice holds no code host credential and checks no repository's
-        settings itself.
+        its next request on.
       security:
         - adminClient: []
       parameters:
@@ -301,37 +296,28 @@ paths:
                 $ref: "#/components/schemas/Team"
         "400":
           $ref: "#/components/responses/RequestRefused"
-        "409":
-          $ref: "#/components/responses/RepositoryClaimed"
         "503":
           $ref: "#/components/responses/StoreUnavailable"
 
   /v1/admin/attempts/{attemptId}:
     put:
       operationId: registerAttempt
-      summary: Register one attempt that runs as a CI job on the strong identity tier, and reserve its budget
+      summary: Register one attempt and reserve its budget
       description: |
-        For a continuous integration (CI) system on the strong identity tier, whose CI jobs carry
-        a workload identity token that proves the repository, the CI run, the exact job, who
-        started the run, that the ref is protected and the commit of the CI definition the job
-        runs (SLUICE-ARCH-WORKLOAD-IDENTITY). A CI below the strong tier gets no registration:
-        its attempts get their keys only through `createTicket`. plow registers each attempt
-        before its job can exchange that token: the team that pays, the attempt's budget (which
-        plow works out, for example the smaller of the attempt limit and what is left of the
-        task's budget), the lifetime of its key (the job's timeout) and the run identity it runs
-        as. The whole budget is reserved from the team's monthly budget before the registration
-        exists; when it cannot be, nothing is registered.
+        plow registers each attempt before the attempt starts: the team that pays, the attempt's
+        budget (which plow works out, for example the smaller of the attempt limit and what is
+        left of the task's budget) and how long the reservation may wait for a key. The whole
+        budget is reserved from the team's monthly budget before the registration exists; when it
+        cannot be, nothing is registered.
 
-        The key broker issues a key only for a job whose workload identity token gives a run
-        identity that matches a registered attempt, field for field, and only once. A
-        registration that no job has exchanged lapses when its key lifetime has passed since it
-        was made, and its reservation goes back to the team.
+        A registration buys no key itself: only the ticket `createTicket` gives for the attempt
+        does. A registration whose attempt has no key lapses when `reservedFor` has passed since
+        it was made: the attempt becomes `expired`, its ticket, if it has one, is void, and its
+        reservation goes back to the team.
 
         Sending the same registration again answers 200 with the attempt as it stands and
-        reserves nothing more. So does a second registration that only adds the `runIdentity` to
-        one made without it, which is how plow binds the run identity once the CI run exists. Any
-        other difference, or an attempt that already has a ticket, is refused with 409
-        `attempt_exists`.
+        reserves nothing more. The same attempt with another team, budget or `reservedFor` is
+        refused with 409 `attempt_exists`.
       security:
         - adminClient: []
       parameters:
@@ -366,22 +352,28 @@ paths:
         "503":
           $ref: "#/components/responses/StoreUnavailable"
 
-  /v1/admin/tickets:
+  /v1/admin/attempts/{attemptId}/ticket:
     post:
       operationId: createTicket
-      summary: Issue a one-time ticket for one attempt
+      summary: Issue the ticket that buys the key of a registered attempt
       description: |
-        For a continuous integration (CI) system below the strong identity tier, whose workload
-        identity token, if it has one, does not prove all that the strong tier requires, such as
-        the exact CI job or the commit of its CI definition (SLUICE-ARCH-WORKLOAD-IDENTITY): the
-        attempts of such a CI get their keys only this way. The ticket registers the attempt: the attempt's whole budget is reserved from the
-        team's monthly budget before the ticket exists. The ticket is shown once, in this answer,
-        and stored only as a hash; the key broker exchanges it for an attempt key once. An unused
-        ticket lapses after `expiresIn` seconds, and its reservation goes back to the team.
-        plow's core hands the ticket to the attempt edge itself, never through the CI's own
-        variables or parameters (how is OQ-34 in FEAT-0's intent).
+        plow asks for the ticket when the run it started for the attempt has proved itself, and
+        hands it to that run (PLOW-RUN-PROOF). The attempt's VM sends it in the key header of its
+        requests, and the attempt edge exchanges it at the key broker for the attempt key. The
+        ticket is shown once, in this answer, and stored only as a hash.
+
+        A ticket reserves nothing: `registerAttempt` already reserved the attempt's budget. While
+        the attempt has no key, the request may be repeated; each new ticket voids the one before.
+        An unused ticket lapses after `expiresIn` seconds, and the reservation stays until the
+        registration lapses.
+
+        The ticket works only at the attempt edge it names, never at the trusted edge. The same
+        ticket from that edge buys the same key as long as the key lives, so that a lost answer or
+        a restart of the edge stops no attempt.
       security:
         - adminClient: []
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
       requestBody:
         required: true
         content:
@@ -398,17 +390,9 @@ paths:
         "400":
           $ref: "#/components/responses/RequestRefused"
         "404":
-          $ref: "#/components/responses/TeamUnknown"
+          $ref: "#/components/responses/AttemptUnknown"
         "409":
-          description: |
-            The attempt already has a ticket (`ticket_exists`), or is registered for a CI job
-            through `registerAttempt` (`attempt_exists`). Nothing is issued.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "422":
-          $ref: "#/components/responses/BudgetExceeded"
+          $ref: "#/components/responses/AttemptClosed"
         "503":
           $ref: "#/components/responses/StoreUnavailable"
 
@@ -442,11 +426,11 @@ paths:
       description: |
         From then on every request with the key is answered 401 `key_invalid`, and a stream in
         flight is closed (the default of OQ-20 in FEAT-0's intent) and charged what was metered.
-        Revoking is idempotent, and works before a key exists: the attempt's registration or
-        ticket becomes void and no key is ever issued for the attempt. What the key has not spent
-        goes back to the team's budget once its requests in flight settle. plow revokes when the
-        job ends; a key whose lifetime passes without a revocation stops on its own, the same
-        way.
+        Revoking is idempotent, and works before a key exists: the attempt's registration and its
+        ticket become void, and no ticket and no key is ever issued for the attempt again. What
+        the key has not spent goes back to the team's budget once its requests in flight settle.
+        plow revokes when the job ends; a key whose lifetime passes without a revocation stops on
+        its own, the same way.
       security:
         - adminClient: []
       parameters:
@@ -467,16 +451,17 @@ components:
       name: x-api-key
       description: |
         The attempt key, in the header the Messages format uses. The attempt edge adds it
-        outside the attempt VM; no sluice key is ever inside the VM. Whatever the VM sends in this
-        header is replaced. Until OQ-34 in FEAT-0's intent is answered, the VM sends its CI job's
-        workload identity token here, which the edge exchanges once at the key broker and never
-        passes on.
+        outside the attempt VM; no sluice key is ever inside the VM. The VM sends its attempt
+        ticket in this header. The edge takes the ticket out, exchanges it at the key broker and
+        never passes it on. A value that is no live ticket is answered 401 `key_invalid`, and
+        nothing is sent on.
     attemptBearer:
       type: http
       scheme: bearer
       description: |
         The attempt key, in the `Authorization: Bearer` header the two OpenAI formats use. The
-        attempt edge adds and replaces it exactly as it does `x-api-key`.
+        VM sends its attempt ticket here, and the attempt edge takes it out and adds the key
+        exactly as it does in `x-api-key`.
     trustedClient:
       type: mutualTLS
       description: |
@@ -488,7 +473,8 @@ components:
       type: mutualTLS
       description: |
         plow's admin client certificate. A client without it does not complete the connection to
-        the admin listener, so it gets no answer at all. The admin client certificate, like every
+        the admin listener, so it gets no answer at all. Which other admin clients a deployment
+        may name is OQ-23 in FEAT-0's intent. The admin client certificate, like every
         certificate between sluice's parts, is issued by the deployment's private certificate
         authority and lives 24 to 72 hours.
 
@@ -531,8 +517,8 @@ components:
       in: path
       required: true
       description: |
-        plow's identifier of the attempt, as `registerAttempt` or `createTicket` named it. An
-        attempt key, its registration or ticket, its reservation and its spend all belong to it.
+        plow's identifier of the attempt, as `registerAttempt` named it. The attempt's
+        registration, its ticket, its key, its reservation and its spend all belong to it.
       schema:
         type: string
         minLength: 1
@@ -548,20 +534,22 @@ components:
     RequestRefused:
       description: |
         The request is outside the allowed shape and reached no provider: a top-level field
-        outside the allowlist for its format, a tool the provider would run itself, a body over
+        outside the allowlist for its format, a tool the provider would run itself, content that
+        names an address the provider would fetch itself, a body over
         the size limit, or, on the trusted edge, no `Sluice-Team` header. On the admin plane: a
         team, registration or ticket sluice cannot hold, such as a provider key reference the
         core does not hold, a model with no price, a budget above the team's attempt budget, a
-        run identity whose repository is not one of the team's attempts repositories, or a run
-        identity whose profile is not one the deployment accepts at the strong identity tier.
+        ticket lifetime above 900 seconds, a `keyExpiresAt` that has already passed, an attempt
+        edge the deployment does not have, or no edge named where it has more than one.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     KeyInvalid:
       description: |
-        The key is unknown, revoked or past its time to live, or the workload identity token or
-        ticket the edge presented bought no key. Final.
+        The key is unknown, revoked or past its time to live, or the attempt edge got no live
+        ticket in the key header, or got one from another address than the one that used it first.
+        Final.
       content:
         application/json:
           schema:
@@ -578,8 +566,8 @@ components:
       description: |
         The key's budget or the team's monthly budget cannot cover the reservation. Final:
         retrying cannot help until the budget is raised through the admin plane. On
-        `registerAttempt` and `createTicket`, the team's monthly budget cannot cover the
-        attempt's budget, and nothing is registered or issued.
+        `registerAttempt`, the team's monthly budget cannot cover the attempt's budget, and
+        nothing is registered.
       content:
         application/json:
           schema:
@@ -618,23 +606,23 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
     AttemptUnknown:
-      description: sluice has neither registered this attempt nor issued a ticket for it.
+      description: sluice has not registered this attempt (`attempt_unknown`).
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     AttemptExists:
       description: |
-        This attempt is already registered with different values, or already has a ticket
-        (`attempt_exists`). An attempt is registered once, by one route; nothing changed.
+        This attempt is already registered with another team, budget or `reservedFor`
+        (`attempt_exists`). Nothing changed.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    RepositoryClaimed:
+    AttemptClosed:
       description: |
-        An attempts repository the team names already belongs to another team
-        (`repository_claimed`). The team is as it was before.
+        The attempt already has its key, its registration lapsed, or plow revoked it
+        (`attempt_closed`). No ticket is issued.
       content:
         application/json:
           schema:
@@ -865,20 +853,6 @@ components:
         providerKeyRef:
           type: string
           description: The name of a provider key the core holds. The key itself never passes through this API.
-        attemptRepositories:
-          type: array
-          items:
-            type: string
-            minLength: 1
-          description: |
-            The attempts repositories, by stable id, whose CI jobs may exchange their workload
-            identity token for one of the team's attempt keys: each as a workload identity profile
-            gives a run identity's `repositoryId`, never a path or a name. A repository belongs to
-            at most one team. The key broker issues a key only for a token whose repository is one
-            of these and whose `refProtected` is true. plow names a repository here only while it
-            passes plow's hardening check (PLOW-PORT-CI), and withdraws it when plow's scheduled
-            sweep finds the check failing; from then on the broker issues no key for a job of that
-            repository.
         spent:
           readOnly: true
           $ref: "#/components/schemas/Money"
@@ -904,16 +878,11 @@ components:
           description: The cap on the output tokens of one request.
         attemptBudget:
           $ref: "#/components/schemas/Money"
-          description: The most one attempt may be given, through `registerAttempt` or `createTicket`.
+          description: The most one attempt may be given, through `registerAttempt`.
 
     AttemptRegistration:
       type: object
-      required: [teamId, budget, keyTimeToLive]
-      description: |
-        One attempt that runs as a CI job on the strong identity tier. plow may register the
-        attempt first, which reserves its budget, and bind its `runIdentity` with a second
-        `registerAttempt` once the CI run exists; every other field must be the same in both. The
-        key broker refuses every workload identity token for an attempt with no `runIdentity`.
+      required: [teamId, budget, reservedFor]
       properties:
         teamId:
           type: string
@@ -923,137 +892,55 @@ components:
           description: |
             The attempt's budget, which plow works out: for example the smaller of the attempt limit
             and what is left of the task's budget. No larger than the team's attempt budget.
-        keyTimeToLive:
-          type: integer
-          minimum: 1
+        reservedFor:
+          type: string
+          format: duration
           description: |
-            Seconds from the registration after which the attempt's key stops, and after which a
-            registration no job has exchanged lapses: the job's timeout.
-        runIdentity:
-          $ref: "#/components/schemas/RunIdentity"
-
-    RunIdentity:
-      type: object
-      required: [profile, repositoryId, runId, executionId, triggerActor, triggerKind, configDigest]
-      description: |
-        The CI run and job an attempt runs as, as its workload identity token will carry them:
-        the run identity that verifying the token by its CI's workload identity profile gives
-        (SLUICE-ARCH-WORKLOAD-IDENTITY). The key broker issues the attempt's key only for a token
-        whose run identity equals these values on every required field, and only once per
-        `executionId`. Every id is the CI's stable id, never a path or a name, and a required
-        field the token carries as null counts as missing, so it buys no key.
-
-        `ref`, `refKind`, `refProtected`, `sha`, `runnerId` and `fork` are what the token itself
-        proves, so a registration does not carry them. The broker checks them against its claim policy, never
-        against a registration: `refProtected` must be true, `fork` false, and, where the profile
-        maps a runner, the runner must be in the agent runner pool. The broker never takes a
-        claim that is the same for every runner of a self-hosted installation as proof of the
-        runner.
-      properties:
-        profile:
+            How long the reservation may wait for a key, counted from the registration, as an ISO
+            8601 duration such as `PT45M`. An attempt that has no key by then lapses, and its
+            reservation goes back to the team.
+        reference:
           type: string
-          minLength: 1
           description: |
-            The workload identity profile the token is verified by: one the deployment accepts,
-            of the strong identity tier. A token verified by another profile does not match.
-        repositoryId:
-          type: string
-          minLength: 1
-          description: |
-            The repository the CI job runs in, by the CI's stable id as the profile gives it; one
-            of the team's attempts repositories (`attemptRepositories`).
-        runId:
-          type: string
-          minLength: 1
-          description: The CI run, by the CI's stable id.
-        executionId:
-          type: string
-          minLength: 1
-          description: The exact CI job in the run, by the CI's stable id. One key per `executionId`.
-        triggerActor:
-          type: string
-          minLength: 1
-          description: The trigger actor, the launcher identity that started the attempt's CI run.
-        triggerKind:
-          type: string
-          minLength: 1
-          description: How the CI run was started, as the launcher identity started it.
-        configDigest:
-          type: string
-          minLength: 1
-          description: |
-            The commit of the top-level CI definition the job runs, so that a job whose CI
-            definition was changed gets no key; a token that cannot name that commit buys none
-            either.
-        ref:
-          type: string
-          readOnly: true
-          description: The ref the CI run runs on, as the token gives it. Never matched against a registration.
-        refKind:
-          type: string
-          enum: [branch, tag, unknown]
-          readOnly: true
-          description: Whether the ref is a branch or a tag, as the token gives it; `unknown` where the token cannot tell. Never matched against a registration.
-        refProtected:
-          type: boolean
-          readOnly: true
-          description: Whether the token proves the ref protected. The broker issues no key unless it is true.
-        sha:
-          type: string
-          readOnly: true
-          description: The commit the CI run runs on, as the token gives it. Never matched against a registration.
-        runnerId:
-          type: string
-          readOnly: true
-          description: |
-            The runner that runs the job, where the profile maps one. The broker issues no key for
-            a runner outside the agent runner pool.
-        fork:
-          type: boolean
-          readOnly: true
-          description: |
-            True when the CI run comes from a fork, such as a pull request CI run from a fork. The
-            broker issues no key for a fork, and counts a token whose profile cannot tell as one.
+            A value of plow's own, for the person who reads the admin log. sluice writes it there
+            and uses it for nothing else.
 
     TicketRequest:
       type: object
-      required: [attemptId, teamId, budget, keyTimeToLive]
+      required: [keyExpiresAt]
       properties:
-        attemptId:
-          type: string
-          description: plow's identifier of the attempt; the ticket and the key it buys belong to it alone.
-        teamId:
-          type: string
-        budget:
-          $ref: "#/components/schemas/Money"
-          description: The attempt's budget; no larger than the team's attempt budget.
         expiresIn:
           type: integer
           minimum: 1
           maximum: 900
           default: 300
-          description: Seconds until an unused ticket lapses and its reservation goes back to the team (the default of OQ-21).
-        keyTimeToLive:
-          type: integer
-          minimum: 1
-          description: Seconds the attempt key lives once the ticket is exchanged; set to the attempt's job timeout, and never longer.
+          description: |
+            Seconds until an unused ticket lapses (the default of OQ-21). A ticket never outlives
+            the attempt's registration.
+        keyExpiresAt:
+          type: string
+          format: date-time
+          description: |
+            When the attempt key stops, as an absolute time. plow sets it to the end of the
+            timeout of the attempt's CI job, and never later.
+        edge:
+          type: string
+          minLength: 1
+          description: |
+            The attempt edge the ticket works at, by the name the deployment gives it. Required
+            where the deployment has more than one attempt edge.
 
     Ticket:
       type: object
-      required: [ticket, attemptId, teamId, budget, expiresAt]
+      required: [ticket, expiresAt]
       properties:
         ticket:
           type: string
           description: The secret the attempt edge exchanges for the key. Shown only in this answer.
-        attemptId:
-          type: string
-        teamId:
-          type: string
-        budget:
-          $ref: "#/components/schemas/Money"
         expiresAt:
           type: string
           format: date-time
+          description: When the ticket lapses, if it is not used before.
 
     AttemptSpend:
       type: object
@@ -1067,9 +954,9 @@ components:
           type: string
           enum: [registered, ticketed, active, expired, revoked]
           description: |
-            `registered`: registered for a CI job, no key yet; `ticketed`: a ticket exists, no key
-            yet; `active`: the key can spend; `expired`: the registration, the ticket or the key
-            lapsed; `revoked`: plow revoked it.
+            `registered`: its budget is reserved, and it has no live ticket and no key; `ticketed`:
+            it has a live ticket, and no key yet; `active`: the key can spend; `expired`: the
+            registration or the key lapsed; `revoked`: plow revoked it.
         expiresAt:
           type: string
           format: date-time
@@ -1130,17 +1017,15 @@ components:
             - store_unavailable
             - team_unknown
             - attempt_unknown
-            - ticket_exists
             - model_not_allowed
             - attempt_exists
-            - repository_claimed
+            - attempt_closed
             - route_unknown
           description: |
             The stable code a client branches on, with its status: `request_refused` 400,
             `key_invalid` 401, `model_not_allowed` 403, `team_unknown`, `attempt_unknown` and
-            `route_unknown` 404, `ticket_exists`, `attempt_exists` and `repository_claimed` 409,
-            `budget_exceeded` 422, `rate_limited` 429, `provider_error` 502, `store_unavailable`
-            503.
+            `route_unknown` 404, `attempt_exists` and `attempt_closed` 409, `budget_exceeded` 422,
+            `rate_limited` 429, `provider_error` 502, `store_unavailable` 503.
         message:
           type: string
           description: For a person. Never branch on it.

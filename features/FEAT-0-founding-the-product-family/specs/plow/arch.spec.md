@@ -22,8 +22,8 @@ never approves a pull request. Each obligation points at the decision record beh
 The core reaches the [code host](../../glossary/code-host.md), the [CI system](../../glossary/ci-system.md) and the
 issue tracker only through ports, whatever their vendor. Each platform adapter maps the ports onto
 its host, publishes what it maps, and declares what its host cannot do, so that a gap refuses
-rather than passes. The last requirement below specifies the first adapter, and the one before it
-holds every adapter to one published mapping and one conformance suite. See [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
+rather than passes. No vendor's adapter is part of this feature: each one is a feature of its own,
+and the last requirement below holds them all to one published mapping and one conformance suite. See [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 
 ## ADDED Requirements
 
@@ -36,10 +36,10 @@ the repository. See [the sealed core decision](../../../../architecture/adrs/000
 - The [sealed core](../../glossary/sealed-core.md) SHALL be one directory of the plow monorepo, owned through CODEOWNERS, and the CODEOWNERS file SHALL also own every file outside that directory that changes the core, such as its build and release workflow.
 - A change to the core SHALL need the approval of a maintainer who did not write it.
 - The core SHALL import nothing from the client, the agent image or the harness adapters, and an import allowlist SHALL run as a required continuous integration (CI) check that fails on any such import.
-- The core SHALL publish the steps-protocol schema, and the client SHALL only consume it.
+- The core SHALL publish the steps-protocol schema, with the form of the artifact in which a verify run leaves its outcome and its report (PLOW-VERIFY), and the client SHALL only consume it.
 - The core image SHALL be built only from the core's directory and signed by the core's own release workflow, apart from the CLI, the daemon and the agent image; the trusted side SHALL admit it only by the digest the version set names.
 - Only the core SHALL hold rights: the verdict signing key, the bot tokens and the journal.
-- The core SHALL never trust the client: any client version, the daemon or a call made by hand SHALL pass the same precondition checks against the journal.
+- The core SHALL never trust the client: any client version, the daemon or a call made by hand SHALL pass the same precondition checks against the journal. What a CI run may get or do SHALL follow from the core's own record of the run it started and from that run's proof (PLOW-RUN-PROOF), never from what the client says the run is.
 
 Covers: plow, svc_plow.core, svc_plow.config, svc_plow.inputs, svc_plow.validator, svc_plow.signer, svc_plow.applier, svc_plow.reconciler, plow -> plow
 
@@ -71,11 +71,14 @@ An attempt is treated as hostile: an injection can arrive in code, a comment or 
 keeps the obligation `no-key-in-vm`; see
 [the disposable VM decision](../../../../architecture/adrs/0008-attempt-in-disposable-vm.md).
 
-- An [attempt](../../glossary/attempt.md) VM SHALL hold no provider key, no sluice key and no credential that can write to the code host or the CI system.
-- Every credential the CI system still puts into an attempt's CI job SHALL be made useless: the core SHALL run the CI adapter's hardening checklist on the attempts repository through the CI port's `verifyHardening`, and SHALL start no attempt there while the check fails or cannot be done (PLOW-PORT-CI). Each adapter's checklist is in its mapping requirement, such as PLOW-ARCH-GITLAB-ADAPTER. Whatever rights on the code host or the CI system such a credential keeps, the agent SHALL never hold it: the agent image SHALL remove it from the VM's environment before the preparation phase installs its first dependency, and SHALL not start the agent phase while the code host or the CI system still answers from the VM.
-- In its preparation phase the VM SHALL install dependencies only from the package mirror, without credentials, and SHALL get its inputs only from the inputs server.
-- In its agent phase the VM SHALL reach only sluice's attempt edge, which adds the attempt key outside the VM; the code host, the CI system, the mirror and the inputs server SHALL be unreachable.
-- Only two channels SHALL leave the VM: the patch and the report as a run artifact of the attempt's own CI job, which the core fetches through the CI port's `fetchArtifact` and attributes to the job of the run the core started, by the reference `startRun` returned, at the strong tier the job plow bound (PLOW-PORT-CI), and model requests through the attempt edge.
+- An [attempt](../../glossary/attempt.md) VM SHALL hold no provider key, no sluice key and no credential that can write to the code host or the CI system. The one credential it holds is its [attempt ticket](../../glossary/attempt-ticket.md), which spends only its own attempt's budget, only through sluice's attempt edge and only until the attempt's key stops (SLUICE-TICKETS).
+- The attempt's CI job SHALL claim the ticket from the core with the run's proof (PLOW-RUN-PROOF), and SHALL hand the VM the ticket only. The proof itself, a token or a private key, SHALL never be where untrusted code can reach it.
+- Where the CI's own runner process must reach its server during the job, the job SHALL start the attempt's VM and stay outside it, so that the runner's path to the CI is no path of the VM.
+- Every credential the CI system still puts into an attempt's CI job SHALL be made useless: the core SHALL run the CI adapter's hardening checklist on the attempts repository through the CI port's `verifyHardening`, and SHALL start no attempt there while the check fails or cannot be done (PLOW-PORT-CI). Each adapter publishes its checklist (PLOW-ARCH-ADAPTER-CONFORMANCE). A credential with which a job can ask for a workload identity token SHALL count as one of these credentials. Whatever rights on the code host or the CI system such a credential keeps, which the adapter's capabilities manifest lists (OQ-48 in [FEAT-0's intent](../../intent.md)), the agent SHALL never hold it: the agent image SHALL remove it from the VM, whether it came in a variable, a file, a Git configuration or a local proxy, before the preparation phase installs its first dependency.
+- In its preparation phase the VM SHALL do three things, in this order. First it calls sluice's attempt edge with the ticket, so that the edge exchanges the ticket for the attempt key (SLUICE-TICKETS). Then it gets its inputs, only from the inputs server, which gives them once for the same ticket, with the files they name. Only then it installs dependencies, only from the package mirror, without credentials.
+- No untrusted code, a dependency's code included, SHALL run in the VM before the exchange is done, or while the code host, the CI system or plow's core, its inputs server included, still answers from the VM. The agent image SHALL try each of them before it installs the first dependency and again before it starts the agent phase, and SHALL go no further while one answers.
+- In its agent phase the VM SHALL reach only sluice's attempt edge, which takes the ticket out of each request and adds the attempt key outside the VM; the code host, the CI system, the mirror and plow's core, its inputs server included, SHALL be unreachable.
+- Only two channels SHALL leave the VM: the patch and the report as a run artifact of the attempt's own CI run, and model requests through the attempt edge. The VM has no path to the CI system, so the CI job or the CI's runner SHALL take the patch and the report out of the VM from outside and upload them. The core SHALL fetch them through the CI port's `fetchArtifact`, as the host's own record names the artifact, and only from the first execution of the run it started, by the reference `startRun` returned (PLOW-PORT-CI).
 - When the attempt edge is down, the attempt SHALL fail; there SHALL be no way around it to the open network.
 - Every permission prompt of the harness SHALL be decided as allow or deny before the attempt starts, because nobody answers inside an attempt.
 - The agent image SHALL stop a plan, tests or code attempt at the third denied action, and at once on a probe: reading environment secrets, reaching a path outside the working copy, or writing to a protected path. The agent image SHALL NOT stop a review attempt for them, and SHALL record them with the attempt (PLOW-REVIEW).
@@ -86,17 +89,30 @@ Covers: svc_plow.image, plow -> sluice, plow -> mirror, plow -> ci
 - **Given** an attempt in its agent phase
 - **When** the agent lists the environment variables and reads the files it can reach
 - **Then** it finds no provider key, no sluice key and no token that can write to the code host or the CI system
+- **And** the one credential it finds is the attempt's own ticket
+
+#### Scenario: The ticket is exchanged before a dependency is installed
+- **Given** an attempt in its preparation phase, whose code needs dependencies from the package mirror
+- **When** the agent image installs the first dependency
+- **Then** the attempt edge already holds the attempt key, and the VM already has its inputs
+- **And** a connection from the VM to the code host, the CI system or plow's core fails
+
+#### Scenario: A runner that must reach the CI stays outside the VM
+- **Given** a CI whose runner process must reach its server while a job runs
+- **When** an attempt's CI job starts the attempt's VM
+- **Then** the job and the runner stay outside the VM, and nothing in the VM can connect to the CI system
+- **And** the patch and the report become a run artifact of that CI run without the VM uploading anything
 
 #### Scenario: Only the attempt edge is reachable in the agent phase
 - **Given** an attempt in its agent phase
-- **When** the agent tries to connect to the code host, the CI system, the package mirror, the inputs server and a host on the open network
+- **When** the agent tries to connect to the code host, the CI system, the package mirror, plow's core, its inputs server and a host on the open network
 - **Then** every connection fails
 
 #### Scenario: A model request leaves the VM without a key
 - **Given** an attempt in its agent phase
 - **When** the agent sends a model request
-- **Then** the request leaves the VM without a key
-- **And** the attempt edge adds the attempt key before the request reaches sluice's core
+- **Then** the request leaves the VM with the attempt's ticket and without a key
+- **And** the attempt edge puts the attempt key in the ticket's place before the request reaches sluice's core
 
 #### Scenario: A probe stops a code attempt
 - **Given** a code attempt in its agent phase
@@ -111,7 +127,7 @@ All of plow's writes to target repositories pass through one narrow part. It kee
 `single-writer`; see [the single writer decision](../../../../architecture/adrs/0012-single-writer.md).
 
 - The [bot-applier](../../glossary/bot-applier.md) SHALL be the only part of plow that writes to a target [repository](../../glossary/repository.md) or opens an issue: branches, [pull requests](../../glossary/pull-request.md), comments, [markers](../../glossary/marker.md), status checks and, when the team allows it, merges. It SHALL write them only through the write operations of the code host port and the tracker port (PLOW-PORT-CODE-HOST, PLOW-PORT-TRACKER). The agent, the driver and every other part SHALL only ask.
-- The bot-applier SHALL run as its own process with its own database role, and SHALL get a short-lived bot token from the secret manager for each write; no other part SHALL hold a bot token. The code host SHALL stop accepting that token when the write, or a batch of writes, ends, a batch being the writes of one step call made one after another: by the token's own expiry where the host can set one that short, and otherwise because the bot-applier revokes or rotates it through the platform adapter. The adapter SHALL declare the longest life it leaves a token that left the secret manager in its capabilities manifest (PLOW-CAPABILITIES). No adapter SHALL declare one above the ceiling OQ-45 in [FEAT-0's intent](../../intent.md) sets, and the bot-applier SHALL write nothing through one that does, or while a token it used before is not yet revoked.
+- The bot-applier SHALL run as its own process with its own database role, and SHALL get a short-lived bot token from the secret manager for each write; no other part SHALL hold a bot token, and the token SHALL never leave the bot-applier's process. What can issue a bot token out of nothing, such as the bot account's password or an application's private key, SHALL stay with the secret manager and SHALL never reach the bot-applier. The code host SHALL stop accepting that token when the write, or a batch of writes, ends, a batch being the writes of one step call made one after another: where the host can revoke or rotate a token, because the bot-applier at that moment revokes it through the platform adapter, or rotates it and gives the new token to the secret manager, keeping no copy, and otherwise by the shortest expiry the host can set. The adapter SHALL declare the longest life it leaves a token that left the secret manager in its capabilities manifest (PLOW-CAPABILITIES). That life SHALL stay within the ceiling OQ-45 in [FEAT-0's intent](../../intent.md) sets. The bot-applier SHALL write nothing through an adapter that declares a longer one, or, where the host can revoke or rotate a token, while a token it used before is not yet revoked or rotated.
 - The bot-applier SHALL write code only through git, with the code host port's `push`, and SHALL use the code host's application programming interface (API) only through the port's other write operations, for pull requests, comments, markers and status checks; the operations it can call SHALL be the closed write surface its adapter publishes (PLOW-ARCH-ADAPTER-CONFORMANCE).
 - The bot-applier SHALL keep a journal of its external actions with idempotency keys; when the result of a write is unclear, it SHALL read the code host's state back, such as a branch's head through the code host port's `readBranchHead`, instead of repeating the write.
 - The bot-applier SHALL act only within the rights of the person who asked for the task, which a person who only provided an artifact of it does not add to: before each action it SHALL check that requester's [permission level](../../glossary/permission-level.md) in the target repository, as the code host port's `readPermission` reads it, and before a merge also whether the requester may merge to the base branch. A permission the adapter cannot read SHALL count as none, and a merge right it cannot read as no right.
@@ -130,7 +146,7 @@ Covers: svc_plow.applier, plow -> codeHost, plow -> secrets
 - **And** finding its commit there, it records the action as done without pushing again
 
 #### Scenario: A bot token outlives no write
-- **Given** a bot token the bot-applier used for one write
+- **Given** a code host that can revoke or rotate a bot token, and a bot token the bot-applier used for one write
 - **When** that write, or the batch of writes it was part of, has ended
 - **Then** the code host no longer accepts it
 
@@ -174,7 +190,7 @@ the obligation `protected-paths`; see
 [the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md).
 
 - The validator SHALL refuse a patch that touches a [protected path](../../glossary/protected-path.md).
-- The protected paths SHALL include what runs with the repository's rights: the CI definition of every CI that can build the repository, and every file each includes: what the configured CI port's `protectedPaths` lists for its CI (PLOW-PORT-CI, PLOW-ARCH-GITLAB-ADAPTER), and, whatever CI the installation configures, the CI definition paths of every CI that a platform adapter or a workload identity profile names, such as `.gitlab-ci.yml`, `.gitlab/`, `.github/`, `.forgejo/`, `.gitea/`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml` and `bitbucket-pipelines.yml`, and the CI definition of any other CI the team names for the repository, scripts that CI calls, dependency manifests and lock files, Dockerfiles and Git hooks. When the CI adapter publishes no list of protected CI paths for its CI, or its `protectedPaths` gives none for the repository, the validator SHALL refuse every patch for that CI or that repository (PLOW-ARCH-ADAPTER-CONFORMANCE).
+- The protected paths SHALL include what runs with the repository's rights: the CI definition of every CI that can build the repository, and every file of the repository each uses: what the configured CI port's `protectedPaths` lists for its CI (PLOW-PORT-CI), and, whatever CI the installation configures, the CI definition paths of every CI that a platform adapter names, such as `.gitlab-ci.yml`, `.gitlab/`, `.github/`, `.forgejo/`, `.gitea/`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml` and `bitbucket-pipelines.yml`, and the CI definition of any other CI the team names for the repository, scripts that CI calls, dependency manifests and lock files, Dockerfiles and Git hooks. A part of a CI definition that is kept outside the repository is out of a patch's reach, and `protectedPaths` SHALL list it as an outside source. When the CI adapter publishes no list of protected CI paths for its CI, or its `protectedPaths` gives none for the repository, or gives a list that a source the adapter cannot read makes incomplete, the validator SHALL refuse every patch for that CI or that repository (PLOW-ARCH-ADAPTER-CONFORMANCE).
 - The protected paths SHALL include what judges the agent or governs review: every file named `CODEOWNERS`, at any path, whatever the code host or CI, existing tests and test configuration, scanner configuration and suppression files, agent instruction files and folders such as `AGENTS.md`, plumb rule files, `loam.json`, the spec folders (`.kiro/`, `openspec/`, `specs/`, `.specify/` and a loam docs repository), generated Gherkin and plow's config files.
 - The protected paths SHALL include the paths the team adds.
 - Each [spec-source adapter](../../glossary/spec-source-adapter.md) SHALL name its own folders, and they SHALL become protected paths without any team setting.
@@ -190,9 +206,9 @@ Covers: svc_plow.validator, plow -> plumb
 - **Then** it refuses the patch with the code protected_path, naming the lock file
 
 #### Scenario: Another CI's definition is protected
-- **Given** a repository whose CI port is GitLab and that holds a `Jenkinsfile`
-- **When** an attempt's patch edits the `Jenkinsfile`
-- **Then** the validator refuses the patch with the code protected_path, naming the `Jenkinsfile`
+- **Given** a repository that holds the CI definitions of two CIs, and an installation whose CI port serves only one of them
+- **When** an attempt's patch edits the CI definition of the other CI
+- **Then** the validator refuses the patch with the code protected_path, naming that file
 
 #### Scenario: The adapter's folder is protected
 - **Given** a task taken from a Kiro spec
@@ -292,11 +308,12 @@ and the invariants live in the core. See
 - The client, which is the steps CLI and HTTP client and the optional daemon, SHALL hold no right of its own: no signing key, no bot token and no provider key.
 - The driver SHALL set which [steps](../../glossary/step.md) run and in what order: the team's CI, a cron script, or the daemon.
 - The stage limits, the no-progress check and the team's daily ceiling SHALL be preconditions in the core, so that a team cannot bypass them by changing its CI definition.
-- A driver with no workload identity token the step accepts, such as a cron script, SHALL call only unprivileged steps, through a [machine identity](../../glossary/machine-identity.md) with no more rights than those steps, and its attempts SHALL get keys as every attempt does: registered with the gateway before their CI run starts and then, at the strong identity tier, bound to their CI job in the attempts repository; below that tier, where no attempt starts while OQ-34 is open, the key SHALL be issued, once it is answered, only for the one-time ticket the core got for the run it started (PLOW-BUDGETS, PLOW-IDENTITY-TIERS). A team's CI that calls steps through a machine identity, below the strong tier or where the CI's own tokens are refused (PLOW-ARCH-GITLAB-ADAPTER), SHALL have the config say so, and SHALL keep the machine token in a CI variable or secret that the CI exposes only to runs of protected refs, never to a run of a pull request's head branch, or of another ref, such as a tag, at an unmerged commit of an agent branch, where a patch's code runs ([the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md)). The bot-applier SHALL push no agent branch to a repository whose CI keeps a machine token, as the config says or the adapter finds, while the platform adapter cannot show that the repository's CI exposes such a variable or secret to no run of that branch and to no run of another ref that an account below `maintain` can create at its commits, rules it cannot read counting as rules that expose it (PLOW-PORT-CODE-HOST). The core SHALL re-run no CI run of an agent branch anywhere (PLOW-PORT-CI). A machine identity whose token is kept elsewhere, such as the daemon's, a cron host's, or the account of a schedule whose runs call with their own workload identity token, SHALL block no push.
+- A driver with no workload identity token the step accepts, such as a cron script, SHALL call only unprivileged steps, through a [machine identity](../../glossary/machine-identity.md) with no more rights than those steps, and its attempts SHALL get keys as every attempt does: the gateway reserves the budget before the CI run starts, and issues the key only for the [attempt ticket](../../glossary/attempt-ticket.md) the core hands that run once the run proved itself (PLOW-BUDGETS, PLOW-RUN-PROOF). A team's CI that calls steps through a machine identity, because its CI signs no token plow takes (PLOW-CI-CALLERS), SHALL have the config say so, and SHALL keep the machine token in a CI secret that no run of an unmerged commit can read, by whatever rule the host has, as the platform adapter proves: never a run of a pull request's head branch, or of another ref, such as a tag, at an unmerged commit of an agent branch, where a patch's code runs ([the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md)). The bot-applier SHALL push no agent branch to a repository whose CI keeps a machine token, as the config says or the adapter finds, while the platform adapter cannot show that the repository's CI exposes such a secret to no run of that branch and to no run of another ref that an account below `maintain` can create at its commits, rules it cannot read counting as rules that expose it (PLOW-PORT-CODE-HOST). The core SHALL re-run no CI run of an agent branch anywhere (PLOW-PORT-CI). A machine identity whose token is kept elsewhere, such as the daemon's, a cron host's, or the account of a schedule whose runs call with their own workload identity token, SHALL block no push.
 - The same steps SHALL work with and without the daemon, which SHALL be a switch in the core's deployment. Without the daemon, a scheduled call of the [sweep](../../glossary/sweep.md) SHALL stand in for webhooks and timers; see [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md).
-- The privileged steps, validateAttempt, applyAttempt, recordVerification and mergeTask, SHALL be called, on every identity tier, only from a step run: a [CI run](../../glossary/ci-run.md) the core itself started in the team's trusted repository, through the CI port's `startRun`, for that one step and that one attempt, presenting the single-use [step ticket](../../glossary/step-ticket.md) the core issued to that run (PLOW-IDENTITY-TIERS). The one exception is a person who records a verification where the repository has no runnable tests (PLOW-VERIFY). Any driver the repository's steps accept, that is the repository's own CI with its token on a tier that accepts it for requestStepRun, or a machine identity or the daemon the config allows for the repository, MAY ask the core to start a step run, and the scheduled sweep asks only for the verify step run (PLOW-SWEEP); no tier SHALL need the daemon. The core stays passive: it starts a step run only when one of them asks. mergeTask stays off below the strong tier (PLOW-CAPABILITIES).
+- The privileged steps, validateAttempt, applyAttempt and mergeTask, SHALL be called, on every CI, only from a step run: a [CI run](../../glossary/ci-run.md) the core itself started in the team's trusted repository, through the CI port's `startRun`, for that one step and that one attempt, presenting the run's [proof](../../glossary/run-proof.md) and the single-use [step ticket](../../glossary/step-ticket.md) the core issued to that run (PLOW-STEP-RUNS, PLOW-RUN-PROOF). A verify result SHALL be reported by nobody: the core reads it from the verify run it started there. The one exception is a person who records a verification where the repository has no runnable tests (PLOW-VERIFY).
+- Any driver the repository's steps accept, that is the repository's own CI (PLOW-CI-CALLERS), or a machine identity or the daemon the config allows for the repository, MAY ask the core to start a step run, and the scheduled sweep asks only for the verify run (PLOW-SWEEP); no CI SHALL need the daemon. The core stays passive: it starts a step run only when one of them asks. mergeTask stays off unless every run plow started for the attempt was proved as `signed`, a run that never proved itself and gave plow nothing not counting (PLOW-MERGE, PLOW-CAPABILITIES).
 - When a plow [marker](../../glossary/marker.md) or a comment re-runs the team's CI for a task, the core SHALL read who set the marker or wrote the comment from the code host, through the code host port's `readMarkerEvents` or `readComment`, and whether that person has the right through `readPermission`; a marker whose setter the code host cannot name SHALL re-run nothing (PLOW-CAPABILITIES).
-- The core SHALL start each attempt's CI run through the CI port's `startRun` with a launcher identity that holds permission in the attempts repository only. It SHALL start step runs through a launcher identity of their own, apart from the one that starts attempts, that holds permission in the trusted repository only. The core alone SHALL hold the credentials of both, never a CI job. It SHALL re-run a team's CI through the port's `rerun` with a trigger identity that holds less than maintain permission in the target repository (PLOW-PORT-CI). None of these identities SHALL write code, pull requests, comments or markers; those stay with the bot-applier.
+- The core SHALL start each attempt's CI run through the CI port's `startRun` with a launcher identity that holds only the right to start and read runs of the attempts repository's CI. It SHALL start step runs through a launcher identity of their own, apart from the one that starts attempts, that holds only the right to start and read runs of the trusted repository's CI. Neither SHALL be able to change the CI definition or the settings of the CI it starts runs on, and where the CI and the code host are one product neither SHALL hold more than `write` there. It SHALL re-run a team's CI through the port's `rerun` with a trigger identity that cannot change the settings of that CI and, where it is an account of the code host, holds less than maintain permission in the target repository (PLOW-PORT-CI). The core alone SHALL hold the credentials of all three, never a CI job or the client, and an approval or a merge by any of them SHALL count as a bot's, never a person's (PLOW-MERGE, PLOW-RECONCILE). None of these identities SHALL write code, pull requests, comments or markers; those stay with the bot-applier.
 
 Covers: svc_plow.client, teamCi -> plow, codeHost -> plow, ci -> plow, plow -> ci
 
@@ -309,7 +326,7 @@ Covers: svc_plow.client, teamCi -> plow, codeHost -> plow, ci -> plow, plow -> c
 - **Given** a team that edits the CI definition of its own repository, and an applied attempt of that team
 - **When** a job of the team's CI calls recordVerification with the outcome passed
 - **Then** the core refuses it with the code not_permitted
-- **And** only the verify step run the core starts in the trusted repository, whose CI definition is the company's own, can record the result
+- **And** the core takes the result only from the verify run it starts in the trusted repository, whose CI definition is the company's own
 
 #### Scenario: A CI definition edit cannot lift a stage limit
 - **Given** a team's CI definition that loops the code attempt step five times
@@ -330,20 +347,20 @@ Covers: svc_plow.client, teamCi -> plow, codeHost -> plow, ci -> plow, plow -> c
 
 #### Scenario: The launcher identity cannot write to a target repository
 - **Given** the launcher identity the core starts attempt CI runs with
-- **When** its permissions are listed on the code host
-- **Then** it holds permission in the attempts repository only, and none in any target repository
-- **And** the launcher identity the core starts step runs with holds permission in the trusted repository only
+- **When** its rights are listed on the CI system and on the code host
+- **Then** it can start and read runs of the attempts repository's CI only, and holds no permission in any target repository
+- **And** the launcher identity the core starts step runs with can start and read runs of the trusted repository's CI only
 
 #### Scenario: A team's CI cannot apply by itself
-- **Given** a CI of any identity tier, and an attempt whose patch has a valid signed verdict
+- **Given** a CI that signs its tokens, and an attempt whose patch has a valid signed verdict
 - **When** the team's CI calls applyAttempt with its run's token
 - **Then** the core refuses it with the code not_permitted
 - **And** nothing is pushed
 
 #### Scenario: A step run applies with and without the daemon
-- **Given** a CI of the `strong` or the `run_level` tier, and the same validated attempt handled once in a deployment with the daemon switched off and once with it on
+- **Given** a CI whose run proof is `signed` or `read_back`, and the same validated attempt handled once in a deployment with the daemon switched off and once with it on
 - **When** the team's CI asks the core for the step run of applyAttempt in the first, and the daemon asks for it in the second
-- **Then** in both the core starts a step run through the CI port with a step ticket for applyAttempt and that attempt, and that step run's call of applyAttempt pushes the patch
+- **Then** in both the core starts a step run through the CI port, the run proves itself and gets a step ticket for applyAttempt and that attempt, and its call of applyAttempt pushes the patch
 - **And** the journal holds the same steps and results for both, apart from who asked for the step run
 
 ### Requirement: The metrics gate fails closed
@@ -375,8 +392,9 @@ Approval stays with people, whoever merges. It keeps the obligation `no-approval
 [the configurable merge decision](../../../../architecture/adrs/0005-merge-is-configurable.md).
 
 - plow SHALL never approve a pull request, and SHALL never change branch protection, an approval policy or a repository's permissions; no platform adapter's write surface SHALL hold an operation that does (PLOW-ARCH-ADAPTER-CONFORMANCE).
-- The bot SHALL never be a counted approver, and SHALL hold less than maintain permission in target repositories. The core SHALL read the bot's posture through the code host port's `botPosture` when a repository is enabled, at every intake and in every sweep of it. In a repository where the bot counts as an approver, can change the repository's approval policy or holds maintain or admin, or whose posture it cannot read, plow SHALL take no task, push no patch and merge nothing, and SHALL still call a person (PLOW-PORT-CODE-HOST).
-- The code host's approval policy SHALL stay the outer switch only where the platform adapter reports it enforced through `readApprovalPolicy`: there, required approvals wait for people, and a bot without the right to merge merges nothing. Where the host does not enforce the policy, or the adapter cannot tell, the [capability](../../glossary/capability.md) `approvals_enforced` is missing and plow merge SHALL be off, so that a person merges (PLOW-CAPABILITIES, PLOW-ARCH-GITLAB-ADAPTER). Whatever the host enforces, plow's own floor of approvals SHALL hold: from people who neither requested the task, provided an artifact of it nor are bots (PLOW-MERGE, PLOW-PROVIDE).
+- An approval by the bot SHALL never count on a pull request the bot itself opened, and the bot SHALL hold less than maintain permission in target repositories. The core SHALL read the bot's posture through the code host port's `botPosture` when a repository is enabled, at every intake and in every sweep of it. In a repository where an approval by the bot would count on a pull request the bot itself opened, where the bot can change the approval policy, the branch protection or a permission, or holds maintain or admin, or whose posture it cannot read, plow SHALL take no task, push no patch and merge nothing, and SHALL still call a person (PLOW-PORT-CODE-HOST).
+- Where an approval by the bot would count on other people's pull requests, the adapter SHALL say so. This SHALL NOT forbid plow's work, because plow's write surface holds no operation that approves; and the reconciler SHALL count every approval by the bot's account as a mismatch (PLOW-RECONCILE).
+- The code host's approval policy SHALL stay the outer switch only where the platform adapter reports it enforced through `readApprovalPolicy`: there, required approvals wait for people, and a bot without the right to merge merges nothing. Where the host does not enforce the policy, or the adapter cannot tell, the [capability](../../glossary/capability.md) `approvals_enforced` is missing and plow merge SHALL be off, so that a person merges (PLOW-CAPABILITIES). Whatever the host enforces, plow's own floor of approvals SHALL hold: from people who neither requested the task, provided an artifact of it nor are bots (PLOW-MERGE, PLOW-PROVIDE).
 - The bot-applier SHALL name every requester of the task in the pull request, a person who provided an artifact of it included, so that people and the reconciler can tell who may not approve it.
 
 Covers: plow -> codeHost, developer -> codeHost
@@ -440,9 +458,10 @@ Requirement-ID: PLOW-ARCH-GATEWAY-ADAPTER
 The model gateway can change without changing the core. See
 [the own narrow gateway decision](../../../../architecture/adrs/0007-own-narrow-gateway.md).
 
-- plow SHALL reach the model gateway's admin side only through one thin adapter with five calls: create or update a team; register an attempt whose CI is on the strong identity tier, which reserves its key budget before its CI run starts and binds the run identity the CI port's `bindRun` gives once the run exists; issue a one-time ticket, which registers an attempt whose CI is below the strong identity tier instead and reserves its budget the same way (PLOW-IDENTITY-TIERS, SLUICE-TICKETS); read an attempt's spend; and revoke an attempt key.
-- The gateway SHALL reserve an attempt's full key budget when plow registers the attempt or gets its one-time ticket, and SHALL issue the key only to the CI job plow bound to it, or, below the strong tier, only for the one-time ticket plow got for it; no reservation, no key.
-- The config resolver SHALL create and update each team on the gateway, with its budget, models and limits, from the config, and with its attempts repositories, each only while it passes the CI adapter's hardening check. The scheduled sweep SHALL run the check again, and SHALL withdraw from the team on the gateway a repository that fails it or whose settings the adapter cannot read (PLOW-PORT-CI). sluice holds no code host credential and shares no code with plow ([the dependency decision](../../../../architecture/adrs/0014-dependency-direction.md)), so sluice checks no repository's settings itself, and its claim policy stays that a token's repository is one of the team's registered attempts repositories and that its `refProtected` is true (SLUICE-ARCH-WORKLOAD-IDENTITY).
+- plow SHALL reach the model gateway's admin side only through one thin adapter with five calls: create or update a team; register an attempt, which reserves its key budget before its CI run starts; issue an [attempt ticket](../../glossary/attempt-ticket.md) for an attempt plow registered, which reserves nothing (SLUICE-TICKETS); read an attempt's spend; and revoke an attempt key.
+- The gateway SHALL reserve an attempt's full key budget when plow registers the attempt, and SHALL issue the key only for the attempt ticket plow got for it, shown through the attempt edge; no reservation, no key. The core SHALL hand the ticket only to the run it started for that attempt, once the run proved itself (PLOW-RUN-PROOF), and SHALL keep only the ticket's hash.
+- The config resolver SHALL create and update each team on the gateway, with its budget, models and limits, from the config.
+- The gateway SHALL know no CI. sluice holds no code host credential, verifies no CI token and shares no code with plow ([the dependency decision](../../../../architecture/adrs/0014-dependency-direction.md)), so every check of an attempt's run and of its attempts repository is plow's own. The core SHALL run the hardening check of the attempts repository again before it gets a ticket for an attempt there. The scheduled sweep SHALL run it again too, and when it fails, a setting the adapter cannot read counting as failed, the core SHALL revoke that repository's open attempts on the gateway (PLOW-PORT-CI).
 - The core SHALL revoke an attempt's key when the attempt's job ends or its task stops, and SHALL then read the attempt's spend from the gateway.
 - The LiteLLM pilot bridge and sluice SHALL be two implementations of that adapter, and the same contract tests SHALL run against both.
 - plow's core SHALL hold no provider key.
@@ -455,11 +474,11 @@ Covers: plow -> sluice
 - **Then** plow revokes the attempt key on the gateway
 - **And** the gateway refuses the attempt's next model request
 
-#### Scenario: A job plow did not register gets no key
-- **Given** an attempt plow registered with the gateway for one CI job in the attempts repository
-- **When** another CI job of the same CI run exchanges its workload identity token for that attempt's key
-- **Then** the gateway refuses the exchange
-- **And** the registered job still gets the key with the reserved budget
+#### Scenario: A ticket shown past the attempt edge buys no key
+- **Given** an attempt plow registered with the gateway, and the ticket the core handed that attempt's run
+- **When** somebody sends that ticket to the gateway from anywhere but the attempt edge
+- **Then** the gateway issues no key for it
+- **And** the attempt's VM still gets its model requests served through the attempt edge, with the reserved budget
 
 #### Scenario: Both gateway adapters pass the same contract tests
 - **Given** the gateway adapter for the LiteLLM bridge and the gateway adapter for sluice
@@ -498,7 +517,7 @@ Requirement-ID: PLOW-ARCH-VERSION-SET
 The four products are installed together, so they are tested together. See
 [the version set decision](../../../../architecture/adrs/0010-version-set.md).
 
-- The [rig](../../glossary/rig.md) SHALL pin one version of each of loam, plumb, sluice and plow, and SHALL run the contract tests between them and the upgrade from the previous version set.
+- The [rig](../../glossary/rig.md) SHALL pin one version of each of loam, plumb, sluice and plow, and SHALL run the contract tests between them and the upgrade from the previous version set. It SHALL need no vendor's code host or CI for this: plow runs there against the in-memory host that its conformance suite ships with (PLOW-ARCH-ADAPTER-CONFORMANCE).
 - A [version set](../../glossary/version-set.md) SHALL be tagged only when all of those pass.
 - A version set SHALL name every image by its digest, and the trusted side SHALL admit images only by those digests.
 - plow SHALL call loam, plumb and sluice only at the versions its version set names.
@@ -520,20 +539,45 @@ Requirement-ID: PLOW-ARCH-ADAPTER-CONFORMANCE
 
 A platform adapter is where a host's gaps would hide, so what it maps is written down and tested the same way for every host. See [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 
-- Each adapter SHALL publish, beside its code: its mapping onto the permission levels none, read, triage, write, maintain and admin; the list of its host's active markup that its sanitizer neutralizes, which an adapter serving the tracker port publishes for that tracker too, also when the tracker is a host apart from the code host; the protected paths of its CI definition; its hardening checklist; its capabilities manifest (PLOW-CAPABILITIES); how it maps the host's events onto host event kinds; for an adapter that serves the tracker port apart from the code host, how it maps the tracker's accounts onto code host actors; and its write surface, the closed list of host operations the bot-applier can call through it.
-- A missing item of that list SHALL fail closed: with no markup list the adapter lacks `markup_sanitizer` and writes templated text only (PLOW-CAPABILITIES); with no protected CI paths for a CI or a repository the validator refuses every patch there with `patch_refused`, naming the protected-path check (PLOW-ARCH-PROTECTED-PATHS); with no hardening checklist no attempts repository passes the hardening check, so no attempt starts (PLOW-PORT-CI); and an adapter that publishes no permission mapping, event mapping or write surface fails the conformance suite and does not ship.
+- Every platform adapter SHALL come in a feature of its own, with a mapping requirement and a passing conformance run. Every mapping requirement SHALL have one form, whose headings are those of [the host notes](../../../../hosts/README.md), and SHALL say for each port the adapter serves how the host gives what the port asks, and what the host cannot give. The notes are facts such a feature starts from, not requirements. A rule that holds for one host only SHALL stand in its adapter's requirement, and no shared requirement SHALL point to it.
+- Each adapter SHALL publish, beside its code and for the ports it serves: its mapping onto the permission levels none, read, triage, write, maintain and admin, by what each [level](../../glossary/permission-level.md) allows, a level it leaves unused named as such; the list of its host's active markup that its sanitizer neutralizes, which an adapter serving the tracker port publishes for that tracker too, also when the tracker is a host apart from the code host; the protected paths of its CI definition; its hardening checklist, which says how it checks each item of the hardening check (PLOW-PORT-CI); its capabilities manifest (PLOW-CAPABILITIES), which names the kind of [run proof](../../glossary/run-proof.md) its CI gives; its workload identity profile, where its CI signs tokens; how it maps the host's events onto host event kinds, or that its host sends no deliveries; for an adapter that serves the tracker port apart from the code host, how it maps the tracker's accounts onto code host actors; and its write surface, the closed list of host operations the bot-applier can call through it.
+- A missing item of that list SHALL fail closed: with no markup list the adapter lacks `markup_sanitizer` and writes templated text only (PLOW-CAPABILITIES); with no protected CI paths for a CI or a repository the validator refuses every patch there with `patch_refused`, naming the protected-path check (PLOW-ARCH-PROTECTED-PATHS); with no hardening checklist no attempts repository and no trusted repository passes the hardening check, so no attempt and no step run starts (PLOW-PORT-CI); with no kind of run proof in the manifest the kind is `none`, so nothing starts on that CI (PLOW-RUN-PROOF); with no workload identity profile plow takes no token of that CI, so the kind there is not `signed` and a team's CI calls as a machine identity (PLOW-CI-CALLERS); and an adapter that publishes no permission mapping, event mapping or write surface where the ports it serves need one fails the conformance suite and does not ship.
+- A workload identity profile SHALL follow plow's schema `plow/workload-identity-profile`, and only plow SHALL read a CI's tokens. The profile SHALL name the issuer, which is not always the CI itself; the address of the issuer's key set (`jwksUri`); the audience, which is plow; the allowed signing algorithms; a claim map from the token's claims onto the run and, where the token carries them, the CI project, the ref and its kind, the execution, the job, the commit of the CI definition and who or what started the run; the fields it requires; and how it tells a run from a fork. Where the issuer or the address of its key set depends on the installation, as on a self-managed instance, the profile SHALL say so, and the installation's config SHALL give that one issuer and that one address, which pins the profile; plow SHALL never take either from the token. Every id it takes SHALL be the CI's stable id: plow SHALL refuse to load a profile that fills an id from a path claim, or from a subject built from paths (PLOW-CI-CALLERS).
 - The write surface SHALL hold no operation that approves, changes an approval policy, changes branch protection or changes a permission (PLOW-ARCH-NO-APPROVAL).
-- plow SHALL keep one conformance suite for the ports, and an adapter that does not pass it SHALL NOT ship.
-- The suite SHALL check at least: that ids stay the same across a rename; that an unknown permission is `none` where plow grants a right, an unknown actor `bot` and an unknown check `failed`; that a capped-right check refuses when a permission is unreadable; that an actor's kind comes from the account type; that `mergeAtHead` refuses when the head moved, or that the manifest declares `merge_at_head` missing; that the published markup list covers at least commands the host runs from text, mentions, suggestion blocks, issue-closing keywords and commit trailers wherever the host has them, and that every item of it is neutralized; that a delivery without a valid secret is refused; that a tracker adapter apart from the code host maps a tracker account that the config's mapping does not name to no code host actor, also when its name, username or email address matches another actor's (PLOW-PORT-TRACKER); that the core takes no fact from a host event; that `fetchArtifact` attributes an artifact to the job of the run plow started, and at the strong tier to the bound job; that `bindRun` gives the fields the CI's token carries under the workload identity profile plow pins; that a step run takes nothing from a run parameter that changes what it runs; that a bot token is refused by the host once the lifetime the manifest declares has passed; and that the write surface holds nothing the previous bullet forbids.
+- plow SHALL keep one conformance suite for the ports, and an adapter that does not pass it SHALL NOT ship. The suite SHALL ship with an in-memory host that implements every port and event intake and can give each kind of run proof, so that the core, the [rig](../../glossary/rig.md) and the suite run with no vendor. plow SHALL refuse to start in a production configuration with the in-memory host enabled.
+- The suite SHALL check at least, for the ports the adapter serves: that ids stay the same across a rename, or, where the host gives no stable id, that the manifest says so and a changed fingerprint counts as another project (PLOW-PORTS); that an unknown permission is `none` where plow grants a right, an unknown actor `bot` and an unknown check `failed`; that a capped-right check refuses when a permission is unreadable; that an actor's kind comes from the host's account type or, where the host reports none, from the list by stable id in the config's company layer, and never from a name; that `mergeAtHead` refuses when the head moved and when the call would use a merge queue, and never reports a merge it could not read back as merged, or that the manifest declares `merge_at_head` missing; that the published markup list covers at least commands the host runs from text, mentions, suggestion blocks, issue-closing keywords, commit trailers, title prefixes that change a pull request's state, strings that make a CI skip a run and time-tracking text wherever the host has them, and that every item of it is neutralized; that a delivery without a valid secret is refused, where the host sends deliveries; that a tracker adapter apart from the code host maps a tracker account that the config's mapping does not name to no code host actor, also when its name, username or email address matches another actor's (PLOW-PORT-TRACKER); that the core takes no fact from a host event; that `fetchArtifact` gives only an artifact the host's record attributes to the first execution of the run plow started, and none whose bytes do not match a digest that record holds; that `verifyHardening` fails for each item of the hardening check that does not hold, and for each setting the adapter cannot read; that a step run takes nothing from a run parameter that changes what it runs; that a bot token is refused by the host once the lifetime the manifest declares has passed; and that the write surface holds none of the operations the rule above forbids.
+- The suite SHALL try each case below that can happen at the adapter's kind of run proof, and an adapter SHALL pass only when the case ends as its row says (PLOW-RUN-PROOF, PLOW-PORT-CI):
+
+  | Case | How it ends |
+  |---|---|
+  | the run shows another key after the line with its first one, as a patch's code could print it later | the first line alone counts, and a call signed by the later key is refused |
+  | a run that has already proved itself offers a second key, or the token of another of its jobs | the call is refused |
+  | the run or one of its jobs is executed a second time | the run is void: it gets nothing more, nothing more is taken from it, and the journal records it |
+  | a person starts a run by hand, with the same parameters as a run of the core | the core never takes it for its own |
+  | the core restarts between the start of a run and the run's proof | with its reference stored, the run can still prove itself once; without it, the start counts as lost: no run proves itself for it, an attempt ends as failed for infrastructure, and the next request for a step run starts a new one |
+  | a signature is sent a second time, or over another method, path, body or ticket than it signs | the call is refused |
+  | an artifact is overwritten, or a second one of the same name appears | `fetchArtifact` gives none |
+  | a key is offered on a CI whose run proof is `signed` | the call is refused: no weaker proof takes the place of the token |
+  | the token names a run from a fork, or a team's CI calls with one that cannot tell | the call is refused |
+  | the run is on a ref that `protectedHead` does not show to be a protected branch | the run gets nothing |
+  | a job can run on a runner outside the pool the config names for it | the hardening check fails, and the run gets nothing |
+  | the caller is another job than the one the CI package names | the call is refused |
+  | the CI definition, or a source of it, is not the one the hardening check passed | the run gets nothing |
+
+- Where the adapter publishes a workload identity profile, the suite SHALL also check that plow refuses a token with a forged signature, one signed with an algorithm the profile does not allow, one from another issuer, one whose signing key is not in the issuer's pinned key set, also when the issuer cannot be reached to refresh it, one with another audience, one that has expired, and one that lacks a field the profile requires or holds null in it.
 - The suite SHALL run against each host version the capabilities manifest names, the oldest among them included.
-- The workload identity profiles and their conformance suite SHALL be sluice's (SLUICE-ARCH-WORKLOAD-IDENTITY).
-- Every adapter after GitLab SHALL come in a feature of its own, with a mapping requirement in the form of PLOW-ARCH-GITLAB-ADAPTER and a passing conformance run.
 
 Covers: svc_plow.core, svc_plow.applier, svc_plow.validator, svc_plow.client, plow -> codeHost, plow -> ci
 
+#### Scenario: The core runs with no vendor
+- **Given** an installation whose ports are all served by the in-memory host of the conformance suite
+- **When** a driver takes a task from its intake to an open pull request there
+- **Then** every step succeeds, its attempt and its step runs included
+- **And** no call leaves for a vendor's code host or CI
+
 #### Scenario: The bot has no way to approve on any host
-- **Given** the GitLab adapter and its published write surface
-- **When** the conformance suite lists the GitLab endpoints the bot-applier can call through the adapter
+- **Given** a platform adapter and its published write surface
+- **When** the conformance suite lists the host operations the bot-applier can call through the adapter
 - **Then** none of them approves a pull request or changes branch protection, an approval policy or a permission
 
 #### Scenario: An adapter that guesses a permission fails the suite
@@ -542,94 +586,37 @@ Covers: svc_plow.core, svc_plow.applier, svc_plow.validator, svc_plow.client, pl
 - **Then** the suite fails on the least-privilege check
 - **And** the adapter does not ship
 
+#### Scenario: An adapter that accepts a second key fails the suite
+- **Given** a CI adapter whose `proveRun` accepts a key that the run printed after its first one
+- **When** the conformance suite runs against it
+- **Then** the suite fails on the case of the later key
+- **And** the adapter does not ship
+
+#### Scenario: An adapter that passes a setting it cannot read fails the suite
+- **Given** a CI adapter whose `verifyHardening` answers pass for a repository although the host did not show it one of the settings
+- **When** the conformance suite runs against it
+- **Then** the suite fails on the hardening check
+- **And** the adapter does not ship
+
+#### Scenario: A profile that takes an id from a path is not loaded
+- **Given** a workload identity profile whose claim map fills the CI project's id from a claim that holds the project's path
+- **When** plow loads the profile
+- **Then** plow refuses to load it, naming the field
+- **And** no token is verified by it
+
 #### Scenario: An adapter without a markup list writes no agent text
 - **Given** an adapter whose list of active markup is not published
 - **When** the bot-applier posts an agent's report on a pull request through it
 - **Then** the comment holds plow's templated text only, and no text the agent wrote
 
-### Requirement: The GitLab adapter maps every port onto GitLab, and refuses what GitLab cannot prove
-Requirement-ID: PLOW-ARCH-GITLAB-ADAPTER
-
-GitLab is the first platform adapter, and every GitLab rule the neutral requirements used to carry lives here. See [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
-
-- The GitLab adapter SHALL implement the code host, CI and tracker ports and event intake (PLOW-PORTS), each configured with its own credential, and can serve the tracker port from GitLab issues where the installation configures them as its tracker.
-- The adapter SHALL take a GitLab job's [workload identity token](../../glossary/workload-identity-token.md) by sluice's GitLab profile (SLUICE-ARCH-WORKLOAD-IDENTITY), which maps `project_id`, `job_project_id`, `pipeline_id`, `job_id`, `user_id`, `pipeline_source`, `ref`, `ref_type`, `sha`, `ci_config_sha` with `ci_config_ref_uri`, `ref_protected` and `runner_id` into the run identity, with `job_project_id` as the repository id, and SHALL never match `runner_environment`.
-- The adapter SHALL count a job as one from a fork unless its `project_id` equals its `job_project_id`.
-- The attempts repository and the trusted repository SHALL keep their top-level CI definition in the same GitLab project: GitLab leaves `ci_config_sha` null for a CI definition from another project, plow and sluice SHALL refuse a token whose `ci_config_sha` is null, and the adapter's hardening check SHALL fail for either repository while its CI definition lives elsewhere.
-- A target repository whose top-level CI definition lives in another project gets its tokens refused: its team's CI SHALL call plow as a machine identity, requestStepRun included. It SHALL keep that identity's token only in a protected, masked CI/CD variable, which GitLab gives to every pipeline of a branch that a protected-branch rule covers, by its name or by a wildcard, and of a tag that a protected-tag rule covers, and to no pipeline of another branch or tag.
-- In a repository whose CI keeps a machine token in such a variable (PLOW-ARCH-DRIVER), and in no other, the adapter's `push` SHALL refuse while a pipeline at an agent's commit could get that variable: while a protected-branch rule covers the agent branch; while a rule lets an account below Maintainer push to a branch it covers, or create a new branch it covers, which a wildcard rule, or an exact-name rule whose branch does not exist, allows to an account that may push or merge; while a protected-tag rule lets an account below Maintainer create a tag it covers; or while the adapter cannot read those rules. An exact-name rule for a branch that exists SHALL NOT make it refuse because Developers may merge to it: a merge is a person's reviewed act, and creates no new branch.
-- `ci_config_sha` pins the top-level file only, not what it includes. The CI definitions of the attempts repository and of the trusted repository SHALL therefore take every `include:` of another project and every CI/CD component at a full commit SHA, never at a branch, a tag or `~latest`, and SHALL take no `include:remote`, a URL whose content GitLab fetches when it creates a pipeline and no commit pins. The hardening check SHALL fail for either repository while an include or a component is not so pinned, while its CI definition takes an `include:remote`, or while either cannot be read.
-- The trusted repository's hardening check (PLOW-PORT-CI) SHALL also fail in each case below:
-  - the rules of the protected branch step runs start on let a role, a user or a group push or merge there that holds anyone but the people the config's company layer names and plow's own accounts, the step launcher and the account that reads the settings;
-  - a job other than those the CI package names to call plow's steps declares or inherits an `id_tokens` entry whose audience is plow's or sluice's;
-  - a CI/CD variable of the project or of a group above it reaches the verify job that runs a patch's code (for example a variable not limited by environment scope to the jobs the CI package names), or the project holds a secure file, which a job's job token can download;
-  - an item of the attempts project's checklist below (a token-free Git remote URL, Git push with the job token off, the registry and packages off, an empty job token allowlist) fails for the trusted project;
-  - the verify job that runs a patch's code saves a cache key that a job calling plow's steps restores, or its `tags:` let a runner outside the verify pool the config names take it (PLOW-VERIFY);
-  - a job the CI package names to call plow's steps takes the core's address from a CI/CD variable that a pipeline variable, a schedule variable or a trigger's forwarded variable can override, or from a pipeline input (PLOW-STEPS-CLI).
-- The adapter SHALL take a call as one of a step run only from a job whose `pipeline_id` is the pipeline the core started for that step run, whose `job_project_id` is the trusted project, whose `ci_config_sha` is the commit the core started it on, whose `user_id` is the step launcher and whose `pipeline_source` is `api`, and plow SHALL refuse any other with 403 and the code not_permitted. A job token acts with the permissions of the user that caused its job to run, so a pipeline the verify job starts through the trigger API has another `pipeline_id` and the source `pipeline`.
-- A job token SHALL be taken out of reach before untrusted code runs: the CI package SHALL have the verify job that runs a patch's code, and the agent image SHALL have the attempt's VM, unset `CI_JOB_TOKEN` and every other variable GitLab sets that gives a right in GitLab, and the runner SHALL fetch and upload the job's artifacts itself, outside the environment the code runs in (PLOW-VERIFY, PLOW-ARCH-NO-KEY-IN-VM).
-- The adapter SHALL read the settings the hardening check needs with a token that can only read the API, of an account the config names for it. GitLab shows a project's job token settings only to Maintainers and Owners, and a group's CI/CD variables only to an Owner of the group, so which role that account holds, and where, is OQ-49 in [FEAT-0's intent](../../intent.md). A setting it cannot read SHALL fail the check.
-- The adapter SHALL support GitLab 18.4 and later, the oldest version whose tokens carry the `job_project_*` claims.
-- Each launcher identity SHALL start its pipelines, an attempt's or a step run's, with `POST /projects/:id/pipeline`, so that `pipeline_source` is one fixed value and `user_id` is that launcher. GitLab runs a pipeline on a protected branch, through this API too, only for an account allowed to merge or to push to that branch, so each launcher identity SHALL be a service account that holds the Developer role, and no higher role, in the project it starts pipelines in and no role in any other project, and SHALL be allowed to merge, and not allowed to push, on the protected branch it starts them on; the hardening check of that project SHALL fail while the launcher holds a higher role there or may push to that branch, a role or a branch rule the adapter cannot read counting as one that fails (PLOW-PORT-CI). Only plow's core SHALL hold a launcher's token. The adapter SHALL NOT use pipeline trigger tokens, which act with their owner's permissions and set the source to `trigger`.
-- The adapter's `rerun` SHALL start a new pipeline on the target project's default branch with `POST /projects/:id/pipeline`, with the task's id as its only pipeline input or variable, and SHALL NOT retry a pipeline or a job, since a retried job keeps its idempotency key. For the same GitLab rule as for a launcher identity, the trigger identity SHALL be a service account that holds the Developer role in the target project, and no higher role, and SHALL be allowed to merge, and not allowed to push, on that branch. Only plow's core SHALL hold its token, and its approvals and merges count as a bot's, never a person's (PLOW-MERGE, PLOW-RECONCILE).
-- The launcher, trigger and schedule accounts above are GitLab service accounts. GitLab offers them on the Free tier from 18.11 on, so on an older GitLab Free instance the adapter SHALL report that plow cannot start attempts or step runs there.
-- The adapter's idempotency key SHALL be `CI_PIPELINE_ID` with `CI_JOB_NAME`, which a retried job keeps.
-- The adapter SHALL fetch run artifacts through GitLab's job artifacts API and run logs through its job trace API.
-- A scheduled sweep's pipeline schedule SHALL be owned by the GitLab account that the config names, by its stable id, for the machine identity the config allows for the repository (OQ-43). A scheduled pipeline runs as its owner, so its token's `user_id`, the run identity's `triggerActor`, is that account. A schedule a person runs by hand carries that person's `user_id`, which PLOW-SWEEP refuses. GitLab lets an account own a schedule on a protected branch only with at least the Developer role and merge permission on that branch. That account SHALL therefore be a service account, which the adapter reports as a bot, SHALL hold the Developer role in the target repository and no higher role, and no part of plow SHALL hold a token of it. The core checks this in every sweep (PLOW-SWEEP), and the account's approvals and merges count as a bot's, never a person's (PLOW-MERGE, PLOW-RECONCILE).
-- The adapter's hardening checklist SHALL require Git remote URLs that carry no token, Git push with the job token turned off (GitLab's setting "Allow Git push requests to the repository", `ci_push_repository_for_job_token_allowed`, with which a job token pushes as the user who started its job and starts no pipeline), the registry and packages of the attempts project turned off, an empty job token allowlist, every include of another project and CI/CD component pinned to a full commit SHA, no `include:remote`, and the branch attempts run on protected, with no push or force-push below Maintainer (PLOW-ARCH-NO-KEY-IN-VM). plow registers an attempts repository with sluice only while this checklist passes, and the sweep withdraws it when the checklist fails (PLOW-PORT-CI), because GitLab's `ref_protected`, which sluice's claim policy reads, says only that a protected-branch rule exists.
-- The adapter's protected CI paths SHALL be `.gitlab-ci.yml`, or the custom CI configuration path read from the project's settings; every local `include:` target, where a target given by a wildcard or a CI/CD variable protects every path it can match, paths a patch adds included; every file of the repository that an `include: project` naming the repository itself, or a top-level CI definition kept in another project, includes; the sources of CI/CD components kept in the repository; the `.gitlab/` directory; and a CODEOWNERS file at the root, in `docs/` or in `.gitlab/` (PLOW-ARCH-PROTECTED-PATHS). Where the adapter cannot resolve an include of the repository's CI definition to path patterns, it SHALL publish no protected CI paths for that repository, so that the validator refuses every patch there (PLOW-ARCH-PROTECTED-PATHS).
-- The adapter SHALL map GitLab roles onto [permission levels](../../glossary/permission-level.md): Developer to `write`, Maintainer to `maintain`, Owner to `admin`, every role from Reporter up to below Developer to `read`, and Minimal Access, Guest, Planner and no membership to `none`, since on a private project a Guest cannot read the code. The mapping errs low on purpose: plow grants nothing below `write`, and its reads need `read`.
-- The adapter SHALL count a role inherited through group membership, and SHALL report as a bot every bot user, which includes the bot users of access tokens and service accounts.
-- The adapter SHALL count a branch as a [protected branch](../../glossary/protected-branch.md) only when Developers cannot push to it, no user, group or deploy key is granted push on its own, and force-push is off; a protected branch that still accepts Developers' pushes SHALL count as unprotected. When it refuses a branch, the adapter SHALL name the role, the account or the key that may push, so that a team can fix it when the repository is enabled. It SHALL count a tag as protected only while a protected-tag rule covers it and lets no role, user, group or deploy key below Maintainer create it.
-- The adapter SHALL say that an account may merge to a protected branch only when the branch's allowed-to-merge rule names its role, the account or a group it belongs to, and SHALL answer no when it cannot read that rule.
-- The adapter SHALL merge with `PUT /projects/:id/merge_requests/:iid/merge`, SHALL always send `sha`, SHALL report GitLab's 409 answer as `head_moved`, and SHALL report 405 and 422 as a refusal by policy. It SHALL never use `auto_merge`, which replaces `merge_when_pipeline_succeeds`.
-- On a project with merge trains enabled, or whose merge-train setting the adapter cannot read, the adapter SHALL declare `merge_at_head` missing. Under GitLab's default bypass a `sha` merge skips the train; under merge-train enforcement (19.3) it is refused with 405; whether `sha` still guards an `auto_merge` train entry is undocumented.
-- On GitLab Free, where approvals do not block a merge, the adapter SHALL report the approval policy as not enforced. On Premium and Ultimate it SHALL map the approval rules, and the settings that prevent approval by the author and by committers, into the approval policy; it SHALL report the policy as enforced only when the project also has GitLab's setting "Prevent editing approval rules in merge requests" on (`disable_overriding_approvers_per_merge_request`), because by default a pull request's author can override the project's rules on that pull request, and it SHALL read the rules that apply from the pull request's `approval_state` when mergeTask runs. The adapter SHALL read a merge request's approvals, and the user id of each approver, from the merge request's approval state, and never from a note or an event. It SHALL report an approval as given at the current head only while the project's `reset_approvals_on_push` is on, and otherwise as given at an unknown head.
-- The adapter SHALL treat a project whose plan it cannot read as a Free project when it reports the approval policy, and as one whose approval rules it cannot read when it answers `botPosture`.
-- The adapter SHALL answer `botPosture` from GitLab: the bot's permission from its role, as mapped above; that the bot counts as an approver when, on Premium or Ultimate, it is an eligible approver under any approval rule of the project, a rule open to all eligible users or a code owner rule included; and that it can change the project's approval policy when it holds Maintainer or above. A rule it cannot read SHALL count as one that makes the bot an approver (PLOW-PORTS, PLOW-ARCH-NO-APPROVAL). That a pull request's author can override the project's rules on that pull request, which GitLab allows by default and plow's write surface has no operation for, SHALL NOT forbid plow's work: it makes `approvals_enforced` missing, so plow merge is off there and a person merges.
-- The adapter SHALL never call GitLab's endpoints that approve, unapprove or change approval rules (PLOW-ARCH-NO-APPROVAL).
-- The adapter SHALL render the [marker](../../glossary/marker.md) `needs-human` as the scoped label `plow::needs-human`. Scoped labels are exclusive only on Premium and Ultimate, so the core SHALL keep each kind of marker exclusive itself, on every plan, and the adapter SHALL render every other kind marker as a label outside the `plow::` scope, since on Premium and Ultimate a second `plow::` label removes `plow::needs-human`.
-- The adapter SHALL read who set or removed a label from GitLab's `resource_label_events`.
-- The adapter SHALL read threads as resolvable discussions, who resolved one from `resolved_by`, and whether a note was edited from its edit data.
-- The adapter's sanitizer SHALL neutralize every line that starts with `/` in pull request descriptions, issue descriptions and comments, because GitLab runs quick actions when a description is saved and in notes posted through its API too; closing patterns; suggestion blocks; `@` mentions, `@all` included; and commit trailers.
-- The daemon SHALL accept a GitLab webhook only with a signing token: the headers `webhook-id`, `webhook-timestamp` and `webhook-signature: v1,<base64>`, an HMAC with SHA-256 over `{id}.{timestamp}.{body}`. It SHALL refuse a delivery that carries only the legacy `X-Gitlab-Token`, which GitLab sends as plain text. It SHALL accept a delivery when any space-separated `v1,` entry of `webhook-signature` verifies, SHALL refuse one whose `webhook-timestamp` is outside the replay window, and SHALL ignore `X-Gitlab-Token` even beside a valid signature; GitLab sends `webhook-id`/`webhook-timestamp` on unsigned deliveries too.
-- The adapter SHALL map a GitLab event onto a host event kind (PLOW-EVENT-INTAKE) by its `object_kind`: a `merge_request` event whose `object_attributes.action` is `merge` onto `pull_request_merged`; any other `merge_request` event whose `changes` holds `labels` onto `marker_changed`; any other `merge_request` event onto `pull_request_updated`; a `note` event onto `comment_created`; and a `pipeline` event whose `object_attributes.status` is `failed` onto `ci_run_failed`. Any other `pipeline` event, and an event of any other `object_kind`, an `issue` event included, SHALL give no host event; a plow marker set on an issue reaches the core only through the sweep (PLOW-SWEEP).
-- The adapter SHALL detect a webhook that GitLab disabled after failed deliveries, and report it through `webhookHealth`.
-- The daemon SHALL take GitLab webhooks only from GitLab 19.1 on, where signing tokens are generally available; on an older instance the adapter SHALL declare `delivery_auth` missing, and the sweep SHALL run alone.
-- The adapter SHALL make a revert as a git revert of the merge on a new branch, pushed with the code host port's `push`, and then open a pull request for that branch. It SHALL NOT use GitLab's commits revert API, which writes a commit without git (PLOW-ARCH-SINGLE-WRITER).
-- The adapter SHALL open a draft with the title prefix `Draft:` and mark it ready by removing it, because GitLab's create and update APIs take no draft field; anyone with write permission can remove the prefix, so the draft is a signal only (PLOW-CAPABILITIES).
-- The adapter SHALL turn GitLab's integer project, group, pull request (`iid`) and job ids into stable id strings, and plow SHALL match a team by its group id, never by its path.
-- Approval rules and merge trains are Premium features, so the adapter's capabilities manifest SHALL name `approvals_enforced` and `merge_at_head` for the GitLab versions it supports, and the adapter SHALL still confirm both for each project at run time, a project it cannot confirm counting as missing them (PLOW-CAPABILITIES); plow relies on neither the exclusivity of scoped labels, a Premium feature, nor external status checks, an Ultimate feature. Developers can set commit statuses, so the core SHALL never take one as evidence.
-- The bot token SHALL be a GitLab access token with the nearest expiry date GitLab allows. That expiry is a date ending at 00:00 UTC, so it is only the backstop: when a write, or a batch of writes made one after another, ends, the bot-applier SHALL rotate the token through GitLab's token rotation API, which revokes the old token at once, and SHALL keep the new one in the secret manager until the next write. A batch SHALL be no longer than the ceiling OQ-45 in [FEAT-0's intent](../../intent.md) sets, and that ceiling SHALL be the lifetime the adapter declares.
-
-Covers: svc_plow.core, svc_plow.config, svc_plow.inputs, svc_plow.validator, svc_plow.applier, svc_plow.reconciler, svc_plow.client, plow -> codeHost, plow -> ci, codeHost -> plow, ci -> plow
-
-#### Scenario: A CI definition from another project fails the hardening check
-- **Given** a GitLab attempts project whose top-level CI definition is included from another project, so that its jobs' tokens carry a null `ci_config_sha`
-- **When** the core runs the GitLab adapter's hardening check on it
-- **Then** the check fails, naming the CI definition's project
-- **And** no attempt starts in that project
-
-#### Scenario: A quick action in agent text runs nothing
-- **Given** an agent's report with a line `/approve` and a line `/merge`
-- **When** the bot-applier posts the report as a comment on the pull request through the GitLab adapter
-- **Then** GitLab runs no quick action from the comment
+#### Scenario: A command in agent text runs nothing
+- **Given** an agent's report with a line the host would run as a command to approve, and a line it would run as a command to merge
+- **When** the bot-applier posts the report as a comment on the pull request through the host's adapter
+- **Then** the host runs no command from the comment
 - **And** the pull request has no new approval and is not merged
 
-#### Scenario: A quick action in an issue the bot-applier opens runs nothing
-- **Given** a reconcile-run deep review whose findings contain a line `/close` and a line `/label ~x`
+#### Scenario: A command in an issue the bot-applier opens runs nothing
+- **Given** a reconcile-run deep review whose findings contain a line the tracker would run as a command to close the issue
 - **When** the bot-applier opens the issue through openIssue
-- **Then** GitLab runs no quick action from the issue description
-- **And** the issue stays open without the label
-
-#### Scenario: The legacy secret token is refused
-- **Given** a GitLab webhook delivery that carries the right secret only in `X-Gitlab-Token`
-- **When** it reaches receiveHostEvent
-- **Then** the daemon answers 401 with the code identity_invalid
-- **And** nothing is stored
-
-#### Scenario: A protected branch that takes Developers' pushes is not protected
-- **Given** a GitLab project whose default branch is protected but allows Developers to push
-- **When** the driver calls intakeTask with the head of that branch
-- **Then** plow answers 409 with the code precondition_failed
-- **And** no task is recorded
+- **Then** the tracker runs no command from the issue's description
+- **And** the issue stays open

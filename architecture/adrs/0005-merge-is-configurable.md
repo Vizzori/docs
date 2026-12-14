@@ -24,19 +24,23 @@ control it is supposed to sit behind.
   check command (never without one), only files from an allowlist of paths, only within a size cap,
   and only with plumb's verdict at or above a set level.
 - **Through the code host's merge at an expected head, with the verdict's commit hash (SHA).** The
-  host compares the pull request's head with that SHA and merges in one step, so an extra commit on
-  the branch and the host refuses the merge.
+  host refuses the merge when the head is not that SHA, by comparing the head itself or a value of
+  the pull request that changes with every new head. So an extra commit on the branch and the host
+  refuses the merge. Where the base branch has a merge queue the call would use, plow does not merge
+  and a person does.
 - **The code host's approval policy stays the outer switch where the host enforces it.** There,
   required approvals still wait for people, and a bot without the right to merge on the branch
   merges nothing. plow's own floor holds whatever the host enforces: approvals from people who
   neither requested the task, nor brought any of its plan, tests or code, nor are bots.
 - **Without a capability a guarantee needs, plow merge is off.** plow merge can be on only where the
   platform adapter declares a merge at an expected head (`merge_at_head`) and approvals the host
-  enforces for the repository (`approvals_enforced`), and the workload identity profile plow pins
-  gives the CI the strong tier (`identity_tier`). Where one is missing, or the adapter cannot confirm it, plow merge is off and a
-  person merges ([0011](0011-fail-closed.md)). [0015](0015-one-api-over-code-hosts-and-cis.md)
-  changed this decision: the host was the outer switch everywhere, and on some hosts and plans
-  approvals do not block a merge.
+  enforces for the repository (`approvals_enforced`), and every run plow started for the attempt
+  proved itself with a token its CI signs (`run_proof` is `signed`), a run that got and gave
+  nothing aside. Where one is missing, or the
+  adapter cannot confirm it, plow merge is off and a person merges ([0011](0011-fail-closed.md)). On
+  some hosts and plans approvals do not block a merge, so the host cannot be the outer switch
+  everywhere, and a run that was not plow's has to be caught before a merge, not after it
+  ([0015](0015-one-api-over-code-hosts-and-cis.md)).
 - **plow never approves a pull request, and never changes branch protection or an approval
   policy.** This holds whether plow merge is on or off. It is the `no-approval` obligation.
 - **Reconciliation after merge is mandatory when plow merge is on.** The post-merge reconciler
@@ -48,7 +52,8 @@ control it is supposed to sit behind.
   operation refuses unless the team turned plow merge on, and refuses with the code
   `capability_missing`, naming the capability, when one it needs is missing for the repository.
 - The bot-applier's identity on the code host gets the right to merge only in repositories whose
-  team turned plow merge on; it never approves and is never a counted approver.
+  team turned plow merge on; it never approves, and the reconciler counts an approval by its account
+  as a mismatch.
 - On a mismatch of the merge itself, and after a failed metrics gate, the bot-applier opens a
   revert pull request that plow never merges; a person merges or closes it (FEAT-0's decision
   0010, which answers OQ-16).

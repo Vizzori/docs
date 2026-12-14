@@ -11,8 +11,7 @@ merges no head that did not pass verify. A pull request is named by an opaque re
 adapter, the repository and the host's number for it. See
 [the one API decision](../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 
-| Host | Its word | Adapter |
-|---|---|---|
-| GitLab | merge request, numbered by its `iid` | this feature |
-| GitHub, Gitea, Forgejo, Bitbucket | pull request | a later feature |
-| Azure DevOps | pull request | a later feature |
+| Host | Its word |
+|---|---|
+| GitLab | merge request |
+| GitHub, Gitea, Forgejo, Bitbucket, Azure DevOps | pull request |

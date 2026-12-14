@@ -2,9 +2,9 @@
 //
 // Tagged #obl-no-key-in-vm: every hop drawn here is one where no key may
 // cross into the attempt's virtual machine. The agent's model request leaves
-// the VM key-less; sluice's attempt edge adds the attempt key outside it, and
-// only sluice's core holds the provider key. See
-// architecture/adrs/0008-attempt-in-disposable-vm.md.
+// the VM with the attempt ticket and no key; sluice's attempt edge takes the
+// ticket out and adds the attempt key outside the VM, and only sluice's core
+// holds the provider key. See architecture/adrs/0008-attempt-in-disposable-vm.md.
 //
 // A fleet flow names top-level elements only: each product's parts live in
 // the product's own model after the archive.
@@ -13,13 +13,17 @@ views {
   dynamic view flow_attempt {
     #obl-no-key-in-vm
     title 'Family flows / 1 · An attempt holds no key'
-    description 'The driver starts an attempt; on a CI of the strong tier plow registers it with sluice before its CI run starts and binds its run identity once the CI run exists, and below that tier no attempt starts until OQ-34 is answered, after which only a one-time ticket buys the key; the VM installs dependencies from the mirror without credentials, then the agent reaches a model only through sluice, which adds the key outside the VM'
+    description 'The driver starts an attempt; plow registers it with sluice before its CI run starts; the run proves that it is the one plow started and gets the attempt ticket, in the same way on every CI; sluice exchanges the ticket for the attempt key and keeps the key outside the VM; the VM installs dependencies from the mirror without credentials, then the agent reaches a model only through sluice, which adds the key outside the VM'
 
     teamCi -> svc_plow 'createAttempt: records an attempt of kind code after checking the task budget and the team daily ceiling; the attempt runs in a fresh VM'
-    svc_plow -> svc_sluice 'registerAttempt: before the CI run starts, the team, the attempt key budget and the key lifetime; sluice reserves the whole budget'
-    svc_plow -> svc_sluice 'registerAttempt: once the CI run exists, the same attempt bound to its run identity: its CI job and the SHA of the CI definition it runs; the key goes to that job only'
+    svc_plow -> svc_sluice 'registerAttempt: before the CI run starts, the team, the attempt key budget and how long the reservation may wait for a key; sluice reserves the whole budget'
+    svc_plow -> ci 'the core starts the attempt run in the attempts repository, through its launcher identity for attempts'
+    ci -> svc_plow 'claimRun: the run proves that it is the one the core started, before any untrusted code runs in it'
+    svc_plow -> svc_sluice 'createTicket: only after that proof; the ticket spends only this attempt budget, only through the attempt edge'
+    ci <- svc_plow 'claimRun: 200, the attempt ticket, which the job hands to the VM'
+    svc_plow -> svc_sluice 'listModels: the first call of the VM, with the ticket in the key header; the attempt edge exchanges it for the attempt key, which stays outside the VM'
     svc_plow -> mirror 'preparation phase: installs dependencies without credentials, install scripts off'
-    svc_plow -> svc_sluice 'createMessage: the agent asks the model; the attempt edge adds the attempt key outside the VM'
+    svc_plow -> svc_sluice 'createMessage: the agent asks the model; the attempt edge takes the ticket out and adds the attempt key outside the VM'
     svc_sluice -> llm 'sends the request with the team provider key, which only sluice core holds'
   }
 }

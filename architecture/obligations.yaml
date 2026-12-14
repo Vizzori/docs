@@ -41,10 +41,10 @@ obligations:
     description: >-
       A patch that touches a protected path is refused. The protected paths
       include at least: the continuous integration (CI) definition of every CI
-      that can build the repository and every file it includes, as the CI
-      adapter lists them (with no such list, every patch is refused), plus the
-      well-known CI definition paths of every CI an adapter or profile names,
-      CODEOWNERS, dependency manifests and lock files,
+      that can build the repository and every file of the repository it uses, as
+      the CI adapter lists them (with no complete list, every patch is refused),
+      plus the well-known CI definition paths of every CI a platform adapter
+      names, CODEOWNERS, dependency manifests and lock files,
       existing tests, generated Gherkin, spec folders, agent instruction files,
       plow's config files, and any path the team adds.
     adr: architecture/adrs/0009-validate-before-push.md

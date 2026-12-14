@@ -2,8 +2,8 @@
 // The validator takes the patch from the attempt's own run artifact, runs plumb's
 // model-free checks and the model patch check, and has the verdict signed. The
 // apply step hands the bot-applier the patch with that verdict and nothing else.
-// The driver asks for each step, and a step run the core started in the trusted
-// repository makes the call, with the step ticket the core issued to it.
+// The driver asks for each step. A step run the core started in the trusted
+// repository proves itself, claims its step ticket and makes the call with both.
 
 specification {
   tag req-PLOW-APPLY
@@ -16,18 +16,22 @@ views {
 
     svc_plow.client -> svc_plow.core 'requestStepRun: validate, for this attempt'
     svc_plow.core -> ci 'starts the step run in the trusted repository, through the launcher identity for step runs'
-    svc_plow.client -> svc_plow.core 'getStepTicket: the step run, with its own token'
-    svc_plow.client -> svc_plow.core 'validateAttempt: the step run, with its step ticket'
+    svc_plow.client -> svc_plow.core 'claimRun: the step run, with its run proof'
+    svc_plow.core -> ci 'reads the run back: the first execution of the run the core started, at a commit of the protected branch where the hardening check passes'
+    svc_plow.client <- svc_plow.core 'claimRun: 200, the step ticket, with the attempt to validate'
+    svc_plow.client -> svc_plow.core 'validateAttempt: the step run, with its step ticket and its run proof again'
     svc_plow.core -> svc_plow.validator 'validate the attempt patch and report'
-    svc_plow.validator -> ci 'downloads the patch and report run artifact of the attempt own job, as the CI port attributes it to the run the core started'
+    svc_plow.validator -> ci 'downloads the patch and report run artifact of the attempt, as the CI port attributes it to the first execution of the run the core started'
     svc_plow.validator -> svc_plumb 'model-free checks in process: schema, apply at the base SHA, limits, protected paths, hidden Unicode, secrets, test weakening'
     svc_plow.validator -> svc_plow.signer 'every check passed, the model patch check through sluice trusted edge included: sign the verdict, bound to the patch digest and the base SHA'
     svc_plow.core -> svc_plow.journal 'records the signed verdict'
     svc_plow.client <- svc_plow.core 'validateAttempt: 200, the signed verdict'
     svc_plow.client -> svc_plow.core 'requestStepRun: apply, for this attempt'
     svc_plow.core -> ci 'starts the step run in the trusted repository, through the launcher identity for step runs'
-    svc_plow.client -> svc_plow.core 'getStepTicket: the step run, with its own token'
-    svc_plow.client -> svc_plow.core 'applyAttempt: the step run, with its step ticket and the verdict id'
+    svc_plow.client -> svc_plow.core 'claimRun: the step run, with its run proof'
+    svc_plow.core -> ci 'reads this run back in the same way'
+    svc_plow.client <- svc_plow.core 'claimRun: 200, the step ticket, with the verdict to apply'
+    svc_plow.client -> svc_plow.core 'applyAttempt: the step run, with its step ticket and its run proof again'
     svc_plow.core -> svc_plow.journal 'the verdict is valid for this patch digest and base SHA, and the task is not stopped'
     svc_plow.core -> svc_plow.applier 'the patch with its signed verdict'
     svc_plow.applier -> secrets 'a short-lived bot token for this write'

@@ -12,7 +12,8 @@ views {
 
     teamCi -> svc_plow 'requestStepRun: asks plow to push a validated patch'
     svc_plow -> ci 'the core starts the step run in the trusted repository, through its launcher identity for step runs'
-    ci -> svc_plow 'applyAttempt: the step run, with its own token and its step ticket'
+    ci -> svc_plow 'claimRun: the step run proves itself and gets its step ticket'
+    ci -> svc_plow 'applyAttempt: the step run, with its step ticket and its run proof again'
     svc_plow -> secrets 'the bot-applier gets a short-lived bot token for this write'
     svc_plow -> codeHost 'the bot-applier pushes the branch, opens or updates the pull request, and writes its comments and markers'
   }

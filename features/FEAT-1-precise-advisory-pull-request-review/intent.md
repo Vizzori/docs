@@ -13,7 +13,7 @@ AI review bots were meant to take load off human reviewers. In practice most of 
 The research behind plumb ([open-source AI code review, November 2026](https://github.com/Vizzori/plumb/blob/main/research/2026-11-23-oss-ai-code-review.md))
 found the same picture across tools:
 
-- **Their comments are mostly ignored.** Across 16 open-source review GitHub Actions in 178
+- **Their comments are mostly ignored.** Across 16 open-source review tools that run in CI, in 178
   repositories, code changed after only 0.9–19.2% of valid AI comments, against 60% of human ones
   (arXiv 2508.18771). On the SWR-Bench benchmark of real pull requests the best approach scores an
   F1 of about 19%.
@@ -59,7 +59,7 @@ product level only ([decision 0001](adrs/0001-sluice-placed-by-two-features.md))
 
 Deliberately out of scope, because they belong to whoever integrates plumb:
 
-- Talking to code hosts — GitHub, GitLab, Bitbucket, Gerrit — and publishing anything there.
+- Talking to a code host, whichever one it is, and publishing anything there.
 - Gathering context in the review service: following links, reading trackers, knowledge bases or
   specification tools. plumb's spec-source adapters do that in the integrator's process (Q20).
 - Deciding which human roles exist; plumb takes the role the integrator states.
@@ -138,7 +138,7 @@ closes a question FEAT-0's intent asked plumb's owner, named beside it.
 | Q20 | The spec-source adapters, the loam adapter among them, run in the integrator's process: in plow, or in plumb's CLI in a team's CI. The review service still fetches nothing: the units and their scenarios reach it as context in `submitReview` ([decision 0006](../../architecture/adrs/0006-plow-works-without-loam.md), [decision 0014](../../architecture/adrs/0014-dependency-direction.md)) | CONTRACT-CONTEXT; FEAT-0's OQ-3 |
 | Q21 | The model-free checks live in plumb's library beside the adapters and run in the integrator's process. A refusal on them is plow's validator's, never plumb's: the review service stays advisory and blocks nothing ([decision 0006](../../architecture/adrs/0006-plow-works-without-loam.md)) | REVIEW-ADVISORY; FEAT-0's OQ-4 |
 | Q22 | A connection profile names one of the three request formats sluice passes through ([decision 0002](../../architecture/adrs/0002-sluice-is-its-own-product.md)); FEAT-0's flows draw the Messages format | MODEL-CHOICE; `ModelChoice` in openapi.yaml; FEAT-0's OQ-12 |
-| Q23 | The review service holds a client certificate that sluice's trusted edge accepts, and uses it for every review whoever its integrator is: an integrator reaches a model only through the review contract, never with a prompt of its own. plumb's CLI run in a team's CI is not a trusted caller: it never reaches the trusted edge, holds no provider key, asks sluice for a short-lived key for its job, and gives an advisory result that is never a validate verdict. How sluice issues that key, and to which jobs, is sluice's to decide (FEAT-0's OQ-6) | ARCH-SINGLE-EGRESS; plumb's side of FEAT-0's OQ-6 |
+| Q23 | The review service holds a client certificate that sluice's trusted edge accepts, and uses it for every review whoever its integrator is: an integrator reaches a model only through the review contract, never with a prompt of its own. plumb's CLI run in a team's CI is not a trusted caller: it never reaches the trusted edge, holds no provider key, asks sluice for a short-lived key for its job, and gives an advisory result that is never a validate verdict. How that key is issued, and who checks the job it is for, is FEAT-0's OQ-6 | ARCH-SINGLE-EGRESS; plumb's side of FEAT-0's OQ-6 |
 
 ## Open questions
 
@@ -149,6 +149,6 @@ closes a question FEAT-0's intent asked plumb's owner, named beside it.
 | Q26 | sluice passes through only the three request formats, with no embeddings route, so the `embed` step has no way to a model. Where do the embeddings of Q8's second stage come from: a route sluice adds, or an embedding model plumb runs itself, opening no connection? | LEARN-RULE-CANDIDATES; the `embed` step of MODEL-CHOICE | plumb owner, sluice owner | until one exists, rule candidates are grouped by Q8's first, deterministic stage only |
 
 The family leaves more questions that touch plumb open, in FEAT-0's intent: OQ-5 (how review levels
-0 to 2 map onto this feature's depth and area audit), OQ-6 (how sluice gives plumb's CLI a key, and
-to which jobs), OQ-27 (which loam commands the loam adapter runs) and OQ-30 (what plow reads from `getReview` as plumb's verdict
+0 to 2 map onto this feature's depth and area audit), OQ-6 (how plumb's CLI gets a key, and
+who checks its job), OQ-27 (which loam commands the loam adapter runs) and OQ-30 (what plow reads from `getReview` as plumb's verdict
 and its "uncertain" flag, and what PLOW-MERGE compares when that verdict must meet the profile's level). This feature does not decide them.

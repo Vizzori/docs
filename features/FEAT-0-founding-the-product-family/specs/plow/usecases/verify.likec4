@@ -1,7 +1,8 @@
 // plow: the patch's tests run where they can report nothing themselves.
-// The core starts the verify run in the trusted repository. Its first job fetches
-// the code to test, its second runs that code and holds no token, and its third
-// runs none of it and records the result with the step ticket.
+// The core starts the verify run in the trusted repository. The first part of the
+// run proves the run and claims the code to test. The second part, a job or a machine
+// with no credential and a closed network, runs that code and leaves the outcome as
+// the artifact of the run. No job reports the result: the core reads it itself.
 
 specification {
   tag req-PLOW-VERIFY
@@ -14,13 +15,15 @@ views {
 
     svc_plow.client -> svc_plow.core 'requestStepRun: verify, for this applied attempt'
     svc_plow.core -> ci 'starts the verify step run in the trusted repository, through the launcher identity for step runs'
-    svc_plow.client -> svc_plow.inputs 'getVerifyInputs: the first job, with its own token'
+    svc_plow.client -> svc_plow.core 'claimRun: the first part of the run, with its run proof'
+    svc_plow.core -> ci 'reads the run back: the first execution of the run the core started, at a commit of the protected branch where the hardening check passes'
+    svc_plow.core -> svc_plow.inputs 'asks for the files this run tests'
     svc_plow.inputs -> codeHost 'reads the files at the commit the bot-applier made from the verdict'
-    svc_plow.client <- svc_plow.inputs 'getVerifyInputs: 200, the code, the patch digest and the test commands, handed on as data to the job that runs them'
-    svc_plow.client -> svc_plow.core 'getStepTicket: the third job, with its own token, once the second job ran the tests with no token and no network path to plow, sluice, the code host or the CI'
-    svc_plow.client -> svc_plow.core 'recordVerification: the outcome for that patch digest, with the step ticket'
-    svc_plow.core -> svc_plow.journal 'records that verify passed; the attempt is verified'
+    svc_plow.client <- svc_plow.core 'claimRun: 200, the code, the patch digest and the test commands, and no ticket; handed on as data to the second part, which runs the tests with no credential and no network path to plow, sluice, the code host or the CI'
+    svc_plow.client -> svc_plow.core 'getAttempt: has the verify run ended'
+    svc_plow.core -> ci 'the first execution of the run has ended; fetches the outcome and the report it left as its artifact'
+    svc_plow.core -> svc_plow.journal 'records that verify passed for the patch digest the core gave out; the attempt is verified'
     svc_plow.core -> svc_plow.applier 'take the pull request out of draft'
-    svc_plow.client <- svc_plow.core 'recordVerification: 200, the attempt, verified'
+    svc_plow.client <- svc_plow.core 'getAttempt: 200, the attempt, verified'
   }
 }

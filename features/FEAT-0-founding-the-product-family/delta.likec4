@@ -88,7 +88,7 @@ model {
   }
   ci = softwareSystem 'CI system' {
     #FEAT-0 #external
-    description 'The continuous integration (CI) system and its workload identity issuer: CI runs, CI jobs, run artifacts and run logs, and the workload identity token each CI job gets'
+    description 'The continuous integration (CI) system: CI runs, CI jobs, run artifacts and run logs and, where the CI signs one, the workload identity token a CI job gets'
   }
   mirror = softwareSystem 'Package mirror' {
     #FEAT-0 #external
@@ -124,7 +124,7 @@ model {
 
     edge = container 'Attempt edge' {
       #FEAT-0 #obl-no-key-in-vm
-      description 'Egress proxy in the network of the attempt virtual machines (VMs). Checks each request in one of three formats against an allowlist of top-level fields, caps max_tokens, refuses server-side tools, then adds the attempt key and the Host header outside the VM. Holds no provider key'
+      description 'Egress proxy in the network of the attempt virtual machines (VMs). Exchanges the attempt ticket for the attempt key, keeps the key in memory only, and takes the ticket out of each request. Checks each request in one of three formats against an allowlist of top-level fields, caps max_tokens, refuses server-side tools, then adds the attempt key and the Host header outside the VM. Holds no provider key'
     }
     trustedEdge = container 'Trusted edge' {
       #FEAT-0
@@ -132,7 +132,7 @@ model {
     }
     broker = container 'Key broker' {
       #FEAT-0
-      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Checks a CI job's workload identity token by the workload identity profile of its CI: against the JSON Web Key Set (JWKS) of the issuer the profile pins, against the claim policy (a registered attempts repository, a protected ref, no fork) and against the attempt plow registered for that job. Issues a key for one registered attempt, for a token only at the strong tier and otherwise only for a one-time ticket, with its budget and a time to live no longer than the job; one key per job"
+      description "On the core side; accepts calls only from the two edges, over mutual TLS (mTLS). Issues the one key of a registered attempt, only for its attempt ticket and only to the attempt edge the ticket names, with the attempt's budget and an end no later than the job's; the same ticket from the same edge gets the same key. Issues a caller key for a trusted caller's certificate. Reads no CI token"
     }
     core = container 'Core' {
       #FEAT-0 #obl-fail-closed
@@ -148,7 +148,7 @@ model {
     }
   }
 
-  svc_sluice.edge -[calls]-> svc_sluice.broker "Exchanges the job's workload identity token or a one-time ticket for an attempt key, over mTLS" {
+  svc_sluice.edge -[calls]-> svc_sluice.broker 'Exchanges the attempt ticket for the attempt key, over mTLS' {
     #FEAT-0
   }
   svc_sluice.trustedEdge -[calls]-> svc_sluice.broker 'Exchanges the caller certificate for a short-lived key, over mTLS' {
@@ -160,10 +160,7 @@ model {
   svc_sluice.trustedEdge -[calls]-> svc_sluice.core 'Forwards the checked request with the caller key, over mTLS' {
     #FEAT-0
   }
-  svc_sluice.broker -[calls]-> svc_sluice.core 'Issues an attempt key or a caller key, and returns the key already issued for the same job' {
-    #FEAT-0
-  }
-  svc_sluice.broker -[calls]-> ci 'Reads the JSON Web Key Set (JWKS) of the issuer the workload identity profile pins' {
+  svc_sluice.broker -[calls]-> svc_sluice.core 'Issues an attempt key or a caller key, and returns the key already issued for the same ticket' {
     #FEAT-0
   }
   svc_sluice.core -[readsWrites]-> svc_sluice.store 'Reserves budget before each request; records metered spend and the request log' {
@@ -177,13 +174,13 @@ model {
   }
 
   // Who reaches which entry. Product to part: these land in sluice's model.
-  svc_plow -[calls]-> svc_sluice.edge 'The agent in the attempt VM sends every model request here' {
+  svc_plow -[calls]-> svc_sluice.edge 'The attempt VM sends every model request here, with the attempt ticket in the key header' {
     #FEAT-0 #obl-no-key-in-vm
   }
   svc_plow -[calls]-> svc_sluice.trustedEdge 'The validator sends the model patch check here' {
     #FEAT-0
   }
-  svc_plow -[calls]-> svc_sluice.core 'Manages teams, registers attempts and their one-time tickets, reads attempt spend and revokes keys, on the admin listener' {
+  svc_plow -[calls]-> svc_sluice.core 'Manages teams, registers attempts, asks for their attempt tickets, reads attempt spend and revokes keys, on the admin listener' {
     #FEAT-0
   }
   svc_plumb -[calls]-> svc_sluice.trustedEdge 'Sends review prompts here' {
@@ -198,7 +195,7 @@ model {
 
     core = container 'Core' {
       #FEAT-0 #obl-fail-closed
-      description "Sealed core. Serves the steps application programming interface (API); keeps the journal and the state machine; checks each step's preconditions and refuses when they fail or cannot be checked. Never trusts the client"
+      description "Sealed core. Serves the steps application programming interface (API); keeps the journal and the state machine; checks each step's preconditions and refuses when they fail or cannot be checked. Starts every attempt run and every step run itself, and gives a run nothing until the run proves itself. Never trusts the client"
     }
     journal = database 'Journal' {
       #FEAT-0
@@ -210,7 +207,7 @@ model {
     }
     inputs = container 'Inputs server' {
       #FEAT-0
-      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the pull request's head SHA. Gives a verify step run the commit it tests"
+      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the pull request's head SHA. Reads for the core the files a verify step run tests"
     }
     validator = container 'Validator' {
       #FEAT-0 #obl-verdict-before-push #obl-protected-paths
@@ -230,11 +227,11 @@ model {
     }
     client = container 'Client' {
       #FEAT-0
-      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon, which no identity tier needs, that reacts to host webhooks and calls the sweep on a schedule. Holds no rights: it only asks the core'
+      description 'The steps command-line tool (CLI) and HTTP client, and an optional daemon, which no step needs, that reacts to host webhooks and calls the sweep on a schedule. Holds no rights: it only asks the core'
     }
     image = container 'Agent image' {
       #FEAT-0 #obl-no-key-in-vm
-      description 'Runs in the disposable attempt VM: the plow-agent wrapper, harness adapters and sandbox profiles. Holds no key and no write rights; leaves only a patch and a report'
+      description 'Runs in the disposable attempt VM: the plow-agent wrapper, harness adapters and sandbox profiles. Holds the attempt ticket, no key and no write rights; leaves only a patch and a report'
     }
     gate = container 'Metrics gate' {
       #FEAT-0 #obl-fail-closed
@@ -303,13 +300,9 @@ model {
     #FEAT-0
     metadata { op 'requestStepRun' }
   }
-  svc_plow.client -[calls]-> svc_plow.core 'getStepTicket' {
+  svc_plow.client -[calls]-> svc_plow.core 'claimRun' {
     #FEAT-0
-    metadata { op 'getStepTicket' }
-  }
-  svc_plow.client -[calls]-> svc_plow.inputs 'getVerifyInputs' {
-    #FEAT-0
-    metadata { op 'getVerifyInputs' }
+    metadata { op 'claimRun' }
   }
   svc_plow.image -[calls]-> svc_plow.inputs 'getAttemptInputs' {
     #FEAT-0
@@ -322,7 +315,10 @@ model {
   svc_plow.core -[readsWrites]-> svc_plow.journal "Appends each step and its result; reads the state to check the next step's preconditions" {
     #FEAT-0 #obl-fail-closed
   }
-  svc_plow.inputs -[reads]-> svc_plow.journal 'Reads what the attempt was given' {
+  svc_plow.inputs -[reads]-> svc_plow.journal 'Reads which attempt a ticket names, by the hash of the ticket, and what the attempt was given' {
+    #FEAT-0
+  }
+  svc_plow.core -[calls]-> svc_plow.inputs 'Asks for the files a verify step run tests, once that run has proved itself' {
     #FEAT-0
   }
   svc_plow.core -[calls]-> svc_plow.config 'Resolves the config of a task at its base SHA' {
@@ -342,7 +338,7 @@ model {
   }
 
   // plow parts reaching out. Part to product: these land in plow's model.
-  svc_plow.image -[calls]-> svc_sluice 'Sends every model request through the attempt edge, which adds the key outside the VM' {
+  svc_plow.image -[calls]-> svc_sluice 'Sends every model request, with the attempt ticket, through the attempt edge, which takes the ticket out and adds the key outside the VM' {
     #FEAT-0 #obl-no-key-in-vm
   }
   svc_plow.image -[calls]-> mirror 'Installs dependencies in the preparation phase, without credentials' {
@@ -363,8 +359,12 @@ model {
   svc_plow.core -[calls]-> svc_loam "Reads the next units of a feature as tasks at the base SHA, through plumb's loam adapter" {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.core -[calls]-> svc_sluice 'Registers each attempt with its key budget, which sluice reserves in full, and issues one-time tickets; reads what the attempt spent, and revokes its key when the task stops' {
+  svc_plow.core -[calls]-> svc_sluice 'Registers each attempt with its key budget, which sluice reserves in full, and asks for its attempt ticket once its run has proved itself; reads what the attempt spent, and revokes its key when its job ends, the task stops or its attempts repository fails the hardening check' {
     #FEAT-0
+  }
+  svc_plow.image -[calls]-> svc_sluice 'listModels' {
+    #FEAT-0
+    metadata { op 'listModels' }
   }
   svc_plow.image -[calls]-> svc_sluice 'createMessage' {
     #FEAT-0
@@ -374,17 +374,25 @@ model {
     #FEAT-0
     metadata { op 'registerAttempt' }
   }
+  svc_plow.core -[calls]-> svc_sluice 'createTicket' {
+    #FEAT-0
+    metadata { op 'createTicket' }
+  }
   svc_plow.core -[calls]-> svc_sluice 'getAttemptSpend' {
     #FEAT-0
     metadata { op 'getAttemptSpend' }
   }
-  svc_plow.core -[calls]-> ci "Starts each attempt's CI run in the attempts repository through the launcher identity for attempts, and each step run in the trusted repository through the launcher identity for step runs; re-runs a released task's CI through the trigger identity, which holds less than maintain permission; reads attempt CI runs, and checks the hardening of each attempts repository and trusted repository" {
+  svc_plow.core -[calls]-> svc_sluice 'revokeAttemptKey' {
+    #FEAT-0
+    metadata { op 'revokeAttemptKey' }
+  }
+  svc_plow.core -[calls]-> ci "Starts each attempt's CI run in the attempts repository through the launcher identity for attempts, and each step run in the trusted repository through the launcher identity for step runs; re-runs a released task's CI through the trigger identity, which cannot change the settings of that CI; reads back each run it started, its run proof, how it ended and the result a verify run left, and checks the hardening of each attempts repository and trusted repository" {
     #FEAT-0
   }
   svc_plow.core -[calls]-> codeHost 'Reads comments, markers, permissions and approvals with their authors' {
     #FEAT-0
   }
-  svc_plow.config -[calls]-> svc_sluice 'Creates and updates each team: budget, models, limits, and its attempts repositories, each only while it passes the hardening check' {
+  svc_plow.config -[calls]-> svc_sluice 'Creates and updates each team: budget, models and limits' {
     #FEAT-0
   }
   svc_plow.config -[calls]-> codeHost 'Reads the config layers from protected branches at the pinned base SHA' {
@@ -416,7 +424,7 @@ model {
     #FEAT-0
     metadata { op 'receiveHostEvent' }
   }
-  ci -[calls]-> svc_plow.client 'A step run the core started, in the trusted repository, fetches its own step ticket and calls validateAttempt, applyAttempt, recordVerification or mergeTask through the plow CLI' {
+  ci -[calls]-> svc_plow.client 'A run the core started claims, through the plow CLI, the one thing it was started for: an attempt run its attempt ticket, a verify run the code it tests, and a validate, apply or merge run its step ticket, with which it calls validateAttempt, applyAttempt or mergeTask' {
     #FEAT-0
   }
 
@@ -488,7 +496,7 @@ model {
   svc_plow -[calls]-> codeHost 'Reads issues, files at the pinned base SHA, the pull request head that a review attempt reviews, comments, markers, permissions and approvals' {
     #FEAT-0
   }
-  svc_plow -[calls]-> ci 'Starts and re-runs CI runs, reads CI runs, run artifacts and run logs' {
+  svc_plow -[calls]-> ci 'Starts and re-runs CI runs, reads CI runs, their run proofs, run artifacts and run logs' {
     #FEAT-0
   }
   svc_plow -[calls]-> mirror 'Installs dependencies for an attempt, without credentials' {
@@ -503,18 +511,13 @@ model {
   svc_sluice -[calls]-> llm 'Sends each request to the provider with the team provider key' {
     #FEAT-0
   }
-  svc_sluice -[calls]-> ci 'Reads the JSON Web Key Set (JWKS) of the issuer the workload identity profile pins' {
+  // A CI run the core started claims the one thing it was started for. A step
+  // run, in the trusted repository, then makes the privileged call; no run reports
+  // a verify result, which the core reads itself. The team CI only asks for a step
+  // run, with requestStepRun.
+  ci -[calls]-> svc_plow 'claimRun' {
     #FEAT-0
-  }
-  // A step run, a CI run the core started in the trusted repository, makes the
-  // privileged calls. The team CI only asks for one, with requestStepRun.
-  ci -[calls]-> svc_plow 'getStepTicket' {
-    #FEAT-0
-    metadata { op 'getStepTicket' }
-  }
-  ci -[calls]-> svc_plow 'getVerifyInputs' {
-    #FEAT-0
-    metadata { op 'getVerifyInputs' }
+    metadata { op 'claimRun' }
   }
   ci -[calls]-> svc_plow 'validateAttempt' {
     #FEAT-0
@@ -523,10 +526,6 @@ model {
   ci -[calls]-> svc_plow 'applyAttempt' {
     #FEAT-0
     metadata { op 'applyAttempt' }
-  }
-  ci -[calls]-> svc_plow 'recordVerification' {
-    #FEAT-0
-    metadata { op 'recordVerification' }
   }
   ci -[calls]-> svc_plow 'mergeTask' {
     #FEAT-0

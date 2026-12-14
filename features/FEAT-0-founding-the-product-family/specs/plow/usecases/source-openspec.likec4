@@ -8,7 +8,8 @@ views {
     title 'Flows / plow: a task from an OpenSpec change, without loam'
 
     svc_plow.client -> svc_plow.core 'intakeTask: source openspec, the change id, the repository and a SHA on a protected branch'
-    svc_plow.core -> codeHost 'reads the kind and the permission of the person who started the CI run by hand, as its identity token names them; that person asked for the task'
+    svc_plow.core -> ci 'reads who started the CI run that makes the call, and that they started it by hand; that person asked for the task'
+    svc_plow.core -> codeHost 'reads the kind and the permission of that person'
     svc_plow.core -> svc_plow.config 'resolve the config and choose the profile at that SHA'
     svc_plow.config -> codeHost 'reads the company, namespace, repository and profile layers from protected branches at that SHA'
     svc_plow.core <- svc_plow.config 'the config SHA and the profile'
