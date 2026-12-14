@@ -40,8 +40,9 @@ the attempt, its team and its budget, and reserves that budget before the ticket
   runner pool, and it never takes a claim that is the same for every runner of a self-hosted
   installation as proof of the runner. Where the profile maps none, plow's hardening check proves
   that the attempts repository runs only on the agent pool; plow registers the repository with
-  sluice as an attempts repository only while that check passes, and every sweep runs it again and
-  withdraws a repository that fails (PLOW-PORT-CI, PLOW-CAPABILITIES).
+  sluice as an attempts repository only while that check passes, runs it again before it registers
+  each attempt and in every sweep, and withdraws a repository that fails (PLOW-PORT-CI,
+  PLOW-CAPABILITIES).
 - sluice reserves the attempt's whole budget from the team's monthly budget before the
   registration exists. When it cannot, it registers nothing, and the broker never issues a key.
 - plow may register before its CI port starts the CI run, and bind the run identity with a second,

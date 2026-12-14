@@ -1,7 +1,8 @@
 // plow: a team runs no daemon. Its scheduled CI run calls the sweep, which
 // reconciles a merge no webhook announced and applies a /plow command a person
 // wrote since the last sweep, then re-runs the team's CI for the released task,
-// through the trigger identity.
+// through the trigger identity, and asks for the verify run of an applied attempt
+// whose verify has not run.
 
 specification {
   tag req-PLOW-SWEEP
@@ -21,6 +22,7 @@ views {
     svc_plow.core -> codeHost 'reads the /plow comments and plow markers since the last sweep, with their authors and permissions'
     svc_plow.core -> svc_plow.journal 'applies /plow budget +5 from a person with write permission; the waiting task is open again'
     svc_plow.core -> ci 're-runs the team CI for that task through the trigger identity, which holds less than maintain permission'
-    svc_plow.client <- svc_plow.core 'sweepRepository: 200, one reconciliation and one command applied, its CI re-run'
+    svc_plow.core -> ci 'starts the verify step run of an applied attempt whose verify has not run, through the launcher identity for step runs'
+    svc_plow.client <- svc_plow.core 'sweepRepository: 200, one reconciliation and one command applied, its CI re-run, one verify run started'
   }
 }

@@ -100,11 +100,11 @@ model {
   }
   secrets = softwareSystem 'Secret manager' {
     #FEAT-0 #external
-    description 'Vault or OpenBao: issues the bot tokens plow writes with, whose life the adapter keeps short by expiry or rotation, and the mutual TLS (mTLS) client certificates of the trusted callers'
+    description 'Vault or OpenBao: issues the short-lived bot tokens plow writes with, and the mutual TLS (mTLS) client certificates of the trusted callers'
   }
   teamCi = softwareSystem 'Team CI' {
     #FEAT-0 #external
-    description 'The CI definition a team owns in its own CI, or a cron script. It is the driver: it decides which plow steps run and in what order, and it holds no right the steps lack'
+    description 'The CI definition a team owns in its own CI, or a cron script. It is the driver: it decides which plow steps run and in what order, and it holds no right the steps lack. It asks for the privileged steps, and a CI run that plow itself starts calls them'
   }
   developer = person 'Developer' {
     #FEAT-0
@@ -210,7 +210,7 @@ model {
     }
     inputs = container 'Inputs server' {
       #FEAT-0
-      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the pull request's head SHA"
+      description "Sealed core. Gives an attempt its inputs, read at the base SHA, during the VM's preparation phase only; a review attempt gets the code it reviews at the pull request's head SHA. Gives a verify step run the commit it tests"
     }
     validator = container 'Validator' {
       #FEAT-0 #obl-verdict-before-push #obl-protected-paths
@@ -307,6 +307,10 @@ model {
     #FEAT-0
     metadata { op 'getStepTicket' }
   }
+  svc_plow.client -[calls]-> svc_plow.inputs 'getVerifyInputs' {
+    #FEAT-0
+    metadata { op 'getVerifyInputs' }
+  }
   svc_plow.image -[calls]-> svc_plow.inputs 'getAttemptInputs' {
     #FEAT-0
     metadata { op 'getAttemptInputs' }
@@ -374,7 +378,7 @@ model {
     #FEAT-0
     metadata { op 'getAttemptSpend' }
   }
-  svc_plow.core -[calls]-> ci "Starts each attempt's CI run in the attempts repository through the launcher identity, and below the strong tier the step runs, each holding a step ticket; re-runs a released task's CI through the trigger identity, which holds less than maintain permission; reads attempt CI runs, and checks the hardening of each attempts repository" {
+  svc_plow.core -[calls]-> ci "Starts each attempt's CI run in the attempts repository through the launcher identity for attempts, and each step run in the trusted repository through the launcher identity for step runs; re-runs a released task's CI through the trigger identity, which holds less than maintain permission; reads attempt CI runs, and checks the hardening of each attempts repository and trusted repository" {
     #FEAT-0
   }
   svc_plow.core -[calls]-> codeHost 'Reads comments, markers, permissions and approvals with their authors' {
@@ -386,13 +390,13 @@ model {
   svc_plow.config -[calls]-> codeHost 'Reads the config layers from protected branches at the pinned base SHA' {
     #FEAT-0 #obl-read-from-base
   }
-  svc_plow.inputs -[calls]-> codeHost 'Reads the files an attempt needs at the pinned base SHA, and the pull request head that a review attempt reviews' {
+  svc_plow.inputs -[calls]-> codeHost 'Reads the files an attempt needs at the pinned base SHA, the pull request head that a review attempt reviews, and the commit a verify step run tests' {
     #FEAT-0 #obl-read-from-base
   }
   svc_plow.applier -[calls]-> codeHost "Pushes agent branches, opens and updates pull requests, opens issues and revert pull requests, writes comments, markers and status checks; merges only at the expected head, and only when the team turned plow merge on and no missing capability turned it off" {
     #FEAT-0 #obl-single-writer #obl-no-approval
   }
-  svc_plow.applier -[calls]-> secrets 'Gets a bot token for each write, whose life the adapter keeps short' {
+  svc_plow.applier -[calls]-> secrets 'Gets a short-lived bot token for each write' {
     #FEAT-0
   }
   svc_plow.reconciler -[calls]-> codeHost 'Reads the merged HEAD and the review threads' {
@@ -412,7 +416,7 @@ model {
     #FEAT-0
     metadata { op 'receiveHostEvent' }
   }
-  ci -[calls]-> svc_plow.client 'Below the strong tier, a step run the core started calls validateAttempt, applyAttempt or recordVerification through the plow CLI, with its step ticket' {
+  ci -[calls]-> svc_plow.client 'A step run the core started, in the trusted repository, fetches its own step ticket and calls validateAttempt, applyAttempt, recordVerification or mergeTask through the plow CLI' {
     #FEAT-0
   }
 
@@ -493,7 +497,7 @@ model {
   svc_plow -[calls]-> metrics 'Queries metrics with PromQL after a deploy' {
     #FEAT-0
   }
-  svc_plow -[calls]-> secrets 'Gets bot tokens whose life the adapter keeps short' {
+  svc_plow -[calls]-> secrets 'Gets short-lived bot tokens' {
     #FEAT-0
   }
   svc_sluice -[calls]-> llm 'Sends each request to the provider with the team provider key' {
@@ -501,6 +505,32 @@ model {
   }
   svc_sluice -[calls]-> ci 'Reads the JSON Web Key Set (JWKS) of the issuer the workload identity profile pins' {
     #FEAT-0
+  }
+  // A step run, a CI run the core started in the trusted repository, makes the
+  // privileged calls. The team CI only asks for one, with requestStepRun.
+  ci -[calls]-> svc_plow 'getStepTicket' {
+    #FEAT-0
+    metadata { op 'getStepTicket' }
+  }
+  ci -[calls]-> svc_plow 'getVerifyInputs' {
+    #FEAT-0
+    metadata { op 'getVerifyInputs' }
+  }
+  ci -[calls]-> svc_plow 'validateAttempt' {
+    #FEAT-0
+    metadata { op 'validateAttempt' }
+  }
+  ci -[calls]-> svc_plow 'applyAttempt' {
+    #FEAT-0
+    metadata { op 'applyAttempt' }
+  }
+  ci -[calls]-> svc_plow 'recordVerification' {
+    #FEAT-0
+    metadata { op 'recordVerification' }
+  }
+  ci -[calls]-> svc_plow 'mergeTask' {
+    #FEAT-0
+    metadata { op 'mergeTask' }
   }
   // The team CI runs each step through the plow CLI, which calls the steps API.
   teamCi -[calls]-> svc_plow 'intakeTask' {
@@ -515,25 +545,13 @@ model {
     #FEAT-0
     metadata { op 'provideArtifact' }
   }
-  teamCi -[calls]-> svc_plow 'validateAttempt' {
-    #FEAT-0
-    metadata { op 'validateAttempt' }
-  }
-  teamCi -[calls]-> svc_plow 'recordVerification' {
-    #FEAT-0
-    metadata { op 'recordVerification' }
-  }
   teamCi -[calls]-> svc_plow 'reviewChange' {
     #FEAT-0
     metadata { op 'reviewChange' }
   }
-  teamCi -[calls]-> svc_plow 'applyAttempt' {
+  teamCi -[calls]-> svc_plow 'requestStepRun' {
     #FEAT-0
-    metadata { op 'applyAttempt' }
-  }
-  teamCi -[calls]-> svc_plow 'mergeTask' {
-    #FEAT-0
-    metadata { op 'mergeTask' }
+    metadata { op 'requestStepRun' }
   }
   teamCi -[calls]-> svc_plow 'reconcileMerge' {
     #FEAT-0

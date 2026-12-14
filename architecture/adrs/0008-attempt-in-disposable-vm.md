@@ -28,7 +28,9 @@ integration (CI) system**.
   [attempt edge](../../features/FEAT-0-founding-the-product-family/glossary/attempt-edge.md). The
   edge checks each model request and adds the attempt's key outside the VM; the agent never sees a
   key. There is no internet, no code host, no CI system and no inputs server in this phase. The
-  network denies by default at the network layer, not inside the process.
+  network denies by default at the network layer, not inside the process. Any credential with a
+  right on the code host or the CI that the CI still put into the job is gone from the environment
+  before the first dependency is installed.
 - **Two checked channels out.** The patch and the report leave as a run artifact of the attempt's
   own CI job, which plow takes only from the job of the run it started for the attempt, and which plow's
   validator checks before anything is pushed ([0009](0009-validate-before-push.md)). Model calls

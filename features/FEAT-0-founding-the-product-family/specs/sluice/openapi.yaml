@@ -943,8 +943,8 @@ components:
         `executionId`. Every id is the CI's stable id, never a path or a name, and a required
         field the token carries as null counts as missing, so it buys no key.
 
-        `ref`, `refProtected`, `sha`, `runnerId` and `fork` are what the token itself proves, so a
-        registration does not carry them. The broker checks them against its claim policy, never
+        `ref`, `refKind`, `refProtected`, `sha`, `runnerId` and `fork` are what the token itself
+        proves, so a registration does not carry them. The broker checks them against its claim policy, never
         against a registration: `refProtected` must be true, `fork` false, and, where the profile
         maps a runner, the runner must be in the agent runner pool. The broker never takes a
         claim that is the same for every runner of a self-hosted installation as proof of the
@@ -989,6 +989,11 @@ components:
           type: string
           readOnly: true
           description: The ref the CI run runs on, as the token gives it. Never matched against a registration.
+        refKind:
+          type: string
+          enum: [branch, tag, unknown]
+          readOnly: true
+          description: Whether the ref is a branch or a tag, as the token gives it; `unknown` where the token cannot tell. Never matched against a registration.
         refProtected:
           type: boolean
           readOnly: true

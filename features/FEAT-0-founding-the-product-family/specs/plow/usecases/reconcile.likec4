@@ -18,7 +18,7 @@ views {
     svc_plow.core <- svc_plow.reconciler 'mismatch: the head at merge is not the commit the bot-applier made from the verdict'
     svc_plow.core -> svc_plow.journal 'records the mismatch, marks the task as waiting for a person and pauses plow merge for the team'
     svc_plow.core -> svc_plow.applier 'open an issue that names the mismatch, and a revert pull request of the merge, which plow never merges'
-    svc_plow.applier -> secrets 'a bot token for this write, whose life the adapter keeps short'
+    svc_plow.applier -> secrets 'a short-lived bot token for this write'
     svc_plow.applier -> codeHost 'opens the issue and the revert pull request in the target repository, marked needs-human'
     svc_plow.client <- svc_plow.core 'reconcileMerge: 200, outcome mismatch'
   }

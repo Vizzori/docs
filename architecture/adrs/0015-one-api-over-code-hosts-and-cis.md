@@ -54,7 +54,7 @@ platform adapter; every other host is a later feature.
 | Part | Credential it holds | What it answers for |
 |---|---|---|
 | Code host port (`codeHost`), over the [code host](../../features/FEAT-0-founding-the-product-family/glossary/code-host.md) | the bot-applier's write token and a read token | repositories and namespaces, files at a commit, pull requests, comments and threads, markers, approvals, permissions and actors, merges; the edge of the single writer ([0012](0012-single-writer.md)) and the source of every fact the core re-reads |
-| CI port (`ci`), over the [CI system](../../features/FEAT-0-founding-the-product-family/glossary/ci-system.md) | the launcher identity, which starts attempt runs, a launcher identity of its own for step runs below the strong tier (OQ-42), and the trigger identity, which restarts a team's CI | runs, their artifacts and logs, the protected paths of the CI definition, the hardening of the attempts repository and of the trusted repository |
+| CI port (`ci`), over the [CI system](../../features/FEAT-0-founding-the-product-family/glossary/ci-system.md) | the launcher identity, which starts attempt runs, a launcher identity of its own for step runs, the trigger identity, which restarts a team's CI, and an identity that only reads, for the hardening check (OQ-49) | runs, their artifacts and logs, the protected paths of the CI definition, the hardening of the attempts repository and of the trusted repository |
 | Tracker port (`tracker`) | read access and the right to open an issue | issue snapshots, start signals and the issues plow opens |
 | Event intake, a sub-part of the code host and CI adapters | webhook secrets | authenticating a delivery, dropping repeats, handing the core a pointer |
 | Workload identity profile, a part and not a port | none; the issuer's key set is public | how one CI's token becomes a run identity, and which tier that CI reaches |
@@ -103,9 +103,19 @@ id and never a path.
 
 | Tier | What the token proves | What it may do |
 |---|---|---|
-| strong | the repository, the run, the exact job, who or what started the run, that the ref is protected, and the commit of the CI definition the job ran (on GitLab, with every include of another project and CI/CD component pinned to a commit, and no remote include: PLOW-ARCH-GITLAB-ADAPTER) | buy an attempt key, record a verify result, and call any step the caller's identity allows; plow merge may be turned on |
-| run-level | the repository and the run, but not both the exact job and the commit of the CI definition | call intake, the sweep, the reads of a task and an attempt, the request for a step run and, from the step run the core started, the fetch of that run's step ticket only, whose authority is checked elsewhere (a start signal and a protected commit; what the hosts record, the sweep starting only verify runs; what the hosts record, as for the sweep; the step run's own ticket and the step's preconditions; the match to the run the core started); attempt keys go through the one-time ticket once the later feature that adds such a CI answers OQ-34, and until then no attempt starts there; validate, apply and verify are called only from a step run the core started, with a [step ticket](../../features/FEAT-0-founding-the-product-family/glossary/step-ticket.md); plow merge is off |
-| ticket | no run: a service connection, or claims a controller builds | the token is not a run identity; attempt keys go through the [one-time ticket](../../features/FEAT-0-founding-the-product-family/glossary/one-time-ticket.md) the core gets from sluice for the run it started, once the later feature that adds such a CI answers OQ-34, and until then no attempt starts there; validate, apply and verify are taken only from a step run, as for run-level, once the later feature that adds such a CI decides with OQ-34 and OQ-42 how a step run there gets its step ticket, and until then no step run starts there; plow merge is off |
+| strong | the repository, the run, the exact job, who or what started the run, that the ref is protected, and the commit of the CI definition the job ran (on GitLab, with every include of another project and CI/CD component pinned to a commit, and no remote include: PLOW-ARCH-GITLAB-ADAPTER) | buy an attempt key, and call any step a driver calls that the caller's identity allows; plow merge may be turned on |
+| run-level | the repository and the run, but not both the exact job and the commit of the CI definition | call intake, the sweep, the reads of a task and an attempt, the request for a step run and, from the step run the core started, the fetch of that run's step ticket only, whose authority is checked elsewhere (a start signal and a protected commit; what the hosts record, the sweep starting only verify runs; what the hosts record, as for the sweep; the step run's own ticket and the step's preconditions; the match to the run the core started); attempt keys go through the one-time ticket once the later feature that adds such a CI answers OQ-34, and until then no attempt starts there; plow merge is off |
+| ticket | no run: a service connection, or claims a controller builds | the token is not a run identity; attempt keys go through the [one-time ticket](../../features/FEAT-0-founding-the-product-family/glossary/one-time-ticket.md) the core gets from sluice for the run it started, once the later feature that adds such a CI answers OQ-34, and until then no attempt starts there; no step run starts there until that feature decides, with OQ-34 and OQ-42, how one gets its step ticket; plow merge is off |
+
+**The core starts the privileged calls on every tier.** validateAttempt, applyAttempt,
+recordVerification and mergeTask are taken only from a step run: a CI run the core itself starts, in
+the team's trusted repository, when a driver asks, with a single-use
+[step ticket](../../features/FEAT-0-founding-the-product-family/glossary/step-ticket.md) for that one
+step and one attempt ([0004](0004-driver-sets-step-order.md)). One mechanism serves every CI, so a
+team's CI definition reads the same everywhere, and a team cannot change the job that reports on
+its own code. The other answer, the team's own CI making these calls where its token is strong
+enough, was turned down: it needs a second mechanism for weaker CIs, and it puts the job that
+reports a test result where the team that wrote the code can edit it.
 
 On what the CIs publish today, GitLab CI reaches strong when the attempts and trusted repositories
 keep their top-level CI definition in the same project, take every include of another project
@@ -178,37 +188,29 @@ capabilities and its closed write surface, and passes plow's conformance suite b
 - Nothing is archived yet, so the family's decisions are edited in place, and this record says
   why. [0005](0005-merge-is-configurable.md) changes its decision: the host's enforcement of
   approvals becomes a capability, and without it plow merge is off, while the core keeps its own
-  floor of approvals from people who neither requested the task nor are bots.
+  floor of approvals from people who neither requested the task, nor brought any of its work, nor are
+  bots.
   [0004](0004-driver-sets-step-order.md) and FEAT-0's
   [decision 4](../../features/FEAT-0-founding-the-product-family/adrs/0004-attempts-registered-before-keys.md)
   change too: the identity a step trusts is set per adapter, by tier, and the trusted and attempts
   repositories hold their top-level CI definition themselves.
-- At the strong tier validateAttempt and applyAttempt, the privileged steps that sign and push, take
-  only a CI job whose token proves the job and its CI definition, since a machine identity calls
-  only unprivileged steps ([0004](0004-driver-sets-step-order.md)); recordVerification takes only
-  the isolated verify runner's job. Below the strong tier those three steps are called only from a
-  step run: a CI run the core itself started through the CI port, presenting a single-use
-  [step ticket](../../features/FEAT-0-founding-the-product-family/glossary/step-ticket.md) the core
-  issued to that run for that one step and that attempt. Any driver, such as the team's CI, a
-  machine identity or the daemon, may ask the core to start one, and the scheduled sweep asks
-  only for the verify run, so
-  the daemon stays optional on every tier,
-  as FEAT-0's [decision 0011](../../features/FEAT-0-founding-the-product-family/adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md)
-  requires. Which repository and which identity start step runs is OQ-42 in
-  [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md); until it is
-  answered, the core starts them in the team's trusted repository, through a launcher identity of
-  their own that holds permission there only, apart from the one that starts attempts.
-- The bot token of [0012](0012-single-writer.md) is held to the life the adapter
-  declares for it, by expiry or rotation. On GitLab the bot-applier rotates the access token
-  through GitLab's rotate API at least daily, sets the nearest expiry date GitLab allows, and
-  fetches it from the secret manager for each write, so a GitLab bot token lives up to a day; the
-  ceiling on the lifetime an adapter declares is OQ-45 in
+- The core holds one more launcher identity, for step runs, with rights in the trusted repository
+  only. Each privileged call costs a short CI run there. Any driver, such as the team's CI, a machine
+  identity or the daemon, may ask for one, and the scheduled sweep asks only for the verify run, so
+  the daemon stays optional on every tier, as FEAT-0's
+  [decision 0011](../../features/FEAT-0-founding-the-product-family/adrs/0011-scheduled-sweep-stands-in-for-the-daemon.md)
+  requires.
+- The bot token of [0012](0012-single-writer.md) stays short-lived on a host whose token expiry is
+  only a date: on GitLab the bot-applier rotates the access token through GitLab's rotate API, which
+  revokes the old one at once, when a write or a short batch of writes ends, and the nearest expiry
+  date GitLab allows is only the backstop. The ceiling on the lifetime an adapter declares is OQ-45 in
   [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md).
 - A draft is a signal, not a control. The guarantee is that plow never merges a head that did not
-  pass verify, and the reconciler flags a person's merge of one.
+  pass verify, and the reconciler flags a person's merge of a pull request whose verify failed or
+  never ran.
 - A team on a host that lacks `merge_at_head` or `approvals_enforced` still gets attempts,
-  validation and review, and a person merges; without `run_reference` no attempt starts on that
-  CI, and below the strong tier no step run either; without `job_artifact` no attempt starts on
+  validation and review, and a person merges; without `run_reference` no attempt and no
+  step run starts on that CI; without `job_artifact` no attempt starts on
   that CI. On the run-level tier, validation through step runs, which run the CI definition at the
   commit the core started them at, as the CI port requires every adapter to prove, and plumb's
   review work as

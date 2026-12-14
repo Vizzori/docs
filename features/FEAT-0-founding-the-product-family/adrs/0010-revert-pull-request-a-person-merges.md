@@ -17,7 +17,8 @@ not approve, and a revert is a change like any other.
 ## Decision
 
 - When the merge itself does not match the record (who merged, the head or base of a
-  merge by the bot, an approver who requested the task or is a bot), and when the metrics gate
+  merge by the bot, an approver who requested the task, brought any of its work or is not a person,
+  a merge while the pull request was on hold for the security owner), and when the metrics gate
   fails, the bot-applier opens a revert pull request of the merge. plow reads the merge from the
   code host itself, never from its caller (PLOW-PORT-CODE-HOST).
 - When the review does not match the record (a needed review that did not complete, a thread out
@@ -25,9 +26,12 @@ not approve, and a revert is a change like any other.
   review of the merged code runs if none ran, its findings go into the issue, the security owner
   is alerted, and a person decides whether to revert.
   A thread whose resolver the code host cannot name is never in order (PLOW-CAPABILITIES).
+- When a person merges a pull request whose verify failed or never ran, plow opens no revert pull
+  request either: the issue names it, and a person decides.
 - plow never merges a revert pull request. A person merges it or closes it, and so decides
   whether the change is reverted.
-- On every mismatch the bot-applier opens an issue that names it, the task waits for a person,
+- On every mismatch the bot-applier opens an issue that names it, the task waits for a person
+  unless it was stopped,
   the pull request gets the `needs-human` marker, the journal records the case, and plow merge
   pauses for the team until a person resolves it.
   With no tracker, the mismatch and a review's findings go into a comment on the pull request.
@@ -38,5 +42,6 @@ not approve, and a revert is a change like any other.
 - The bot-applier's writes include issues and revert pull requests. It stays the only writer to
   target repositories ([the single writer decision](../../../architecture/adrs/0012-single-writer.md)).
 - A revert pull request goes through the target repository's own approval policy like any other.
-  On a host with no revert of its own, it is a git revert, a push and a new pull request.
+  On every host it is a git revert, a push and a new pull request, because the bot-applier writes
+  code only through git.
 - PLOW-RECONCILE, PLOW-GATE and PLOW-ARCH-RECONCILE carry this decision; OQ-16 is answered by it.

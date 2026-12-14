@@ -32,9 +32,10 @@ Four decisions shape how they relate:
   contract tests across them. A version set is tagged only when those tests pass
   ([ADR 0010](architecture/adrs/0010-version-set.md)).
 
-A team that runs plow also keeps two repositories of its own, created from plow's templates: a
-configuration repository and a trusted repository, whose CI runs the steps that need rights. They belong
-to the team, not to the product family.
+A company that runs plow also keeps a few repositories of its own, created from plow's templates: a
+configuration repository; for each team an attempts repository, where the agents run and which holds
+no right anywhere else; and a trusted repository, whose CI definition is the company's own and where
+plow starts the steps that need rights. They belong to the company, not to the product family.
 
 What each combination gives:
 

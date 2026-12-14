@@ -10,9 +10,10 @@ info:
 
     Three parts serve it:
 
-    - the core serves every path except the two named below;
+    - the core serves every path except the three named below;
     - the inputs server serves `/v1/attempts/{attemptId}/inputs`, and only to an attempt in the
-      preparation phase of its virtual machine (VM);
+      preparation phase of its virtual machine (VM), and `/v1/attempts/{attemptId}/verify-inputs`,
+      and only to the verify step run the core started for that attempt;
     - the optional daemon serves `/v1/events/{adapter}`, the host webhooks.
 
     Every step is idempotent: a call repeated with the same identifiers returns the same result
@@ -26,18 +27,24 @@ info:
     plow reaches code hosts, CIs and issue trackers only through ports, each mapped onto one host
     by a platform adapter (PLOW-PORTS). A step that needs a capability the adapter lacks, or
     cannot confirm for the repository, refuses with `capability_missing` (PLOW-CAPABILITIES). A
-    CI caller is trusted only as far as the identity tier of its CI reaches: below the strong
-    tier, validateAttempt, applyAttempt and recordVerification take their caller only as a step
-    run the core started, with its step ticket; any driver asks for a step run through
-    `requestStepRun`, and no tier needs the daemon (PLOW-IDENTITY-TIERS).
+    CI caller is trusted only as far as the identity tier of its CI reaches.
+
+    Four steps are privileged: validateAttempt, applyAttempt, recordVerification and mergeTask. On
+    every tier they take their caller only as a step run: a CI run the core itself started in the
+    team's trusted repository for that one step and one attempt, with its step ticket. A driver
+    asks for a step run through `requestStepRun`, and no tier needs the daemon
+    (PLOW-IDENTITY-TIERS). The one exception is a person who records a verification where the
+    repository has no runnable tests (PLOW-VERIFY).
 
     Two reads, `getTask` and `getAttempt`, let a driver see where a task and an attempt stand
     without changing them. `sweepRepository` is the scheduled call: it does for one repository
     what webhooks and timers do when the daemon runs, so that the same steps work without it.
 
-    Every operation here except `receiveHostEvent`, `getAttemptInputs` and `getStepTicket` is one
-    command of the steps CLI; the agent image calls `getAttemptInputs` in its VM's preparation
-    phase, and the CLI calls `getStepTicket` itself in a step run, before the step. The CLI
+    Every operation here except `receiveHostEvent`, `getAttemptInputs` and `getStepTicket` is
+    reached through a command of the steps CLI; the agent image calls `getAttemptInputs` in its
+    VM's preparation phase, and `plow step-run` calls `getStepTicket` itself in a step run, before
+    the step. A driver's `plow validate`, `plow apply`, `plow verify` and `plow merge` call
+    `requestStepRun`, and only a step run calls those four steps (PLOW-CLI-COMMANDS). The CLI
     prints the response body as JSON on standard output and exits with one of four outcomes:
     done (a 2xx answer), refused (an `Error` with `waitingForPerson` false, or a malformed command
     line, which calls nothing), waiting for a person (an `Error` with `waitingForPerson` true, or a
@@ -94,7 +101,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The person who set the marker or wrote the command has no right to start tasks in the repository, or the actor of the start signal maps to no code host actor (`not_permitted`)
+          description: The person who set the marker or wrote the command has no right to start tasks in the repository, or the actor of the start signal maps to no code host actor; or the source is not an issue, and neither the caller's own token nor a CI run started by hand names a person with that right (`not_permitted`)
           content:
             application/json:
               schema:
@@ -104,7 +111,8 @@ paths:
             `precondition_failed`: the SHA is not on a protected branch of the repository, the
             adapter's output does not match its schema or names a spec tool version other than
             the one the version set pins, the source text changed after a person approved it
-            and needs a new approval, or the code host does not answer. `capability_missing`: the
+            and needs a new approval, the bot's posture in the repository forbids plow's work
+            there or cannot be read (PLOW-PORT-CODE-HOST), or the code host does not answer. `capability_missing`: the
             source kind is `issue` and no tracker is configured (`tracker`).
           content:
             application/json:
@@ -118,7 +126,7 @@ paths:
       summary: Read a task as it stands
       description: |
         The task's state, what it waits for and who is asked, its units, its budget, its stage
-        counters and its pull request. Reading changes nothing. A driver reads the task to decide
+        counters, its pull request and its attempts. Reading changes nothing. A driver reads the task to decide
         its next step; the core decides nothing on the strength of what a driver read.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -187,14 +195,14 @@ paths:
         the code host, the CI or the gateway does not answer, is left for the next sweep and
         listed as deferred.
 
-        The sweep also reads the bot's posture in the repository again, and the bot-applier writes
-        nothing to the repository while that posture forbids writing or cannot be read
-        (PLOW-PORT-CODE-HOST). It runs the hardening check of each attempts repository registered
+        The sweep also reads the bot's posture in the repository again; while it forbids plow's work
+        there or cannot be read, plow takes no task, pushes no patch and merges nothing in the
+        repository, and still calls a person (PLOW-PORT-CODE-HOST). It runs the hardening check of each attempts repository registered
         for the repository's team again, and withdraws one that fails, a setting the adapter
         cannot read counting as failed, from the team's attempts repositories on the gateway,
         naming what failed; plow registers it again only once the check passes (PLOW-PORT-CI).
         It reports the repository's webhook as the adapter's `webhookHealth` gives it, and one it
-        cannot read as `unknown` (PLOW-EVENT-INTAKE). Below the strong identity tier it asks for
+        cannot read as `unknown` (PLOW-EVENT-INTAKE). It asks for
         the verify step run of each applied attempt whose verify has not run, as
         `requestStepRun` would (PLOW-IDENTITY-TIERS).
       security:
@@ -280,13 +288,14 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           description: |
-            `precondition_failed`: the task waits for a person, was stopped or is done; an attempt
-            of the task is still preparing or running; the step is out of the order the profile
+            `precondition_failed`: the task waits for a person, was stopped or is done; the plan or
+            the tests it builds on wait for a person's approval, which leaves the task waiting for a
+            person with the kind `approval`; an attempt of the task is still preparing or running; the step is out of the order the profile
             requires; the team already has as many tasks with a running attempt as its profile
             allows; the spend of a finished attempt of the team is not yet known, so the daily
             ceiling cannot be checked; the gateway does not answer, so nothing can be reserved; or
             the team's attempts repository fails the hardening check, or the check cannot be done,
-            and `details` names what failed. Only the first of these leaves the task waiting for a
+            and `details` names what failed. Only the first two of these leave the task waiting for a
             person; a driver may call again later for the others. `capability_missing`: the CI
             adapter cannot give the reference of a run it starts (`run_reference`) or tie a run
             artifact to one job of a run (`job_artifact`), so no attempt starts on that CI; or the
@@ -320,7 +329,8 @@ paths:
       summary: Give an attempt its inputs, in the preparation phase only
       description: |
         The inputs are the code bundle at the SHA the attempt runs at (for a review attempt, with the
-        protected-path files PLOW-ARCH-READ-FROM-BASE names as they were at the base SHA), the brief, the rule packs at their pinned
+        protected-path files PLOW-ARCH-READ-FROM-BASE names as they were at the base SHA), the brief, the plan the attempt
+        builds on when the task has one, the rule packs at their pinned
         versions, the harness profile and, for an issue, the approved snapshot of its text and
         attachments. They are given once, and only to the attempt's own identity.
       security:
@@ -356,8 +366,10 @@ paths:
       summary: Record an artifact a person brings in place of an attempt
       description: |
         A person can bring the artifact of any stage: a plan, tests or code, as content or as a
-        pull request. The core records it as an attempt whose provenance is `human`, set from the
-        identity the code host reports, and freezes it by its hash. It then passes the same
+        pull request. The core records it as an attempt whose provenance is `human`, and freezes it
+        by its hash. The person who provides it is the one whose own token makes the call and, for a
+        pull request, also its author as the code host reports them; a caller with no person's token
+        may only name a pull request. It then passes the same
         validate and verify steps as an agent's attempt. The same artifact provided again returns the same
         attempt.
       parameters:
@@ -384,13 +396,13 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The person has no right to start or steer the task (`not_permitted`)
+          description: The person has no right to start or steer the task; or the caller presents no person's token, and gives the artifact as content or names a pull request whose author the code host does not report as a person (`not_permitted`)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The task's profile does not expect this stage now, or the stage already has a validated artifact (`precondition_failed`)
+          description: The task's profile does not expect this stage now; a unit the artifact names already has a validated artifact of that stage, a code artifact whose verify failed not counting; or the pull request it names is already merged (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -409,12 +421,10 @@ paths:
         signer signs a verdict bound to the patch digest and the base SHA. Validating the same
         patch again returns the same verdict.
 
-        At the strong identity tier only a CI job whose workload identity token proves the exact
-        job and the CI definition it ran may call this step; below the strong tier only a step run
-        the core started for this step and this attempt, with the step ticket the core issued to
-        it (PLOW-IDENTITY-TIERS).
+        Only the step run the core itself started for this step and this attempt may call this, on every
+        identity tier, with its own workload identity token and the step ticket the core issued to it
+        (PLOW-IDENTITY-TIERS). A driver asks for that run through `requestStepRun`.
       security:
-        - workloadIdentityToken: []
         - workloadIdentityToken: []
           stepTicket: []
       parameters:
@@ -435,7 +445,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller is neither a CI job whose token reaches the strong identity tier, nor a step run with the step ticket the core issued to it for this step and this attempt; or the calling job runs in the team's trusted repository, and that repository fails its hardening check at the commit of the CI definition the job ran, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
+          description: The caller is not the step run the core started for this step and this attempt, with its step ticket; or the team's trusted repository fails its hardening check at the commit the core started the step run on, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
           content:
             application/json:
               schema:
@@ -447,7 +457,8 @@ paths:
             failed, was stopped, or its report says it is blocked or cannot do the work, and the
             task then waits for a person as `waitingFor` says); or the run artifact was not
             produced by the attempt's own CI job, the job of the run the core started, by the
-            reference `startRun` returned (at the strong tier, the job plow bound), as the CI port
+            reference `startRun` returned (at the strong tier, the job plow bound), or is not the one
+            the step ticket names, as the CI port
             attributes it (PLOW-PORT-CI); this does not apply to an attempt of provenance `human`,
             whose frozen artifact is used.
           content:
@@ -471,18 +482,20 @@ paths:
       tags: [Attempts]
       summary: Record the result of the isolated verify run
       description: |
-        The verify run executes the tests on an isolated runner, including tests the attempt could
-        not read. Its result counts only from that runner's CI job, as its workload identity token
-        proves at the strong identity tier, in a run that the account the config names for the
-        trusted repository's verify runs started itself and no job's own credential started
-        (PLOW-VERIFY; who starts that run is OQ-47 in FEAT-0's intent), or, below
-        the strong tier, from a verify run the core
-        started through the CI port, with the step ticket the core issued to it for this step and
-        this attempt (PLOW-IDENTITY-TIERS); and only for the patch digest of a signed verdict.
+        The verify run executes the patch's tests on an isolated runner, tests the attempt was not
+        given included. Its result counts only from the verify step run the core itself started for
+        this attempt, on every identity tier, with the step ticket the core issued to it, and only
+        for the patch digest of a signed verdict that `getVerifyInputs` gave that run. The job that
+        calls this runs none of the patch's code (PLOW-VERIFY).
+
+        A person calls this with their own token only where the repository has no runnable tests:
+        for an attempt whose verification is `needs_person`, with the outcome `passed` or `failed`,
+        and only with at least `write` permission in the repository and when they are not a
+        requester of the task. The journal names them, and their record answers the task's wait.
       security:
         - workloadIdentityToken: []
-        - workloadIdentityToken: []
           stepTicket: []
+        - personToken: []
       parameters:
         - $ref: "#/components/parameters/AttemptId"
       requestBody:
@@ -501,13 +514,56 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The result comes neither from the isolated verify runner's CI job at the strong identity tier, in a run that the account the config names for the trusted repository's verify runs started itself, nor from a verify run with the step ticket the core issued to it for this step and this attempt; or the calling job runs in the team's trusted repository, and that repository fails its hardening check at the commit of the CI definition the job ran, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
+          description: The caller is neither the verify step run the core started for this attempt, with its step ticket, nor a person who may record this verification, because the attempt's verification is not `needs_person`, or they hold less than `write` permission or are a requester of the task; or the team's trusted repository fails its hardening check at the commit the core started the step run on, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: No signed verdict exists for the patch digest the result names (`precondition_failed`)
+          description: No signed verdict exists for the patch digest the result names, or the digest is not the one `getVerifyInputs` gave the run (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/verify-inputs:
+    servers:
+      - url: http://localhost:7401
+        description: |
+          The inputs server, reachable from the first job of a verify step run.
+          Replace with the address where it is installed.
+    get:
+      operationId: getVerifyInputs
+      tags: [Attempts]
+      summary: Give a verify step run the code it tests
+      description: |
+        The first job of a verify step run calls this with its own workload identity token and hands
+        the answer on as data to the job that runs the patch's code, which holds no token of its
+        own. The answer holds the target repository's files at the commit the bot-applier made from
+        the verdict, with any tests the config keeps from attempts, the patch digest, and the test
+        and check commands of the task's profile with their time limit. Nothing of it comes from a
+        run parameter or a CI variable (PLOW-VERIFY).
+      security:
+        - workloadIdentityToken: []
+      parameters:
+        - $ref: "#/components/parameters/AttemptId"
+      responses:
+        "200":
+          description: The code to test and how to test it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyInputs"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The token's run identity is not the verify step run the core started for this attempt (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The core started no verify step run for this attempt, or that run has ended (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -517,22 +573,30 @@ paths:
     post:
       operationId: requestStepRun
       tags: [Attempts]
-      summary: Ask the core to start a step run for the validate, apply or verify step of an attempt
+      summary: Ask the core to start a step run for the validate, apply, verify or merge step of an attempt
       description: |
-        Below the strong identity tier, validateAttempt, applyAttempt and recordVerification are
-        called only from a step run: a CI run the core itself starts through the CI port's
-        `startRun` for that one step and that one attempt, on a protected branch of the repository
-        it starts step runs in, as the code host port's `protectedHead` proves it at that moment.
-        The core binds the step ticket it issues to the run reference `startRun` returned; the
-        step run, not the caller, then calls the step, and the step's own preconditions decide
-        (PLOW-IDENTITY-TIERS). Any caller the repository's steps accept may ask: the repository's
-        own CI with its workload identity token, on a tier that accepts that token for this
-        operation, or a machine identity or the daemon the config allows for the repository. No
-        tier needs the daemon. A request repeated for the same attempt and step returns the same
-        step run and starts no second one while the CI port's `readRun` shows that run queued or
-        running and its step ticket, once handed out, has not expired unspent, or once its step is
-        recorded. Once `readRun` shows that the step run ended without its step recorded, or its
-        step ticket expired unspent after the core handed it out, the core voids that ticket, and the next request starts a new step run with a new step ticket.
+        validateAttempt, applyAttempt, recordVerification and mergeTask are called only from a step
+        run, on every identity tier: a CI run the core itself starts through the CI port's
+        `startRun` for that one step and that one attempt, in the team's trusted repository, on a
+        protected branch, as the code host port's `protectedHead` proves it at that moment. The core
+        binds the step ticket it issues to the run reference `startRun` returned; the step run, not
+        the caller, then calls the step (PLOW-IDENTITY-TIERS). For the step `merge` the attempt is
+        the one whose commit is the pull request's head.
+
+        Any caller the repository's steps accept may ask: the repository's own CI with its workload
+        identity token, on a tier that accepts that token for this operation, or a machine identity
+        or the daemon the config allows for the repository. No tier needs the daemon. Before it
+        starts a run, the core checks the step's own preconditions as far as they can be checked
+        then, and refuses with the status and the code the step would give; the step checks them
+        again when the run calls it.
+
+        A request repeated for the same attempt and step returns the same step run and starts no
+        second one while the CI port's `readRun` shows that run queued or running and its step
+        ticket, once handed out, has not expired unspent, or once the step has a recorded result: a
+        verdict or a refusal of the patch, a pull request, a verify result, or a merge. A refusal for
+        a precondition, and a merge that shadow mode only recorded, are no such result. Once the run
+        ended without a result, or its step ticket expired unspent after the core handed it out, the
+        core voids that ticket, and the next request starts a new step run with a new step ticket.
       security:
         - workloadIdentityToken: []
         - machineToken: []
@@ -546,7 +610,7 @@ paths:
               $ref: "#/components/schemas/StepRunRequest"
       responses:
         "202":
-          description: The step run was started, or one already started for this attempt and step is still queued or running, or has recorded its step; its CI run reference
+          description: The step run was started, or one already started for this attempt and step is still queued or running, or the step already has a result; its CI run reference
           content:
             application/json:
               schema:
@@ -554,7 +618,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller is neither a CI job of the repository's own CI whose tier accepts its token for this operation, nor a machine identity or daemon the config allows for the repository (`not_permitted`)
+          description: The caller is neither a CI job of the repository's own CI whose tier accepts its token for this operation, nor a machine identity or daemon the config allows for the repository; a person's token is refused; or the step is `merge`, and plow merge is off for this profile or forbidden by the company's bounds, a person pushed to the head branch, or nobody who asked for the task may merge to the base branch (`not_permitted`)
           content:
             application/json:
               schema:
@@ -563,15 +627,17 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: |
-            `precondition_failed`: the repository's CI is of the strong identity tier, where the
-            step takes a CI job's token and no step run is started; the step's own preconditions
-            cannot hold yet, such as validateAttempt for an attempt that has not finished,
-            applyAttempt for a patch with no signed verdict, or recordVerification for an attempt
-            with no signed verdict; the branch the step run would run on is not shown to be
-            protected; or the CI or the code host does not answer. `capability_missing`: the CI
-            adapter cannot give the reference of a run it starts (`run_reference`), or the CI's
-            identity tier is `ticket`, whose token cannot name the run that would fetch the step
-            ticket (`identity_tier`); no step run starts.
+            The step's own precondition, with the code the step would give: `precondition_failed`
+            for a validate of an attempt that has not finished, a verify of an attempt that is not
+            applied, or a merge condition that does not hold; `verdict_missing` for an apply of a
+            patch with no signed verdict. `precondition_failed` too when the team's trusted
+            repository fails its hardening check or the check cannot be done, with what failed in
+            `details` (PLOW-PORT-CI); when the branch the step run would run on is not shown to be
+            protected; or when the CI or the code host does not answer. `capability_missing`: the CI
+            adapter cannot give the reference of a run it starts (`run_reference`); the CI's identity
+            tier is `ticket`, whose token cannot name the run that would fetch the step ticket
+            (`identity_tier`); or the step is `merge`, the team turned plow merge on, and a
+            capability it needs is missing (PLOW-CAPABILITIES). No step run starts.
           content:
             application/json:
               schema:
@@ -587,9 +653,10 @@ paths:
         CI's own variables, run parameters, inputs or logs, which people and other jobs can read.
         A step run fetches its ticket here with its own workload identity token, and the core
         answers only when that token's run identity is the run the core started for this step and
-        this attempt, as the CI port's `startRun` gave its reference. Fetching again from the same
-        run returns the same ticket until it is spent or expires. The steps CLI calls this itself
-        in a step run, before it calls the step (PLOW-IDENTITY-TIERS, PLOW-CLI-COMMANDS).
+        this attempt, as the CI port's `startRun` gave its reference. With the ticket the core gives
+        what the step acts on, so a step run takes none of it from a run parameter. Fetching again
+        from the same run returns the same ticket until it is spent or expires. `plow step-run` calls
+        this itself, before it calls the step (PLOW-IDENTITY-TIERS, PLOW-CLI-COMMANDS).
       security:
         - workloadIdentityToken: []
       parameters:
@@ -690,12 +757,10 @@ paths:
         (PLOW-CAPABILITIES). The core records which commit the bot-applier made from which
         verdict. Applying the same verdict again returns the same pull request.
 
-        At the strong identity tier only a CI job whose workload identity token proves the exact
-        job and the CI definition it ran may call this step; below the strong tier only a step run
-        the core started for this step and this attempt, with the step ticket the core issued to
-        it (PLOW-IDENTITY-TIERS).
+        Only the step run the core itself started for this step and this attempt may call this, on every
+        identity tier, with its own workload identity token and the step ticket the core issued to it
+        (PLOW-IDENTITY-TIERS). A driver asks for that run through `requestStepRun`.
       security:
-        - workloadIdentityToken: []
         - workloadIdentityToken: []
           stepTicket: []
       parameters:
@@ -716,7 +781,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The task's requester no longer has the permission this write needs, or the caller is neither a CI job whose token reaches the strong identity tier nor a step run with the step ticket the core issued to it for this step and this attempt, such as a step run whose ticket was issued for another step or attempt; or the calling job runs in the team's trusted repository, and that repository fails its hardening check at the commit of the CI definition the job ran, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
+          description: The task's requester no longer has the permission this write needs, or the adapter cannot read it; the caller is not the step run the core started for this step and this attempt, with its step ticket; or the team's trusted repository fails its hardening check at the commit the core started the step run on, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
           content:
             application/json:
               schema:
@@ -725,9 +790,9 @@ paths:
           description: |
             `verdict_missing`: there is no valid signed verdict for this patch digest and base
             SHA. `precondition_failed`: the task was stopped or waits for a person, the bot's
-            posture in the repository forbids writing or cannot be read (PLOW-PORT-CODE-HOST), or
-            the repository's CI would expose a machine token kept for its driver to a run of the
-            agent branch, or of another ref that an account below `maintain` can create at its
+            posture in the repository forbids the push or cannot be read (PLOW-PORT-CODE-HOST), or
+            the repository's CI keeps a machine token for its driver and would expose it to a run of
+            the agent branch, or of another ref that an account below `maintain` can create at its
             commits, or the adapter cannot tell (PLOW-ARCH-DRIVER).
           content:
             application/json:
@@ -745,9 +810,15 @@ paths:
         with the SHA of the commit it made from the verdict as the expected head. plow merge needs
         a CI of the strong identity tier, a merge the code host refuses when the head moved, and
         approvals the code host enforces; without any of them it is off, and a person merges
-        (PLOW-CAPABILITIES). In shadow mode the core only records whether it would merge.
+        (PLOW-CAPABILITIES). In shadow mode the core only records whether it would merge. plow never
+        merges what nobody who asked for the task may merge themselves.
+
+        Only the merge step run the core itself started, for the attempt whose commit is the pull
+        request's head, may call this, with its own workload identity token and the step ticket the
+        core issued to it (PLOW-IDENTITY-TIERS). A driver asks for that run through `requestStepRun`.
       security:
         - workloadIdentityToken: []
+          stepTicket: []
       parameters:
         - $ref: "#/components/parameters/TaskId"
       requestBody:
@@ -766,7 +837,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: plow merge is off for this profile or forbidden by the company's bounds, or a person pushed to the head branch; or, on a CI of the strong identity tier, the caller is not a CI job of the team's trusted repository; or the calling job runs in the team's trusted repository, and that repository fails its hardening check at the commit of the CI definition the job ran, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
+          description: plow merge is off for this profile or forbidden by the company's bounds; a person pushed to the head branch; nobody who asked for the task may merge to the base branch, or the adapter cannot tell; the caller is not the merge step run the core started for the attempt whose commit is the pull request's head, with its step ticket; or the team's trusted repository fails its hardening check at the commit the core started the step run on, or the check cannot be done (PLOW-PORT-CI) (`not_permitted`)
           content:
             application/json:
               schema:
@@ -840,10 +911,13 @@ paths:
       summary: Apply a person's /plow command
       description: |
         The caller names the comment; the core reads its author and text from the code host and
-        checks the author's right for that command. A command never widens an agent's rights. The
+        checks the author's right for that command. Or a person gives the command as text with their
+        own token, which any other caller is refused, so that a task with no pull request and no issue
+        can be answered too; the right is the same. A command never widens an agent's rights. The
         daemon calls this for each comment webhook; without the daemon, `sweepRepository` applies
-        the commands it finds. When a command releases a waiting task, the core re-runs the team's
-        CI for the task through the trigger identity, which holds less than maintain permission.
+        the commands it finds. When a command releases a waiting task, the core starts a new run
+        of the team's CI for the task on a protected branch, through the trigger identity, which holds
+        less than maintain permission.
         The same comment posted again returns the same result.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -867,7 +941,8 @@ paths:
             `not_permitted`: the author has no right for this command, such as the requester
             skipping the review of their own task; or the author is a bot, as the code host
             reports the account's kind; or the author holds less than write permission in the
-            repository, a permission the adapter cannot read counting as none.
+            repository, a permission the adapter cannot read counting as none; or a caller other
+            than a person with their own token gave the command as text.
           content:
             application/json:
               schema:
@@ -929,22 +1004,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-  /v1/tasks/{taskId}/gate-results:
+  /v1/gate-results:
     post:
       operationId: reportGateResult
       tags: [Review and merge]
       summary: Record the metrics gate result
       description: |
         After a deploy that the team's CI runs, the metrics gate reports each query and its
-        value. The core records a fail when any query has no value, whatever outcome the gate
+        value, and names the merge it judges by its repository and pull request; the core finds the
+        task from its own record of that merge. The core records a fail when any query has no value, whatever outcome the gate
         reports. On a fail the bot-applier opens a revert pull request of the task's merge,
         which plow never merges, and the task waits for a person. The same result reported
         again changes nothing.
       security:
         - workloadIdentityToken: []
         - machineToken: []
-      parameters:
-        - $ref: "#/components/parameters/TaskId"
       requestBody:
         required: true
         content:
@@ -961,13 +1035,13 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The caller is neither a CI job of the repository's own CI whose tier the step accepts, nor a machine identity or daemon the config allows for the repository (`not_permitted`)
+          description: The caller is neither a CI job of the repository's own CI, in a run of a protected branch or of a tag nobody below `maintain` can create, whose tier the step accepts, nor a machine identity the config names for the gate of the repository; the daemon is refused (`not_permitted`)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: The task has no recorded merge to judge (`precondition_failed`)
+          description: The pull request belongs to no task, or its merge is not recorded yet, so there is nothing to judge (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -1032,28 +1106,24 @@ components:
         profile requires, a null one counting as missing. The core then checks the run identity
         the profile maps the token into:
         the repository, which must be the one the step expects (the target repository for a
-        team CI's call of an unprivileged step; the team's trusted repository for
-        validateAttempt, applyAttempt, recordVerification and mergeTask at the strong tier, with
-        the run identity's `configDigest` a commit of that repository's own top-level CI
-        definition on a protected branch, as the code host port's `protectedHead` proves it, at
-        which that repository passes its hardening check; the
-        team's attempts repository for an attempt's own call; and the run the core started, for
-        a step run's call); that the ref is a protected branch, as the code host port's
-        `protectedHead` proves when asked about that ref, never by the token's `refProtected` alone, which may say only that a
-        protection rule covers the ref, a ref `protectedHead` cannot prove counting as
-        unprotected; the trigger actor and the trigger kind, which for recordVerification at the
-        strong tier must show a run that the account the config names for the trusted
-        repository's verify runs started itself, never one a job's own credential started
-        (PLOW-VERIFY);
-        and `configDigest`, the commit of the top-level CI definition the job runs. A CI run
-        from a fork is refused. What the
-        token may call depends on its CI's identity tier: at the strong tier every step the
-        caller's identity allows, at the run-level tier only intakeTask, sweepRepository, getTask,
-        getAttempt, requestStepRun and, from the step run the core started, getStepTicket, at the
-        ticket tier
-        none (PLOW-IDENTITY-TIERS). Below the strong tier a step run also sends this token beside
-        its step ticket, which the step takes only to match the presenter to the run the ticket
-        is bound to.
+        team CI's own call; the team's attempts repository for an attempt's own call; and, for a
+        step run's call, the team's trusted repository and the run the core started there, which at
+        the strong tier must also show the CI job the CI package names for that call and, as
+        `configDigest`, the commit the core started the run on); that the ref is a branch, as
+        the run identity's `refKind` says, never a tag of the same name, and a protected one, as the
+        code host port's `protectedHead` proves when asked about that ref, never by
+        the token's `refProtected` alone, which may say only that a protection rule covers the ref,
+        a ref `protectedHead` cannot prove counting as unprotected (only reportGateResult also
+        takes a run of a protected tag); the trigger actor and the trigger kind; and
+        `configDigest`, the commit of the top-level CI definition the job runs. A CI run from a fork
+        is refused. What the
+        token may call depends on its CI's identity tier: at the strong tier every step a driver
+        calls that the caller's identity allows, at the run-level tier only intakeTask,
+        sweepRepository, getTask, getAttempt and requestStepRun, and at the ticket tier none. On the
+        first two a step run the core started also calls getStepTicket, getVerifyInputs and its own
+        step with it (PLOW-IDENTITY-TIERS). A step run sends this token beside its step ticket, and
+        the core matches the presenter to the run the ticket is bound to. Alone it never calls
+        validateAttempt, applyAttempt, recordVerification or mergeTask.
     machineToken:
       type: http
       scheme: bearer
@@ -1062,7 +1132,8 @@ components:
         calls the steps when it has no workload identity token the step accepts, such as a cron
         script, or a team's CI below the strong identity tier. It has no more rights than the
         steps it calls, and it calls only unprivileged steps, never validateAttempt,
-        applyAttempt, recordVerification or mergeTask (PLOW-ARCH-DRIVER, PLOW-IDENTITY-TIERS).
+        applyAttempt, recordVerification or mergeTask, for which it asks the core to start a step
+        run (PLOW-ARCH-DRIVER, PLOW-IDENTITY-TIERS).
         The daemon calls with a machine token of its own, which the config allows for the
         repository like any machine identity.
     personToken:
@@ -1090,13 +1161,14 @@ components:
       in: header
       name: plow-step-ticket
       description: |
-        A step ticket: the single-use credential the core issues, below the strong identity tier,
-        to a step run, a CI run the core itself started through the CI port for one step and one
-        attempt, on a protected branch of the repository it starts step runs in, and binds to the
-        run reference `startRun` returned. It calls only validateAttempt, applyAttempt or
-        recordVerification, and only the step and the attempt it was issued for, once, and only
-        until its step run ends or a short time after the core hands it over, whichever comes
-        first; a ticket issued for another step or attempt is refused as `not_permitted`.
+        A step ticket: the single-use credential the core issues, on every identity tier, to a step
+        run, a CI run the core itself started through the CI port for one step and one attempt, on a
+        protected branch of the team's trusted repository, and binds to the run reference
+        `startRun` returned. It calls only validateAttempt, applyAttempt, recordVerification or
+        mergeTask, and only the step and the attempt it was issued for, and it does that step once:
+        a call the same run repeats returns the recorded result. It works only until its step run
+        ends or a short time after the core hands it over, whichever comes first; a ticket issued
+        for another step or attempt is refused as `not_permitted`.
         The core hands it only to that step run, which fetches it through `getStepTicket` with
         its own workload identity token, never through the CI's own variables, run parameters,
         inputs or logs. The step run sends it in this header beside that token, and a ticket
@@ -1276,7 +1348,7 @@ components:
 
     Task:
       type: object
-      required: [id, state, source, change, repository, baseSha, configSha, profile, units, budget]
+      required: [id, state, source, change, repository, baseSha, configSha, profile, requestedBy, units, budget, attempts]
       properties:
         id:
           type: string
@@ -1287,7 +1359,7 @@ components:
             - `open`: attempts and steps may run.
             - `waiting_for_person`: no step but a person's answer moves the task; `waitingFor` says why and who is asked.
             - `stopped`: final. A person stopped it, or its deadline passed.
-            - `done`: final. Its pull request was merged and reconciled as a match, and every unit is done.
+            - `done`: final but for a failed metrics gate or a merge reconciled as a mismatch, each of which makes the task wait for a person. Its pull request was merged and reconciled as a match, and every unit is done.
         stopReason:
           type: string
           enum: [person, deadline]
@@ -1313,7 +1385,7 @@ components:
           description: The hash of the approved text of an issue or a plan
         requestedBy:
           type: array
-          description: The people who requested the task; none of them may approve its pull request
+          description: The requesters of the task, the people who asked for it and everyone who provided an artifact of it (provideArtifact); none of them may approve its pull request, resolve its threads or record its verification
           items:
             type: string
         units:
@@ -1322,6 +1394,25 @@ components:
             $ref: "#/components/schemas/Unit"
         budget:
           $ref: "#/components/schemas/Budget"
+        attempts:
+          type: array
+          description: The task's attempts, oldest first; empty until the first one is recorded. getAttempt reads each one in full, its verdict with the patch digest, its verification and the commit it was pushed as included
+          items:
+            type: object
+            required: [id, kind, state]
+            properties:
+              id:
+                type: string
+              kind:
+                type: string
+                enum: [plan, tests, code, review]
+              state:
+                type: string
+                enum: [preparing, running, finished, failed, stopped, validated, refused, applied, verified]
+              units:
+                type: array
+                items:
+                  type: string
         pullRequest:
           $ref: "#/components/schemas/PullRequestRef"
         waitingFor:
@@ -1378,7 +1469,7 @@ components:
             - `no_progress`: the last attempt repeated the one before it.
             - `attempt_limit`: a stage used its attempt limit, or the task used its rounds to fix a failed CI run.
             - `review`: a deep review failed, had no money or passed its deadline, or a third deep review is called for.
-            - `human_verify`: the repository has no runnable tests, so a person records the verification.
+            - `human_verify`: the repository has no runnable tests, so a person who is not a requester of the task records the verification through recordVerification.
             - `approval`: a plan, tests or an issue text waits for a person's approval, or changed after it.
             - `orphan`: the units left the source without a merged pull request; that is not done.
             - `reconcile_mismatch`: a merge did not match the record.
@@ -1405,6 +1496,9 @@ components:
         reason:
           type: string
           description: The reason for a person, with what the agent or the check said
+        hash:
+          type: string
+          description: For `approval`, the hash of the plan, the tests or the issue text that waits, which `/plow approve` names
         since:
           type: string
           format: date-time
@@ -1483,7 +1577,7 @@ components:
             - `stopped`: the agent image stopped it at the third denied action or at a probe, or a person stopped the task while it ran.
             - `validated` or `refused`: the validate step signed a verdict for its patch, or refused it.
             - `applied`: the bot-applier pushed the patch with its verdict.
-            - `verified`: the isolated verify run passed for its patch digest.
+            - `verified`: the isolated verify run passed for its patch digest, or a person recorded the verification as passed where the repository has no runnable tests.
         reason:
           type: string
           enum: [implement, fix_ci]
@@ -1545,6 +1639,22 @@ components:
         verification:
           type: string
           enum: [not_run, passed, failed, needs_person]
+        verdict:
+          allOf:
+            - $ref: "#/components/schemas/Verdict"
+          description: The signed verdict for the attempt's patch; absent until the validate step signs one
+        pullRequest:
+          allOf:
+            - $ref: "#/components/schemas/PullRequestRef"
+          description: The pull request the bot-applier pushed the patch to; absent until the apply step
+        merge:
+          allOf:
+            - $ref: "#/components/schemas/MergeResult"
+          description: What the merge step did for this attempt's commit; absent until it ran
+        waitingFor:
+          allOf:
+            - $ref: "#/components/schemas/WaitingFor"
+          description: What the attempt's task waits for now, with the check that refused the patch in its `reason`; absent while the task does not wait for a person. The steps CLI takes its exit code and its reason line from it
 
     AttemptInputs:
       type: object
@@ -1567,6 +1677,10 @@ components:
             person gave to the task's last wait.
             Text from issues, pull requests and comments comes only from authors with at least
             write permission in the target repository, never from a bot.
+        plan:
+          allOf:
+            - $ref: "#/components/schemas/FileRef"
+          description: The plan the attempt builds on, an agent's or one a person provided, by its hash; absent when the task has none
         ciLogs:
           allOf:
             - $ref: "#/components/schemas/FileRef"
@@ -1593,6 +1707,33 @@ components:
               type: integer
         sourceSnapshot:
           $ref: "#/components/schemas/FileRef"
+
+    VerifyInputs:
+      type: object
+      required: [attemptId, commitSha, patchDigest, bundle, commands, timeLimitSeconds]
+      description: What the verify step run tests, and how
+      properties:
+        attemptId:
+          type: string
+        commitSha:
+          type: string
+          description: The commit the bot-applier made from the verdict, whose files the bundle holds
+        patchDigest:
+          type: string
+          description: The patch digest of the signed verdict, which the result names
+        bundle:
+          $ref: "#/components/schemas/FileRef"
+        heldBackTests:
+          allOf:
+            - $ref: "#/components/schemas/FileRef"
+          description: The tests the config keeps from attempts; absent when it keeps none
+        commands:
+          type: array
+          description: The test and check commands of the task's profile at its config SHA; empty when the repository has no runnable tests
+          items:
+            type: string
+        timeLimitSeconds:
+          type: integer
 
     FileRef:
       type: object
@@ -1672,16 +1813,14 @@ components:
         outcome:
           type: string
           enum: [passed, failed, no_runnable_tests]
-        job:
-          type: string
-          description: At the strong identity tier, the verify runner's CI job, as the CI adapter references it, which the CLI takes from the job's workload identity token and a result at that tier carries. Below the strong tier it is left out, and the core records as the verify run the step run the step ticket is bound to (PLOW-IDENTITY-TIERS).
+          description: A person records only `passed` or `failed`
         reportDigest:
           type: string
 
     StepRunStep:
       type: string
-      enum: [validate, apply, verify]
-      description: "The step a step run is started for: `validate` (validateAttempt), `apply` (applyAttempt) or `verify` (recordVerification). Below the strong identity tier these are called only from a step run the core started (PLOW-IDENTITY-TIERS)."
+      enum: [validate, apply, verify, merge]
+      description: "The step a step run is started for: `validate` (validateAttempt), `apply` (applyAttempt), `verify` (recordVerification) or `merge` (mergeTask). They are called only from a step run the core started (PLOW-IDENTITY-TIERS)."
 
     StepRunRequest:
       type: object
@@ -1704,7 +1843,7 @@ components:
 
     StepTicket:
       type: object
-      required: [ticket, attemptId, step, expiresAt]
+      required: [ticket, attemptId, step, arguments, expiresAt]
       properties:
         ticket:
           type: string
@@ -1713,6 +1852,25 @@ components:
           type: string
         step:
           $ref: "#/components/schemas/StepRunStep"
+        arguments:
+          type: object
+          description: What the step acts on, as the core's journal holds it; the step run takes it from here, never from a run parameter or a CI variable
+          properties:
+            job:
+              type: string
+              description: For `validate`, the CI job whose run artifact holds the patch, or the attempt id of a provided artifact
+            verdict:
+              type: string
+              description: For `apply`, the id of the signed verdict
+            patchDigest:
+              type: string
+              description: For `verify`, the patch digest the result names
+            taskId:
+              type: string
+              description: For `merge`, the task the pull request belongs to
+            pullRequest:
+              type: string
+              description: For `merge`, the pull request number
         expiresAt:
           type: string
           format: date-time
@@ -1830,6 +1988,9 @@ components:
         outcome:
           type: string
           enum: [match, mismatch]
+        headVerified:
+          type: boolean
+          description: Whether the merged head is the commit plow verified; false is by itself no mismatch when the head changed after verify passed and a person merged it (PLOW-RECONCILE); absent for a merge that has no verify to compare
         mismatches:
           type: array
           items:
@@ -1852,7 +2013,7 @@ components:
 
     SweepResult:
       type: object
-      required: [repository, reconciliations, attemptsEnded, commands, reminders, stopped, orphaned, webhook, deferred]
+      required: [repository, reconciliations, attemptsEnded, verifyRuns, commands, reminders, stopped, orphaned, webhook, deferred]
       properties:
         repository:
           type: string
@@ -1875,6 +2036,11 @@ components:
           description: Attempts whose job end this sweep recorded
           items:
             type: string
+        verifyRuns:
+          type: array
+          description: The verify step runs this sweep had the core start, for applied attempts whose verify had not run
+          items:
+            $ref: "#/components/schemas/StepRun"
         commands:
           type: array
           description: Commands and plow markers this sweep applied or ignored
@@ -1925,14 +2091,23 @@ components:
 
     Command:
       type: object
-      required: [repository, comment]
-      description: Names the comment only; the core reads its author and text from the code host
+      required: [repository]
+      description: Names a comment, whose author and text the core reads from the code host, or gives a person's command as `text`; exactly one of `comment` and `text`
       properties:
         repository:
           type: string
         comment:
           type: string
           description: The comment, as the code host adapter references it, with its kind where the host keeps comments of different kinds apart
+        text:
+          type: string
+          description: A `/plow budget`, `/plow retry`, `/plow approve` or `/plow stop` command a person gives with their own token instead of a comment; refused for any other caller
+        answer:
+          type: string
+          description: With `text`, the person's answer to the wait, for the next attempt's brief
+        idempotencyKey:
+          type: string
+          description: Required with `text`; the same key applies nothing twice
 
     CommandResult:
       type: object
@@ -1940,7 +2115,7 @@ components:
       properties:
         command:
           type: string
-          enum: [budget, retry, stop, review_deep, review_skip, wontfix, fix, marker]
+          enum: [budget, retry, approve, stop, review_deep, review_skip, wontfix, fix, marker]
           description: The command as parsed; `marker` is a plow marker a person set or cleared, which counts only where the code host names who set it (PLOW-CAPABILITIES)
         taskId:
           type: string
@@ -2004,8 +2179,14 @@ components:
 
     GateResult:
       type: object
-      required: [queries, outcome]
+      required: [repository, pullRequest, queries, outcome]
       properties:
+        repository:
+          type: string
+          description: The target repository of the merge; a CI job may name only the repository its own run identity names
+        pullRequest:
+          type: string
+          description: The pull request whose merge the deploy carried
         queries:
           type: array
           items:
@@ -2085,7 +2266,7 @@ components:
         - `markup_sanitizer`: a written list of the host's active markup; without it the adapter writes templated text only.
         - `tracker`: an issue tracker is configured; without it the issue spec source is off.
         - `delivery_auth`: the host authenticates its webhook deliveries; without it the daemon takes no webhook from the host, and the sweep runs alone.
-        - `run_reference`: starting a CI run gives its reference; without it no attempt starts on that CI, and below strong no step run either.
+        - `run_reference`: starting a CI run gives its reference; without it no attempt and no step run starts on that CI.
         - `job_artifact`: a run artifact belongs to one CI job of a run; without it no attempt starts on that CI.
         - `runner_pool_claim`: the workload identity profile plow pins for the CI maps the runner (`runnerId`); without it the hardening check proves that the attempts repository runs only on the agent pool.
 
@@ -2098,12 +2279,12 @@ components:
         feature confirms its tier.
 
         - `strong`: the token proves the repository, the run, the exact job, who or what started the run, that the ref is protected, and the commit of the CI definition the job ran.
-        - `run_level`: the token proves the repository and the run, but not both the exact job and the commit of the CI definition; it is a run identity for intakeTask, sweepRepository, getTask, getAttempt and requestStepRun only, and for getStepTicket from the step run the core started.
+        - `run_level`: the token proves the repository and the run, but not both the exact job and the commit of the CI definition; it is a run identity for intakeTask, sweepRepository, getTask, getAttempt and requestStepRun only, and, from a step run the core started, for getStepTicket, getVerifyInputs and that run's own step.
         - `ticket`: the token is not a run identity; attempt keys go through the one-time ticket once OQ-34 is answered; no step run starts until the later feature that adds such a CI decides how one gets its step ticket.
 
-        Below `strong`, plow merge is off, no attempt starts while OQ-34 in FEAT-0's intent is
-        open, and validateAttempt, applyAttempt and recordVerification take their caller only as
-        a step run with its step ticket.
+        Below `strong`, plow merge is off, and no attempt starts while OQ-34 in FEAT-0's intent is
+        open. On every tier validateAttempt, applyAttempt, recordVerification and mergeTask take
+        their caller only as a step run with its step ticket.
 
     CallerKind:
       type: string

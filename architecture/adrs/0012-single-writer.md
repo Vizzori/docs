@@ -24,16 +24,15 @@ plow's core is the only writer to target repositories. Everything else only asks
   ([0005](0005-merge-is-configurable.md)). It writes only through the code host port, whose write
   surface is the closed list its platform adapter publishes, with no operation to approve, to
   change an approval policy or to change a permission.
-- It writes with a bot token whose life the platform adapter keeps short, by expiry or by rotation,
-  to the lifetime the adapter declares, and fetches the token from the secret manager for each
-  write. [0015](0015-one-api-over-code-hosts-and-cis.md) changed this from a short-lived token,
-  because where a host's token expiry is only a date, expiry alone cannot keep a token's life short
-  and rotation must. On GitLab the adapter rotates at least daily, so a bot token there lives up to
-  a day; the ceiling on the lifetime an adapter declares is OQ-45 in
+- It writes with a short-lived bot token, fetched from the secret manager for each write. Where a
+  host's token expiry is only a date, as on GitLab, expiry alone cannot keep the token short-lived,
+  so the bot-applier rotates or revokes it as soon as the write, or a short batch of writes, ends.
+  The ceiling on that time is OQ-45 in
   [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md).
-- It never does what the person who asked for the task could not: before each action it reads that
-  person's [permission level](../../features/FEAT-0-founding-the-product-family/glossary/permission-level.md)
-  in the target repository from the code host, and a level it cannot read counts as none.
+- Its rights are no higher than those of the person who asked for the task: before each action it
+  reads that person's [permission level](../../features/FEAT-0-founding-the-product-family/glossary/permission-level.md)
+  in the target repository from the code host, and before a merge whether that person may merge to
+  the branch. What it cannot read counts as no right.
 - It pushes only a patch with a valid signed verdict ([0009](0009-validate-before-push.md)).
 - It cleans every text the agent wrote before publishing it: hidden Unicode removed, the code
   host's active markup (commands the host runs, mentions, closing patterns and suggestion blocks)
@@ -48,6 +47,6 @@ them holds a token that writes to a target repository.
 
 - One place to audit every write, and one identity to revoke.
 - The identities that start CI runs are separate from the one that writes, and they write nothing
-  to target repositories: the launcher identities, which start attempts and, below the strong
-  identity tier, the core's own step runs, and the trigger identity, which re-runs a team's CI.
+  to target repositories: the launcher identities, one for attempts and one for the core's own step
+  runs, and the trigger identity, which re-runs a team's CI.
 - This is the `single-writer` obligation, tagged on the bot-applier and its edge to the code host.

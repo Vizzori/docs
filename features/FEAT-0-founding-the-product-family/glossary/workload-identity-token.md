@@ -7,12 +7,13 @@ it is without holding a secret.
 sluice publishes a profile for each CI, by its schema `sluice/workload-identity-profile`, that maps
 the token's claims into a run identity and sets the CI's tier: strong, run-level or ticket. plow
 pins that profile, and sluice's key broker and plow's core each verify tokens themselves. Only a
-strong token buys an attempt key or calls validateAttempt, applyAttempt or recordVerification as a
-CI job; below strong, no attempt starts until the later feature that adds such a CI answers OQ-34
-in [the intent](../intent.md), and then only a [one-time ticket](one-time-ticket.md) buys the key;
-only a step run the core started calls those three steps, with a [step ticket](step-ticket.md),
-and at the ticket tier, whose token cannot name the run, no such run starts until that feature
-also decides how it gets its step ticket (OQ-42). Every id a profile
+strong token buys an attempt key; below strong, no attempt starts until the later feature that adds
+such a CI answers OQ-34 in [the intent](../intent.md), and then only a
+[one-time ticket](one-time-ticket.md) buys the key. On every tier the token alone never calls
+validateAttempt, applyAttempt, recordVerification or mergeTask: only a step run the core started
+does, with its token and a [step ticket](step-ticket.md), and at the ticket tier, whose token cannot
+name the run, no such run starts until that feature also decides how it gets its step ticket
+(OQ-42). Every id a profile
 takes from a token is a stable id, never a path. The issuer is not always the CI. See
 [the one API decision](../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 

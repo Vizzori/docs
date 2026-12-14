@@ -19,7 +19,7 @@ views {
     svc_plow.core <- svc_plow.validator 'blocked on content: what the unit means is unclear'
     svc_plow.core -> svc_plow.journal 'records the ending; the task waits for its requester, and nothing is reserved'
     svc_plow.core -> svc_plow.applier 'mark the pull request needs-human and blocked, and mention the requester'
-    svc_plow.applier -> secrets 'a bot token for this write, whose life the adapter keeps short'
+    svc_plow.applier -> secrets 'a short-lived bot token for this write'
     svc_plow.applier -> codeHost 'writes the markers and the mention'
     svc_plow.client <- svc_plow.core 'getAttempt: 200, finished, blocked; the task waits for a person'
     codeHost -> svc_plow.client 'receiveHostEvent: the requester answers in the thread and comments /plow retry'

@@ -5,8 +5,8 @@ path.
 
 plow knows three kinds: a target repository, where a task's code goes; the team's attempts
 repository, where each attempt runs as a [CI run](ci-run.md) and which holds no right in any target
-repository; and the trusted repository that serves the team, whose top-level CI definition is the
-company's own; how plow checks that the team cannot change it is OQ-46 in [the intent](../intent.md). A
+repository; and the trusted repository that serves the team, where plow's core starts the runs that
+call the privileged [steps](step.md), and whose top-level CI definition is the company's own; how plow checks that the team cannot change it is OQ-46 in [the intent](../intent.md). A
 repository sits in a chain of [namespaces](namespace.md), and plow's config is read in layers from
 the company down through the namespace to the repository.
 

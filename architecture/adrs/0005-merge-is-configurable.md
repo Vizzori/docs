@@ -29,7 +29,7 @@ control it is supposed to sit behind.
 - **The code host's approval policy stays the outer switch where the host enforces it.** There,
   required approvals still wait for people, and a bot without the right to merge on the branch
   merges nothing. plow's own floor holds whatever the host enforces: approvals from people who
-  neither requested the task nor are bots.
+  neither requested the task, nor brought any of its plan, tests or code, nor are bots.
 - **Without a capability a guarantee needs, plow merge is off.** plow merge can be on only where the
   platform adapter declares a merge at an expected head (`merge_at_head`) and approvals the host
   enforces for the repository (`approvals_enforced`), and the workload identity profile plow pins

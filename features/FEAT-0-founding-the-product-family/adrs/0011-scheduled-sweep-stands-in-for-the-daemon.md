@@ -13,8 +13,8 @@ own timers. No host guarantees that a webhook arrives, a host may turn a webhook
 repeated failed deliveries, and from a host that offers no way to authenticate a delivery the
 daemon takes no webhook at all (PLOW-CAPABILITIES). A team may also run no daemon at all.
 
-Below the strong identity tier, three steps may be called only from a CI run the core itself
-started (PLOW-IDENTITY-TIERS). That must not make the daemon necessary either.
+The four privileged steps, validate, apply, verify and merge, may be called only from a CI run the
+core itself started (PLOW-IDENTITY-TIERS). That must not make the daemon necessary either.
 
 ## Decision
 
@@ -46,24 +46,22 @@ started (PLOW-IDENTITY-TIERS). That must not make the daemon necessary either.
   core re-runs the team's CI for the task through the CI port, with the trigger identity, which
   holds less than maintain permission in the target repository, and only after it checked the
   person's right through the code host port (PLOW-PORT-CI, PLOW-PORT-CODE-HOST).
-- The daemon stays optional on every identity tier. Below the strong tier, validateAttempt,
-  applyAttempt and recordVerification are taken only from a step run: a CI run the core itself
-  started through the CI port for that one step and that one attempt, presenting the single-use
-  [step ticket](../glossary/step-ticket.md) the core issued to it (PLOW-IDENTITY-TIERS); mergeTask
-  stays off there, and a person merges (PLOW-CAPABILITIES). Any driver the repository's steps
+- The daemon stays optional on every identity tier. validateAttempt, applyAttempt,
+  recordVerification and mergeTask are taken only from a step run: a CI run the core itself started
+  through the CI port for that one step and that one attempt, presenting the single-use
+  [step ticket](../glossary/step-ticket.md) the core issued to it (PLOW-IDENTITY-TIERS). Any driver the repository's steps
   accept, that is the repository's own CI with its token on a tier that accepts it for
   requestStepRun, or a machine identity or the daemon the config allows for the repository, may
   ask the core to start a step run, and the sweep itself asks only for the verify step run of an
   applied attempt; the step run,
-  not its caller, then calls the step, under that step's own preconditions. Which repository and
-  which identity start step runs is OQ-42 in [the intent](../intent.md); until it is answered, the
-  core starts them in the team's trusted repository, through a launcher identity of their own that
-  holds permission in the trusted repository only, apart from the one that starts attempts.
+  not its caller, then calls the step, under that step's own preconditions. The core starts step
+  runs in the team's trusted repository, through a launcher identity of their own that holds
+  permission in the trusted repository only, apart from the one that starts attempts.
 
 ## Consequences
 
 - `/plow` commands and reconciliation work without the daemon, a sweep interval later than with
-  it, and below the strong tier a driver gets its step runs without it too. OQ-10 and OQ-11 are
+  it, and a driver gets its step runs without it too. OQ-10 and OQ-11 are
   answered by this decision.
 - The daemon is a latency and convenience switch on every identity tier, never a correctness one
   ([the step order decision](../../../architecture/adrs/0004-driver-sets-step-order.md)): no tier

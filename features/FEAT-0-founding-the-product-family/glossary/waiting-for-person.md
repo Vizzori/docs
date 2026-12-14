@@ -14,6 +14,9 @@ asked. The [bot-applier](bot-applier.md) marks the [pull request](pull-request.m
 team's chat gets a digest.
 
 Only a person's answer ends a wait: a `/plow` command, a plow marker where the host names who set
-it, or an approval, from a person with the [permission](permission-level.md) for it. Without an answer plow reminds, then asks the team lead, and at the task's
+it, an approval, or the verification they record where a repository has no runnable tests. It counts
+only from someone with the right for it: the code host proves who the person is and their
+[permission](permission-level.md), and the config names the team lead and the security owner, whom
+some waits need. Without an answer plow reminds, then asks the team lead, and at the task's
 deadline stops the task with a report. The answer reaches the agent only through the next
 attempt's brief, and never widens its rights.
