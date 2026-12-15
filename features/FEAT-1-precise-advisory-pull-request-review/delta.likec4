@@ -142,7 +142,7 @@ model {
       }
       verifier = component 'Verifier' {
         #FEAT-1
-        description 'An independent pass that tries to refute each candidate against the code, without seeing the reasoning that produced it; also re-checks a finding once when a maintainer disputes it'
+        description 'An independent pass that tries to refute each candidate against the code, without seeing the reasoning that produced it; checks whether a later revision fixed the findings of earlier ones; also re-checks a finding once when a maintainer disputes it'
       }
       gate = component 'Gate' {
         #FEAT-1
@@ -449,7 +449,7 @@ model {
   svc_plumb.review.reviewers -[calls]-> svc_plumb.review.verifier 'Hands over candidate findings' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.gate 'Hands over confirmed findings' {
+  svc_plumb.review.verifier -[calls]-> svc_plumb.review.gate 'Hands over confirmed findings, and whether each earlier finding is fixed' {
     #FEAT-1
   }
   svc_plumb.review.gate -[calls]-> svc_plumb.review.anchor 'Hands over the ranked findings to place' {
@@ -467,7 +467,7 @@ model {
   svc_plumb.review.anchor -[calls]-> svc_plumb.review.repo 'Writes the review or audit result — never during a replay' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.repo 'Writes the follow-up on a disputed finding' {
+  svc_plumb.review.verifier -[calls]-> svc_plumb.review.repo 'Reads the open findings of earlier revisions with their last answers; writes the follow-up on a disputed finding' {
     #FEAT-1
   }
   svc_plumb.review.repo -[readsWrites]-> svc_plumb.review.store 'Writes results, finding identities and follow-ups per change and revision; reads them back by change' {
@@ -491,7 +491,7 @@ model {
   svc_plumb.review.reviewers -[calls]-> svc_plumb.review.modelClient 'Asks for candidate findings per category' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.modelClient 'Asks for an attempt to refute each candidate' {
+  svc_plumb.review.verifier -[calls]-> svc_plumb.review.modelClient 'Asks for an attempt to refute each candidate, and whether the failure of an earlier finding can still happen' {
     #FEAT-1
   }
 
@@ -512,7 +512,7 @@ model {
   svc_plumb.review.reviewers -[calls]-> svc_plumb.review.archiveClient 'Asks for files of the snapshot beyond the diff in an extended review' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.archiveClient 'Asks for the code a candidate depends on' {
+  svc_plumb.review.verifier -[calls]-> svc_plumb.review.archiveClient 'Asks for the code a candidate depends on, and the code of an earlier finding that changed' {
     #FEAT-1
   }
   svc_plumb.review.archiveClient -[calls]-> svc_plumb.archive.port 'Reads snapshot files by digest' {

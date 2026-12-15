@@ -11,7 +11,8 @@ its plan, tests and code [attempts](attempt.md) (a deep review is charged to a r
 pull request, or to the team's budget when the reconcile step has it run), and a record of every [step](step.md) in plow's
 [journal](journal.md).
 
-A task's requesters are the people who asked for it, everyone who approved a text of its issue that
+A task's requesters are the people who asked for it (for a change that lives in files, whoever started
+it or, where the team turned start on merge on, whoever merged it), everyone who approved a text of its issue that
 changed after the start signal, and everyone who brought its plan, tests or code
 themselves. None of them may approve its pull request, resolve its review threads or record its
 verification.

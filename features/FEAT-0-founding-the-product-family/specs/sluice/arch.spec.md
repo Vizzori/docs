@@ -130,7 +130,7 @@ knows no CI: who may have a ticket is for plow to check, before it asks for one.
 - The broker SHALL exchange a ticket only when its hash is that of the live ticket of an attempt that is registered and neither lapsed nor revoked (SLUICE-REGISTER, SLUICE-TICKETS).
 - The broker SHALL issue one key per attempt: a repeated exchange of the same ticket from the same source address SHALL return the same key while that key lives, and two concurrent exchanges SHALL produce one key. It SHALL keep the source address of the first exchange with the key, and SHALL refuse the ticket from any other.
 - sluice SHALL verify no token a CI signs, SHALL hold no credential of a code host or a CI, and SHALL check no repository's settings itself ([the dependency decision](../../../../architecture/adrs/0014-dependency-direction.md)). plow checks the run before it asks for a ticket (PLOW-RUN-PROOF, PLOW-PORT-CI), and when its sweep finds an attempts repository that fails its hardening check, it revokes that repository's open attempts (SLUICE-REVOKE).
-- For the trusted edge, the broker SHALL exchange the caller's client certificate for a caller key of the team the caller names, which lives 15 minutes unless the deployment sets otherwise (OQ-33). A caller key SHALL have a budget of its own, reserved from that team's monthly budget when the key is issued, exactly as an attempt key's is: sluice knows teams, not tasks. How a caller sets that budget and what one key covers is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a caller key's budget is the team's attempt budget.
+- For the trusted edge, the broker SHALL exchange the caller's client certificate for a caller key of the team the caller names, and only when the deployment configuration lets that certificate name that team (SLUICE-ARCH-TRUSTED-EDGE); the key lives 15 minutes unless the deployment sets otherwise (OQ-33). A caller key SHALL have a budget of its own, reserved from that team's monthly budget when the key is issued, exactly as an attempt key's is: sluice knows teams, not tasks. How a caller sets that budget and what one key covers is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a caller key's budget is the team's attempt budget.
 
 Covers: svc_sluice.broker, sluice -> sluice
 
@@ -221,8 +221,9 @@ The trusted edge lets a trusted caller use a model without an attempt, and lets 
 
 - The trusted edge SHALL accept connections only with a client certificate issued to plow's core, to plumb's review service or to the trusted repository, over mTLS.
 - The trusted edge SHALL be unreachable from the network of attempt VMs and from the runners of teams' CI. plumb's command-line interface (CLI) run in a team's CI is not a trusted caller and never reaches it; how it gets a key is OQ-6 in [FEAT-0's intent](../../intent.md).
-- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. Which teams a certificate may name is OQ-18 in [FEAT-0's intent](../../intent.md); until it is answered, a certificate issued to plow's core or to the trusted repository may name any team. plumb's review service puts in that header the team its own deployment configuration sets for the project and connection profile; whether sluice holds its certificate to that team is part of OQ-18 too.
-- The trusted edge SHALL refuse a request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team sluice does not hold with 404 `team_unknown`, before anything is reserved.
+- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. plumb's review service puts in that header the team its own deployment configuration sets for the project and connection profile.
+- sluice's deployment configuration SHALL name, for each client certificate the trusted edge accepts, the teams that certificate may name, whoever holds it: plow's core, plumb's review service or the trusted repository. A certificate with no such list may name no team. The list SHALL change only in the deployment configuration, never through the admin API, so that neither a stolen caller certificate nor the admin client can widen it.
+- The trusted edge SHALL refuse a request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team sluice does not hold, or a team the caller's certificate may not name, with 404 `team_unknown`, before anything is reserved. The two cases SHALL give the caller the same answer, so that a certificate learns nothing about other teams; the request log SHALL say which it was and which certificate asked.
 - Every request through the trusted edge SHALL be reserved, metered, logged and refused exactly as through the attempt edge: no caller is exempt from the budget.
 
 Covers: svc_sluice.trustedEdge, plumb -> sluice, plow -> sluice
@@ -238,6 +239,12 @@ Covers: svc_sluice.trustedEdge, plumb -> sluice, plow -> sluice
 - **When** it sends a Messages request without the `Sluice-Team` header
 - **Then** the trusted edge answers 400 with the code `request_refused`
 - **And** nothing is reserved and the provider receives nothing
+
+#### Scenario: A certificate cannot spend another team's budget
+- **Given** a deployment that holds the teams `team-a` and `team-b`, and a client certificate whose list names only `team-a`
+- **When** its holder sends a Messages request through the trusted edge for the team `team-b`
+- **Then** the trusted edge answers 404 with the code `team_unknown`
+- **And** nothing is reserved from the budget of `team-b` and the provider receives nothing
 
 #### Scenario: The attempt network cannot reach the trusted edge
 - **Given** an attempt VM

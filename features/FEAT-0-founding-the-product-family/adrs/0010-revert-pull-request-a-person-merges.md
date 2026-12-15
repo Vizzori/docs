@@ -28,12 +28,19 @@ not approve, and a revert is a change like any other.
   A thread whose resolver the code host cannot name is never in order (PLOW-CAPABILITIES).
 - When a person merges a pull request whose verify failed or never ran, plow opens no revert pull
   request either: the issue names it, and a person decides.
+- A requester who merges their own task with no approval is such a mismatch, unless the config's
+  company layer names their team as one whose requesters may, such as a team of one person. No team
+  can name itself, and the journal records such a merge as accepted by its own requester. In such
+  a team a requester may also resolve review threads and drop findings of their own task, but never
+  skip its review: for one person it is the only second look.
 - plow never merges a revert pull request. A person merges it or closes it, and so decides
   whether the change is reverted.
 - On every mismatch the bot-applier opens an issue that names it, the task waits for a person
   unless it was stopped,
   the pull request gets the `needs-human` marker, the journal records the case, and plow merge
-  pauses for the team until a person resolves it.
+  pauses for the team until the security owner lifts the pause with `/plow merge resume`. The
+  pause stops only merges by plow, so a strict right to lift it costs a team little, and a mismatch
+  may mean the bot's own account was misused.
   With no tracker, the mismatch and a review's findings go into a comment on the pull request.
 - Reconciling the same merge again, or reporting the same gate result again, opens nothing new.
 

@@ -7,7 +7,9 @@ returns a refusal that names the check and the reason, records it, and signs not
 The validator runs plumb's [model-free checks](model-free-checks.md), then the model patch check.
 When both pass, the verdict signer signs the verdict. The [bot-applier](bot-applier.md) pushes a
 patch only when its digest matches a valid verdict, and a merge by plow uses the commit hash the
-verdict names.
+verdict names. When the base branch moved before that merge, a recheck signs a second verdict for the
+same patch on the newer base; it allows the merge and is never pushed
+([decision 0013](../adrs/0013-recheck-on-the-moved-base.md)).
 
 The word has two other senses nearby. Inside a plumb review, a verifier's verdict confirms or
 refutes one candidate finding. And plow's documents call plumb's review result "plumb's verdict";

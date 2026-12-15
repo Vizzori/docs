@@ -22,7 +22,13 @@ control it is supposed to sit behind.
   the match.
 - **Stricter conditions than opening a pull request.** plow merges only with a test check or a
   check command (never without one), only files from an allowlist of paths, only within a size cap,
-  and only with plumb's verdict at or above a set level.
+  and only when plumb completed its review of the head, is not uncertain, and has no open finding
+  more severe than the profile allows, which by default is none. A finding is open until a person
+  who did not request the task closes it; a later commit alone never does. A team or a project may
+  also let plumb close findings up to a severity it sets, when plumb's review of the head finds them
+  fixed; by default it lets plumb close none. When the base
+  branch moved since the patch was checked and tested, plow checks and tests it again on the new base
+  before it merges (PLOW-RECHECK).
 - **Through the code host's merge at an expected head, with the verdict's commit hash (SHA).** The
   host refuses the merge when the head is not that SHA, by comparing the head itself or a value of
   the pull request that changes with every new head. So an extra commit on the branch and the host
@@ -44,7 +50,8 @@ control it is supposed to sit behind.
 - **plow never approves a pull request, and never changes branch protection or an approval
   policy.** This holds whether plow merge is on or off. It is the `no-approval` obligation.
 - **Reconciliation after merge is mandatory when plow merge is on.** The post-merge reconciler
-  compares each merge with the recorded verdict and review, and calls a person on a mismatch.
+  compares each merge with the recorded verdict and review, and calls a person on a mismatch. A
+  mismatch pauses plow merge for the team until the security owner lifts the pause.
 
 ## Consequences
 

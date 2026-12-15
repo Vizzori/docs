@@ -1,0 +1,38 @@
+// plow: the base branch moved while the pull request waited for its approval.
+// The same patch is checked and tested again on the new head of the base branch,
+// beside the pull request, whose head, approvals and review stay as they are. Only
+// then does plow merge, on the base it has just tested.
+
+specification {
+  tag req-PLOW-RECHECK
+}
+
+views {
+  dynamic view uc_plow_recheck {
+    #req-PLOW-RECHECK
+    title 'Flows / plow: a recheck on the moved base, then the merge'
+
+    svc_plow.client -> svc_plow.core 'requestStepRun: validate, for an attempt that is already verified'
+    svc_plow.core -> codeHost 'reads the head of the base branch: it moved, and it is protected; reads the approvals and the threads of plumb findings'
+    svc_plow.core -> ci 'every other merge condition holds: starts the validate step run in the trusted repository'
+    svc_plow.client -> svc_plow.core 'validateAttempt: the step run, with its step ticket and its run proof'
+    svc_plow.core -> svc_plow.validator 'validate the same patch on the new base SHA'
+    svc_plow.validator -> svc_plumb 'model-free checks in process, git apply at the new base SHA among them'
+    svc_plow.validator -> svc_plow.signer 'every check passed: sign a second verdict, for the same patch digest and the new base SHA'
+    svc_plow.core -> svc_plow.journal 'records the second verdict with the recheck; the first stays'
+    svc_plow.client -> svc_plow.core 'requestStepRun: verify, for this attempt'
+    svc_plow.core -> ci 'starts the verify step run in the trusted repository'
+    svc_plow.client -> svc_plow.core 'claimRun: the first part of the run, with its run proof'
+    svc_plow.core -> svc_plow.inputs 'asks for the files at the new base SHA'
+    svc_plow.client <- svc_plow.core 'claimRun: 200, the files at the new base SHA and the patch, which the first part applies before the second part runs the tests'
+    svc_plow.core -> ci 'the run has ended; fetches the outcome it left as its artifact'
+    svc_plow.core -> svc_plow.journal 'records that verify passed for the patch digest and the new base SHA'
+    svc_plow.client -> svc_plow.core 'requestStepRun: merge, for this attempt'
+    svc_plow.core -> ci 'starts the merge step run in the trusted repository'
+    svc_plow.client -> svc_plow.core 'mergeTask: the step run, with its step ticket and its run proof'
+    svc_plow.core -> codeHost 'reads the head of the base branch again: still the one the recheck tested'
+    svc_plow.core -> svc_plow.applier 'merge at the expected head, which never changed'
+    svc_plow.applier -> codeHost 'merges the pull request at that head'
+    svc_plow.client <- svc_plow.core 'mergeTask: 200, merged, with the base SHA'
+  }
+}

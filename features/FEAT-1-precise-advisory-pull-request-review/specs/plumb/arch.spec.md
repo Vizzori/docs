@@ -107,7 +107,7 @@ Requirement-ID: ARCH-PURE-ENGINE
 
 What the engine returns depends on nothing it was not given.
 
-- The review engine SHALL compute a result only from the request it was handed, the snapshot files that request names, the effective rules and parameters, the model responses, and the findings already returned for the change before this revision.
+- The review engine SHALL compute a result only from the request it was handed, the snapshot files that request names, the effective rules and parameters, the model responses, and the findings already returned for the change before this revision with the last answer on each.
 - The review engine SHALL write nothing but its results — review results, audit results and follow-ups — and only through its ledger repository.
 - A replay job SHALL return its result to the caller, SHALL start no audit and SHALL write nothing.
 
@@ -315,6 +315,24 @@ Covers: svc_plumb.outcomes, svc_plumb.outcomes.port, svc_plumb.outcomes.recorder
 - **Given** a finding whose lines changed in revision D
 - **When** the outcomes port hands over the closure, and the outcome recorder reads the later revisions through its archive client and the findings of the final revision through its review client
 - **Then** the outcome store holds the outcome confirmed addressed, with revision D and the final review as its evidence
+
+### Requirement: The fix check is part of the review job
+Requirement-ID: ARCH-FIX-CHECK
+
+The check runs where verification already runs, so it needs no new way into the engine.
+
+- For each review of a later revision the verifier SHALL read the open findings of the change and their last answers from the ledger repository, whether or not the reviewers hand over a candidate, and SHALL hand its answers to the gate beside the confirmed findings.
+- The ledger SHALL keep with each finding and each answer a digest of the normalized code it was based on, so that the verifier sees which code changed from the request's own snapshot, without reading an earlier one.
+- The answers SHALL be written with the review result, by the anchor, and by nothing else; a replay writes none.
+- The fix check SHALL count against the limits of its review job, and SHALL NOT count as the one re-verification the review port accepts for a finding (ARCH-REVERIFY-ONCE).
+
+Covers: svc_plumb.review.verifier, svc_plumb.review.verifier -> svc_plumb.review.repo, svc_plumb.review.verifier -> svc_plumb.review.gate, svc_plumb.review.anchor -> svc_plumb.review.repo
+
+#### Scenario: A revision with no new candidate still gets its answers
+- **Given** a change with one open finding, and a later revision that changes its code and gives the reviewers nothing to propose
+- **When** the verifier reads the open findings through the ledger repository and hands its answer to the gate
+- **Then** the anchor writes a result with no finding and one answer
+- **And** the review port still accepts one re-verification of that finding after a dispute
 
 ### Requirement: A dispute reaches the verifier once
 Requirement-ID: ARCH-REVERIFY-ONCE

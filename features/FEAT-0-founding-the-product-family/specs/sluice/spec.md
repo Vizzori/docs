@@ -172,7 +172,7 @@ A client picks its model from the list sluice gives it, and that list is the tea
 provider's.
 
 - sluice SHALL answer `/v1/models` with exactly the models the calling key's team may use, from its own record, without asking a provider, whether or not the key's budget is spent.
-- sluice SHALL refuse the list with 401 `key_invalid` for a key that is unknown, revoked or past its time to live, and with 503 `store_unavailable` when the budget store cannot be reached. On the trusted edge it SHALL refuse a list request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team it does not hold with 404 `team_unknown`.
+- sluice SHALL refuse the list with 401 `key_invalid` for a key that is unknown, revoked or past its time to live, and with 503 `store_unavailable` when the budget store cannot be reached. On the trusted edge it SHALL refuse a list request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team it does not hold, or a team the caller's certificate may not name, with 404 `team_unknown` (SLUICE-ARCH-TRUSTED-EDGE).
 
 #### Scenario: The list is the team's
 - **Given** a team that may use two models of a provider that offers many
@@ -189,6 +189,7 @@ provider's.
 | a trusted caller that names no team in `Sluice-Team` | 400 | request_refused |
 | an attempt key that was revoked | 401 | key_invalid |
 | a trusted caller that names a team sluice does not hold | 404 | team_unknown |
+| a trusted caller that names a team its certificate may not name | 404 | team_unknown |
 | a budget store that cannot be reached | 503 | store_unavailable |
 
 ### Requirement: An exhausted budget is final; a busy key may retry
