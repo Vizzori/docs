@@ -1,0 +1,1008 @@
+openapi: 3.1.0
+info:
+  title: plow
+  version: "0.2.0"
+  description: |
+    The operations of plow's steps application programming interface (API) that serve people: the
+    reads behind plow's console, a hold on a budget pool, and the dry run of a config change. Only
+    the operations listed here are new; every other operation of the steps API stays as it is.
+
+    Every operation here takes only the `personToken` scheme: a person's own short-lived token from
+    the platform's sign-in. The console carries that token for the person who signed in and holds
+    no credential of its own, so a person can make every one of these calls without the console,
+    with the same token and the same answer (PLOW-ARCH-CONSOLE-PARITY). What a caller may see is
+    decided by one policy in the core (PLOW-CONSOLE-ACCESS): a repository's tasks, waits and
+    journal entries by the caller's permission in it, as the code host port reads it; a budget
+    pool's figures by the roles the config's company layer gives the caller.
+
+    Every figure the core takes from sluice carries the time sluice gave it (`readAt`). When sluice
+    or the code host does not answer, the core refuses with `precondition_failed`, and never answers
+    a zero or an old figure in its place (PLOW-CONSOLE-FRESHNESS).
+
+servers:
+  - url: http://localhost:7400
+    description: The core, which serves the steps API. Replace with the address where the core is installed.
+
+security:
+  - personToken: []
+
+tags:
+  - name: People and config
+  - name: Budgets
+  - name: Reads and sweep
+
+paths:
+  /v1/me:
+    get:
+      operationId: getMyAccess
+      tags: [People and config]
+      summary: Who the caller is to plow, and what the caller may see and do
+      description: |
+        The code host actor the caller's token maps to, the roles the config's company layer gives
+        the caller and the scope of each, the teams the caller belongs to, and the config SHA the
+        roles were read at. Reading changes nothing.
+      security:
+        - personToken: []
+      responses:
+        "200":
+          description: The caller's access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Access"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: The config's company layer cannot be read at the protected head, or the code host does not answer (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/waiting:
+    get:
+      operationId: listWaiting
+      tags: [Reads and sweep]
+      summary: The tasks that wait for a person the caller can be
+      description: |
+        Every task that waits for a person, in a repository the caller can read, that the caller is
+        asked to answer or holds the right to answer, oldest wait first. Each item says what the
+        task waits for, who is asked, what the wait holds up, and how the caller can answer it.
+        Reading changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - name: repository
+          in: query
+          required: false
+          description: Only this repository, by its stable id `<adapter>:<stableId>`
+          schema:
+            type: string
+        - name: kind
+          in: query
+          required: false
+          description: Only waits of this kind
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The waits, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitingList"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: The code host does not answer, so the caller's rights cannot be read (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/tasks:
+    get:
+      operationId: listTasks
+      tags: [Reads and sweep]
+      summary: The tasks of the repositories the caller can read
+      description: |
+        One line per task, newest first: its state, what it waits for, its profile, its pull
+        request, its attempts by state and its spend so far. A task of a repository the caller
+        cannot read is left out, never shown in part. Reading changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - name: repository
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: team
+          in: query
+          required: false
+          description: Only the repositories the config gives to this team
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, waiting_for_person, stopped, done]
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The tasks, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskList"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "409":
+          description: The code host does not answer, so the caller's rights cannot be read (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/budgets:
+    get:
+      operationId: getBudgetView
+      tags: [Budgets]
+      summary: The budget pools the caller may see, with spend, reservations and forecast
+      description: |
+        The pools under `pool`, or under every pool the caller may see when it is absent, to the
+        depth asked, each with its limit, its spend this month, what is reserved, its forecast for
+        the month and the thresholds it crossed, as sluice gave them, with the time sluice gave
+        them. A pool the caller may not see is left out, and so is everything under it. With
+        `people` on a team's pool, the owners of that pool also get one row per person of the team,
+        ordered by the person's stable id. No answer is ever ordered by spend. Reading changes
+        nothing.
+      security:
+        - personToken: []
+      parameters:
+        - name: pool
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: depth
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 8
+            default: 2
+        - name: people
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: The pools, from the root of what the caller may see down, and the caller's own allowance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetView"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller may not see the pool named, or asked for people's rows of a pool they do not own (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The config names no pool with that id (`not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: sluice does not answer, or the config's company layer cannot be read; nothing is shown in place of the figures (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/budgets/alerts:
+    get:
+      operationId: listBudgetAlerts
+      tags: [Budgets]
+      summary: The budget alerts of the pools the caller may see
+      description: |
+        Threshold, forecast and anomaly alerts of every pool the caller may see, and alerts that
+        sluice's anomaly detector is not running, newest first, as sluice recorded them. Reading
+        changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - name: pool
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The alerts, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetAlertList"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller may not see the pool named (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: sluice does not answer (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/budgets/statements/{month}:
+    get:
+      operationId: getSpendStatement
+      tags: [Budgets]
+      summary: The closed monthly statement of a pool, for showback and chargeback
+      description: |
+        The statement sluice closed for `month`, for `pool` and every pool under it, as sluice
+        gave it: spend by lane, model and cost center, and the adjustments carried in from earlier
+        months. It has no row for a single person. With `Accept: text/csv` the same statement comes
+        as comma-separated values (CSV), one line per pool, lane, model and cost center, for a
+        finance system to book. Reading changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - $ref: "#/components/parameters/Month"
+        - name: pool
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The statement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpendStatement"
+            text/csv:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller is neither finance nor an owner of the pool or of a pool above it (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The config names no pool with that id (`not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The month is not closed yet, or sluice does not answer (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/budgets/pools/{poolId}/hold:
+    put:
+      operationId: holdBudget
+      tags: [Budgets]
+      summary: Hold a budget pool, so that nothing new is reserved from it
+      description: |
+        An owner of the pool, or of a pool above it, asks the core to hold the pool. The core
+        records who asked and why in the journal, then asks sluice to hold the pool. While it is
+        held, sluice reserves nothing new from it or from any pool under it, so no request is sent
+        and no attempt is registered against it; a request already in flight settles as before.
+        Holding a held pool changes nothing and answers the hold as it stands.
+      security:
+        - personToken: []
+      parameters:
+        - $ref: "#/components/parameters/PoolId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldRequest"
+      responses:
+        "200":
+          description: The pool is held
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolHold"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller owns neither the pool nor a pool above it (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The config names no pool with that id (`not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: sluice did not confirm the hold, or the journal cannot record it; the pool is not held by this call (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: releaseBudget
+      tags: [Budgets]
+      summary: Release a held budget pool
+      description: |
+        An owner of the pool, or of a pool above it, asks the core to release the hold. The core
+        records who asked in the journal, then asks sluice to release the pool. Releasing a pool
+        that is not held changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - $ref: "#/components/parameters/PoolId"
+      responses:
+        "200":
+          description: The pool is not held
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolHold"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller owns neither the pool nor a pool above it (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The config names no pool with that id (`not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: sluice did not confirm the release, or the journal cannot record it; the pool stays held (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/config/proposals:
+    post:
+      operationId: proposeConfigChange
+      tags: [People and config]
+      summary: Dry-run a config change and explain what it would do
+      description: |
+        The caller gives the new text of one config file of one layer. The core reads that layer at
+        the head of its protected branch, puts the proposed text in its place in memory, checks it
+        against plow's config schema, and resolves the config with it for every repository named,
+        as explainConfig would. It answers the patch against that head, each value that would
+        change with its layer, each value that would lose to a company bound, and the approvals the
+        change needs before plow applies it. It writes nothing anywhere and records nothing: the
+        change takes effect only once a person has merged it on the protected branch.
+      security:
+        - personToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfigProposal"
+      responses:
+        "200":
+          description: What the change would do; nothing was written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigProposalResult"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the repository that keeps the layer, or a repository named for the explanation (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            `precondition_failed`: the layer's branch is not protected, as the code host port's
+            `protectedHead` proves it; the layer cannot be read at its head; or the proposed text
+            does not parse or does not meet the config schema, with one entry in `details` for each
+            problem, its path and its reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/health:
+    get:
+      operationId: getInstallationHealth
+      tags: [Reads and sweep]
+      summary: What works and what does not, as plow last saw it
+      description: |
+        For a platform administrator: for each repository plow serves, when it was last swept and
+        how the sweep ended, the last hardening check of its attempts repository and its trusted
+        repository and its result, and the capabilities its adapters lack; when plow last reached
+        sluice and how sluice answered; and whether the journal takes records. Each item says when
+        it was seen. Something plow has not seen is `unknown`, never `ok`. Reading changes nothing.
+      security:
+        - personToken: []
+      responses:
+        "200":
+          description: The health of the installation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallationHealth"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller is not a platform administrator (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/audit:
+    get:
+      operationId: listAuditEntries
+      tags: [Reads and sweep]
+      summary: The journal entries the caller may read
+      description: |
+        The journal's entries for one repository, newest first: every step call with its caller,
+        every move of a task with the event and who caused it, every command with its author, and
+        every hold and release of a pool the caller may see. An entry shows no credential, no
+        ticket and no hash of one. Reading changes nothing.
+      security:
+        - personToken: []
+      parameters:
+        - name: repository
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: task
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The entries, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPage"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the repository (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `next` value of the page before; absent for the first page
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Month:
+      name: month
+      in: path
+      required: true
+      description: A calendar month, `YYYY-MM`, in the time zone in which sluice turns the month
+      schema:
+        type: string
+        pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    PoolId:
+      name: poolId
+      in: path
+      required: true
+      description: The pool's id, as the config's company layer names it and sluice holds it
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9/-]{0,127}$"
+
+  schemas:
+    Role:
+      type: string
+      enum: [member, team_lead, pool_owner, finance, security_owner, platform_admin]
+      description: |
+        A role the config's company layer gives a person, through the stable id of a group of the
+        identity provider or of the person. A role adds what a person may SEE and which budget pool
+        they may hold; it never adds a right to a command, which still comes from the person's
+        permission in the repository as the code host reports it (PLOW-COMMANDS).
+
+    Access:
+      type: object
+      required: [actor, roles, teams, configSha, readAt]
+      properties:
+        actor:
+          type: string
+          description: The stable id of the code host actor the caller's token maps to
+        roles:
+          type: array
+          items:
+            type: object
+            required: [role, scope]
+            properties:
+              role:
+                $ref: "#/components/schemas/Role"
+              scope:
+                type: string
+                description: "`company`, or the id of the pool or the team the role holds for"
+        teams:
+          type: array
+          description: The teams the caller belongs to, by the identity provider groups the config maps to each
+          items:
+            type: string
+        configSha:
+          type: string
+          description: The SHA of the company layer the roles were read at
+        readAt:
+          type: string
+          format: date-time
+
+    Money:
+      type: object
+      required: [amount, currency]
+      description: An amount as sluice gives it
+      properties:
+        amount:
+          type: string
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: A decimal amount, written as a string so that it is never rounded
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+
+    WaitingItem:
+      type: object
+      required: [taskId, repository, waitingFor, holdsUp, answer]
+      properties:
+        taskId:
+          type: string
+        repository:
+          type: string
+        pullRequest:
+          type: string
+          description: The address of the task's pull request on the code host, when it has one
+        waitingFor:
+          $ref: "#/components/schemas/WaitingFor"
+        holdsUp:
+          type: string
+          description: What the wait holds up, for a person, such as the units of the task and its pull request
+        answer:
+          type: object
+          required: [by, commands]
+          description: How the caller can answer this wait
+          properties:
+            by:
+              type: string
+              enum: [command, config_change, code_change, mirror_request, security_owner]
+              description: |
+                - `command`: a `/plow` command answers it; `commands` lists the ones the caller may use.
+                - `config_change`: a change of the config through a pull request answers it, such as a sandbox permission; no command does.
+                - `code_change`: a person makes the change the agent may not, such as one under a protected path.
+                - `mirror_request`: a request to the package mirror's owners answers it.
+                - `security_owner`: only the security owner releases it.
+            commands:
+              type: array
+              items:
+                type: object
+                required: [command, via]
+                properties:
+                  command:
+                    type: string
+                    enum: [budget, retry, approve, stop, review_deep, review_skip]
+                  via:
+                    type: string
+                    enum: [text, comment]
+                    description: |
+                      `text`: the core takes it from the caller's own postCommand call. `comment`:
+                      the core takes it only as a comment on the pull request, which the person
+                      writes on the code host.
+
+    WaitingList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WaitingItem"
+        next:
+          type: string
+          description: The cursor of the next page; absent on the last
+
+    TaskSummary:
+      type: object
+      required: [id, repository, state, profile, attempts]
+      properties:
+        id:
+          type: string
+        repository:
+          type: string
+        state:
+          type: string
+          enum: [open, waiting_for_person, stopped, done]
+        waitingFor:
+          $ref: "#/components/schemas/WaitingFor"
+        profile:
+          type: string
+        pullRequest:
+          type: string
+        attempts:
+          type: object
+          description: How many attempts of the task are in each state
+          additionalProperties:
+            type: integer
+        spent:
+          description: What the task's attempts have spent, failed ones included, as plow has charged it; absent when a spend is not final yet
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        updatedAt:
+          type: string
+          format: date-time
+
+    TaskList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaskSummary"
+        next:
+          type: string
+
+    PoolFigures:
+      type: object
+      required: [poolId, kind, limit, spent, reserved, readAt]
+      properties:
+        poolId:
+          type: string
+        kind:
+          type: string
+          enum: [company, division, team, lane, person]
+        parent:
+          type: string
+        limit:
+          $ref: "#/components/schemas/Money"
+        spent:
+          $ref: "#/components/schemas/Money"
+          description: Settled spend this month
+        reserved:
+          $ref: "#/components/schemas/Money"
+          description: What open reservations hold now
+        forecast:
+          description: The month-end forecast as sluice made it; absent when sluice has too little history to make one
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        thresholdsCrossed:
+          type: array
+          items:
+            type: string
+        held:
+          type: boolean
+          description: True while a person holds the pool
+        readAt:
+          type: string
+          format: date-time
+          description: When sluice gave these figures
+
+    BudgetView:
+      type: object
+      required: [pools, readAt]
+      properties:
+        pools:
+          type: array
+          description: The pools the caller may see, each after its parent, siblings by id; never by spend
+          items:
+            $ref: "#/components/schemas/PoolFigures"
+        me:
+          description: The caller's own monthly allowance, when the caller has one
+          allOf:
+            - $ref: "#/components/schemas/PoolFigures"
+        people:
+          type: array
+          description: With `people` on a team's pool, one row per person of the team, for its owners only, ordered by the person's stable id
+          items:
+            $ref: "#/components/schemas/PoolFigures"
+        readAt:
+          type: string
+          format: date-time
+          description: The oldest `readAt` of any figure in the answer
+
+    BudgetAlert:
+      type: object
+      required: [id, kind, raisedAt]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [threshold, forecast, anomaly, detector]
+          description: "`detector`: sluice's anomaly detector did not run when it should have, so anomalies may be missing"
+        poolId:
+          type: string
+        value:
+          $ref: "#/components/schemas/Money"
+        threshold:
+          type: string
+          description: The threshold crossed, as the pool sets it
+        raisedAt:
+          type: string
+          format: date-time
+
+    BudgetAlertList:
+      type: object
+      required: [items, readAt]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetAlert"
+        next:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+
+    SpendStatement:
+      type: object
+      required: [month, poolId, closedAt, lines]
+      description: A closed statement, as sluice gave it; it never changes, and a later correction comes as an adjustment of a later month
+      properties:
+        month:
+          type: string
+        poolId:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            type: object
+            required: [poolId, lane, model, amount]
+            properties:
+              poolId:
+                type: string
+              costCenter:
+                type: string
+              lane:
+                type: string
+                enum: [people, agents]
+              model:
+                type: string
+              amount:
+                $ref: "#/components/schemas/Money"
+              adjustmentOf:
+                type: string
+                description: For an adjustment, the month it corrects
+
+    HoldRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          description: Why the pool is held, for the people it stops
+
+    PoolHold:
+      type: object
+      required: [poolId, held]
+      properties:
+        poolId:
+          type: string
+        held:
+          type: boolean
+        heldBy:
+          type: string
+          description: The stable id of the person who asked for the hold
+        reason:
+          type: string
+        since:
+          type: string
+          format: date-time
+
+    ConfigProposal:
+      type: object
+      required: [layer, file, text]
+      properties:
+        layer:
+          type: string
+          enum: [company, namespace, repository, profile]
+        file:
+          type: string
+          description: The path of the config file in the repository that keeps the layer
+        text:
+          type: string
+          description: The whole new text of that file
+        explainFor:
+          type: array
+          description: The repositories to resolve the config for, by stable id; at least the repository that keeps the layer when the layer is a repository's or a profile's
+          items:
+            type: string
+
+    ConfigProposalResult:
+      type: object
+      required: [baseSha, patch, changes, lostToBound, approvals, openPullRequest]
+      properties:
+        baseSha:
+          type: string
+          description: The protected head the proposal was resolved against; the pull request is opened on it
+        patch:
+          type: string
+          description: The change as a unified diff against that head
+        changes:
+          type: array
+          items:
+            type: object
+            required: [repository, key, after, layer]
+            properties:
+              repository:
+                type: string
+              key:
+                type: string
+              before: {}
+              after: {}
+              layer:
+                type: string
+        lostToBound:
+          type: array
+          description: Each value the change sets that would lose to a company bound, as explainConfig would show it
+          items:
+            $ref: "#/components/schemas/ConfigValue"
+        approvals:
+          type: array
+          description: The approvals the change needs before plow applies it, each by somebody other than its author
+          items:
+            type: object
+            required: [reason, approver]
+            properties:
+              reason:
+                type: string
+                enum: [limit_raised, bound_loosened, waiver]
+              poolId:
+                type: string
+              approver:
+                type: string
+                description: Who must approve, such as an owner of the pool above the one whose limit rises
+        openPullRequest:
+          type: string
+          enum: [person, patch_only]
+          description: |
+            `person`: the layer lives in the company's config repository, where the console opens
+            the pull request as the person, with the person's own sign-in. `patch_only`: the layer
+            lives in a target repository, or the code host offers the console no such sign-in; the
+            person applies the patch themselves.
+
+    InstallationHealth:
+      type: object
+      required: [repositories, sluice, journal, readAt]
+      properties:
+        repositories:
+          type: array
+          items:
+            type: object
+            required: [repository, sweep, hardening]
+            properties:
+              repository:
+                type: string
+              sweep:
+                $ref: "#/components/schemas/HealthItem"
+              hardening:
+                $ref: "#/components/schemas/HealthItem"
+              capabilitiesMissing:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Capability"
+        sluice:
+          $ref: "#/components/schemas/HealthItem"
+        journal:
+          $ref: "#/components/schemas/HealthItem"
+        readAt:
+          type: string
+          format: date-time
+
+    HealthItem:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, failing, unknown]
+        seenAt:
+          type: string
+          format: date-time
+          description: When plow last saw it; absent when it never has
+        reason:
+          type: string
+
+    AuditEntry:
+      type: object
+      required: [at, kind, actor]
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum: [step, task_move, command, hold, release]
+        actor:
+          type: string
+          description: Who caused it, with the caller kind the journal records
+        taskId:
+          type: string
+        poolId:
+          type: string
+        summary:
+          type: string
+          description: What happened, for a person; never a credential, a ticket or a hash of one
+
+    AuditPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        next:
+          type: string
