@@ -99,3 +99,111 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 | 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and the conformance suite every platform adapter must pass; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
 | 3 | [FEAT-2, Spend governance](features/FEAT-2-spend-governance/intent.md) | The budget tree: company, division, team with a `people` and an `agents` lane, role-group allowances and persons in sluice; workflows and attempts in plow ([decision 16](architecture/adrs/0016-budget-tree.md)). People reach models through sluice with a short-lived person key ([decision 17](architecture/adrs/0017-people-reach-models-through-sluice.md)). sluice's ledger forecasts each pool's month, raises threshold, forecast and anomaly alerts, and closes a monthly statement for showback and chargeback; plow reports the cost of a task, failed attempts included, and the cost per successful task. Spend is never ranked ([decision 18](architecture/adrs/0018-spend-shown-by-outcome.md)). |
 | 4 | [FEAT-3, The console](features/FEAT-3-console/intent.md) | plow's console, a web application with no right of its own ([decision 19](architecture/adrs/0019-the-console-holds-no-right.md)): the inbox of waits a person can answer, the tasks with what they spent, the budget pools with their forecasts and alerts, the statements, the hold of a pool, a dry run of a config change that becomes the person's own pull request, the installation's health and the journal. |
+
+FEAT-1 comes first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
+(`submitReview` and `getReview`), and both features place plumb on the map.
+`npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same order. FEAT-1 in turn draws
+plumb's way to a model, an edge to sluice, so both features also place sluice on the map. Neither
+archives cleanly alone: an archive rehearsal on a scratch copy measured that archiving FEAT-1 alone
+leaves `landscape.binding-unknown`, an error, for sluice, and archiving FEAT-0 alone leaves the same
+error for plumb, while both together, FEAT-1 first, leave no errors. So the two are archived in one
+change, FEAT-1 first. That order is the default of open question OQ-8 in FEAT-0's `intent.md`,
+which the family owner decides.
+
+FEAT-2 and FEAT-3 come after both, FEAT-2 first. FEAT-2 changes requirements and operations of
+sluice and plow that only FEAT-0 introduces; its `intent.md` says what waits for FEAT-0's archive.
+FEAT-3 builds on three of plow's operations that FEAT-0 defines (`postCommand`, `getTask` and
+`explainConfig`) and shows the budgets, alerts and statements that FEAT-2 defines in sluice.
+
+FEAT-1's own decisions answer most of the questions FEAT-0 asked plumb's owner. Where FEAT-0's
+family design and FEAT-1 still differ, the question is recorded under `## Open questions` in
+FEAT-0's `intent.md`, with the default that is built if nobody answers.
+
+When a feature is archived it moves to `features/archive/`, and this section changes with it.
+
+## How to check it
+
+You need Node.js 22.23.3 or newer. From the repository root:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 validate --all
+```
+
+It exits with 0 when it finds no error, and with 1 when it finds one. Warnings do not fail it.
+While the four features are in flight, it reports these warnings, all expected:
+
+- `obligation.unapplied`: an obligation counts as applied only once the feature that tags it is
+  archived. FEAT-0 tags all seven.
+- In FEAT-0, `c4-api.op-pending` and `c4.op-ungoverned`, two of each, and one each of
+  `service.no-requirement-delta` and `c4.uncovered` for plumb: FEAT-0 calls plumb's `submitReview`
+  and `getReview` and places plumb on the map, while only FEAT-1 defines plumb, its operations and
+  the requirements that govern them.
+- In FEAT-1, one each of `service.no-requirement-delta` and `c4.uncovered` for sluice, the other way
+  round: FEAT-1 draws plumb's edge to sluice and places sluice on the map, while only FEAT-0 writes
+  sluice's requirements (FEAT-1's decision 0001). This set and the one above clear when the two
+  features are archived.
+- In FEAT-2, nine `spec-api.op-pending`, five `c4-api.op-pending`, four `delta.modified-pending`,
+  two `c4.op-ungoverned` and one `covers.unknown`: FEAT-2 governs, calls and changes operations and
+  requirements of sluice and plow that only FEAT-0 defines, and one requirement it restates covers
+  FEAT-0's edge from sluice to the model provider.
+- In FEAT-3, six `c4-api.op-pending` and three `spec-api.op-pending`, for plow's `postCommand`,
+  `getTask` and `explainConfig`, which only FEAT-0 defines. This set and the one above clear when
+  FEAT-0 is archived.
+- `usecase.step-unlinked` and `usecase.step-contested`, two of each: flow hops over calls that have
+  no operation, because plumb runs loam as a process and plow runs plumb's checks as a library.
+  They stay by design; FEAT-0's decision 0002 explains why.
+- `content.stale`, two: loam's `spec.md` and `arch.spec.md` changed after their last vouch, when a
+  requirement for every command was added. They clear when a person re-reads them
+  (`loam vouch --pack --service loam`) and vouches again.
+- `sources.unverifiable-from-here`, printed after the summary line: loam's baseline names files in
+  loam's repository, which this one does not hold. `loam validate --service loam` run in loam's
+  repository checks them.
+
+To learn what any finding means and how to fix it:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 explain <code>
+```
+
+To check one feature, run `npx -y @ybotok/loam@0.2.0-alpha.22 validate FEAT-0`. To see what each
+feature is waiting for, run `npx -y @ybotok/loam@0.2.0-alpha.22 status`.
+
+The workflow in [.github/workflows/validate.yml](.github/workflows/validate.yml) runs the same
+`validate --all` on every pull request and on every push to `main`. It only reads the repository
+and uses no secrets.
+
+## How to render it
+
+From the repository root:
+
+```sh
+npx likec4@1.61.1 start
+```
+
+This is the LikeC4 version loam 0.2.0-alpha.22 parses the models with. LikeC4 reads
+[likec4.config.json](likec4.config.json), which makes the map and every product's model one project
+and leaves `features/` out. Open the `fleet` view for the whole family.
+
+A feature's `delta.likec4` declares its own copy of the map's kinds and ids, so a feature renders on
+its own:
+
+```sh
+npx likec4@1.61.1 start features/FEAT-1-precise-advisory-pull-request-review
+npx likec4@1.61.1 start features/FEAT-0-founding-the-product-family
+npx likec4@1.61.1 start features/FEAT-2-spend-governance
+npx likec4@1.61.1 start features/FEAT-3-console
+```
+
+A feature's views start with `feat_` and its number, such as `feat_0`. Its flows start with `flow_` (across products)
+or `uc_` (inside one product).
+
+## Changing the design
+
+Every change to the design is a feature. Start one with:
+
+```sh
+npx -y @ybotok/loam@0.2.0-alpha.22 new FEAT-<n> --title "<title>" --touches <service>
+```
+
+[AGENTS.md](AGENTS.md) walks through the whole cycle. Do not edit the living documents to make a
+change, and never edit a generated file by hand.
