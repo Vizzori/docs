@@ -24,6 +24,6 @@ views {
     svc_plumb -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
     svc_sluice -> llm 'sends the request with the team provider key'
     svc_plow -> svc_plumb 'getReview: reads the result and its uncertain flag from plumb, never from a status check; no result in time raises the review level instead of passing'
-    svc_plow -> codeHost 'the bot-applier publishes the review threads and the status check'
+    svc_plow -> codeHost 'the bot-applier publishes the review threads, whether each earlier finding is fixed, and the status check'
   }
 }

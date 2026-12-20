@@ -159,7 +159,7 @@ The boundary between the hostile VM and the single writer is the validator and i
 
 - The validator SHALL run plumb's [model-free checks](../../glossary/model-free-checks.md) in its own process, as a library, and then the model patch check, before any push.
 - "plumb level 0" is a cheap model review, not these checks; the validate step SHALL NOT depend on any review level.
-- The verdict signer SHALL be the only holder of the verdict signing key, and SHALL sign a verdict bound to the patch digest and the base SHA.
+- The verdict signer SHALL be the only holder of the verdict signing key, and SHALL sign a verdict bound to the patch digest and the base SHA. It SHALL mark a recheck's verdict as one inside what it signs, and the bot-applier SHALL refuse to push on a verdict so marked (PLOW-RECHECK).
 - The core SHALL hand the bot-applier a patch only together with its signed verdict, and the bot-applier SHALL check the signature and the digest before it writes.
 - When the model patch check cannot run, the validator SHALL refuse the patch rather than sign on the model-free checks alone.
 
@@ -278,7 +278,7 @@ reconciliation reads. It keeps the obligation `fail-closed`; see
 
 - The journal SHALL be append-only: the core's runtime database role SHALL only insert and read, triggers SHALL refuse UPDATE, DELETE and TRUNCATE, and migrations SHALL run under a separate role.
 - Each journal row SHALL carry a hash chain, and the journal SHALL be exported in near real time to a store outside its database host, where the chain is checked.
-- The core SHALL record a step in the journal before it reports the step's result, and a step the journal cannot record SHALL fail and change nothing else.
+- The core SHALL record a step that acts in the journal before it reports the step's result, and a step the journal cannot record SHALL fail and change nothing else. A read records no call of its own (PLOW-STEPS-CLI); a read the journal cannot answer SHALL fail too, and so SHALL a getAttempt that cannot record what it found ended (PLOW-ATTEMPT-STATES).
 
 Covers: svc_plow.core, svc_plow.journal, plow -> plow
 
@@ -429,8 +429,8 @@ is checked after every merge.
 
 - The post-merge reconciler SHALL read the merged head, the approvals and the review threads from the code host, through the code host port's `readMergeRecord` and `readThread`, for every merge into a target repository, whether a webhook announced it or the scheduled [sweep](../../glossary/sweep.md) found it.
 - When the team turned plow merge on, the reconciliation SHALL run for every merge.
-- A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot. A thread whose resolver the code host cannot name SHALL count as not resolved, which is a mismatch (PLOW-CAPABILITIES).
-- On a mismatch, the core SHALL call a person and pause plow merge for the team until a person resolves it, and the bot-applier SHALL open an issue through the tracker port, or, with no tracker configured, write the mismatch into a comment on the pull request with the `needs-human` marker (PLOW-PORT-TRACKER). For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert pull request, through the code host port's `openRevertPullRequest`; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert; for a pull request whose verify failed or never ran, a person decides as well (PLOW-RECONCILE).
+- A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot, or by a requester in a team the company lets merge its own tasks (PLOW-RECONCILE). A thread whose resolver the code host cannot name SHALL count as not resolved, which is a mismatch (PLOW-CAPABILITIES). The threads of plumb's own findings make no mismatch; they count only before a merge by plow (PLOW-RECONCILE, PLOW-MERGE).
+- On a mismatch, the core SHALL call a person and pause plow merge for the team until the security owner lifts the pause (PLOW-COMMANDS), and the bot-applier SHALL open an issue through the tracker port, or, with no tracker configured, write the mismatch into a comment on the pull request with the `needs-human` marker (PLOW-PORT-TRACKER). For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert pull request, through the code host port's `openRevertPullRequest`; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert; for a pull request whose verify failed or never ran, a person decides as well (PLOW-RECONCILE).
 - plow SHALL never merge a revert pull request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-pull-request-a-person-merges.md).
 
 Covers: svc_plow.reconciler, plow -> codeHost

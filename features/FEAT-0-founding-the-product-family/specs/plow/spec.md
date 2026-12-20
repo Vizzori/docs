@@ -74,8 +74,12 @@ Every later step judges a task by what its source said when it was taken.
 - plow SHALL set the task's deadline from the profile at intake, when the profile sets one.
 - plow SHALL freeze the text of an issue, or of a plan a person approved, by its hash at the moment of approval; a later edit SHALL need a new approval. When the tracker port shows that an issue's text or an attachment changed after the start signal was given, or cannot tell, nobody has approved that text yet: createAttempt SHALL refuse with waitingForPerson true and the kind `approval`, naming the text's hash, until a person approves that hash, and that person SHALL count as a requester of the task too.
 - plow SHALL key each unit by the change, the unit's number and the hash of its text without its checkbox state.
-- plow SHALL take a task only from a person with the right to start one in the repository, as the host reports who set the marker or wrote the command, through the tracker port's start signal or the code host port's marker history and comment authors, or as the next bullet says for a source with no marker, and never as the caller says (PLOW-PORT-TRACKER, PLOW-PORT-CODE-HOST). That person SHALL be the task's first requester, and plow SHALL take no task without one.
-- A source that is not an issue has no marker. For it, the person SHALL be the one whose own token makes the call (the `personToken` scheme), or the one who started by hand the CI run that makes it, as the CI port's `readRun` names them for the run the call's workload identity token names (PLOW-PORT-CI). plow SHALL read that person's kind and permission through the code host port, and SHALL refuse a call whose run a push, a schedule, a bot or a service started, or whose starter it cannot map to a person on the code host. When that run was executed again, plow SHALL take no new task from it and SHALL refuse with 403 and the code not_permitted, because the CI may still name the person who started it first; an intake that repeats one already taken SHALL still return its task. Where the CI cannot say who started a run, or whether they did it by hand, plow SHALL refuse the call too, and the person SHALL make it with their own token. Whether such a task may start with no person's act is OQ-50 in [FEAT-0's intent](../../intent.md).
+- plow SHALL take a task only from a person with the right to start one in the repository, as the host reports who set the marker or wrote the command, through the tracker port's start signal or the code host port's marker history and comment authors, or as the next bullets say for a source with no marker, and never as the caller says (PLOW-PORT-TRACKER, PLOW-PORT-CODE-HOST). That person SHALL be the task's first requester, and plow SHALL take no task without one.
+- A source that is not an issue has no marker. For it, the person SHALL be the one whose own token makes the call (the `personToken` scheme), or the one who started by hand the CI run that makes it, as the CI port's `readRun` names them for the run the call's workload identity token names (PLOW-PORT-CI). plow SHALL read that person's kind and permission through the code host port, and, unless start on merge is on, as below, SHALL refuse a call whose run a push, a schedule, a bot or a service started, or whose starter it cannot map to a person on the code host. When that run was executed again, plow SHALL take no new task from it and SHALL refuse with 403 and the code not_permitted, because the CI may still name the person who started it first; an intake that repeats one already taken SHALL still return its task. Where the CI cannot say who started a run, or whether they did it by hand, plow SHALL refuse the call too, and the person SHALL make it with their own token.
+- For such a source a driver MAY also name a comment `/plow start <change>` on a pull request of the repository; the person is then the comment's author, as `readComment` gives them. plow SHALL take it only when it was not edited and was written after the merge that last changed the change's files, so that the person asked for the text that is there now. The same comment SHALL start one task only.
+- A team, in its namespace layer, or a project, in its repository layer, MAY turn on start on merge, which is off by default and which the company MAY forbid (PLOW-CONFIG-EXPLAIN). With it on, plow SHALL also take a change that is not an issue from a driver with no person behind the call, such as a run that a push or a schedule started, and the person who merged the change's files onto the protected branch SHALL be the one who asked for it.
+- For start on merge, plow SHALL read that person through the code host port's `lastMergeOf`, never from a commit's author or committer, and SHALL check their kind and permission as for any start. Where a bot or a service merged, where the files came by a direct push, or where the host cannot tell, nobody asked, and plow SHALL refuse with 403 and the code not_permitted until a person starts the task.
+- Start on merge SHALL count only when it was on both at the commit that merge made and at the base SHA, so that turning it on starts no change that was merged before. It SHALL take only units that no task of the repository took with the same text. When none is left, plow SHALL return the task that took them last and record nothing, so that a schedule neither repeats a change when the branch moves nor revives a task a person stopped. The limits on budget and on tasks at once hold as for any task.
 - An intake repeated with the same source, change, repository and SHA SHALL return the same task.
 
 #### Scenario: An issue becomes a task pinned to its base SHA
@@ -100,7 +104,25 @@ Every later step judges a task by what its source said when it was taken.
 - **Given** an OpenSpec change on a protected branch, and a CI run of that branch that, as the CI reports, a person with write permission started by hand
 - **When** a job of that run calls intakeTask for the change with its own token
 - **Then** plow answers 201 with a task whose `requestedBy` names that person
-- **And** the same call from a run that a push or a schedule started is refused with 403 and the code not_permitted
+- **And** where start on merge is off, the same call from a run that a push or a schedule started is refused with 403 and the code not_permitted
+
+#### Scenario: With start on merge, the person who merged the spec asked for the task
+- **Given** a repository whose config turned start on merge on, and a pull request with a new OpenSpec change that a person with write permission merged after that onto the protected default branch
+- **When** a job of the run that this push started calls intakeTask for the change with its own token
+- **Then** plow answers 201 with a task whose `requestedBy` names the person who merged, and not the author of the commits
+- **And** an approval of the task's pull request by that person does not count
+
+#### Scenario: A schedule takes a merged change once
+- **Given** a repository with start on merge on, and a change whose task a person stopped
+- **When** a scheduled run calls intakeTask for the same change the next night, at a newer head of the protected branch
+- **Then** plow answers 200 with the stopped task
+- **And** no task is recorded
+
+#### Scenario: Turning start on merge on starts nothing old
+- **Given** a change that was merged before the repository's config turned start on merge on
+- **When** a scheduled run calls intakeTask for that change
+- **Then** plow answers 403 with the code not_permitted
+- **And** once a person with the right to start tasks writes `/plow start` with the change's name on its pull request, a call that names this comment answers 201 with a task whose `requestedBy` names them
 
 #### Scenario: Calls that intake refuses
 - **Given** a repository where plow is enabled
@@ -110,7 +132,9 @@ Every later step judges a task by what its source said when it was taken.
   |---|---|---|
   | the call carries no valid token | 401 | identity_invalid |
   | the marker was set by a person without the right to start tasks | 403 | not_permitted |
-  | the source is not an issue, and neither the call's token nor the first execution of a CI run started by hand names a person with the right to start tasks | 403 | not_permitted |
+  | the source is not an issue, start on merge is off, and neither the call's token, the first execution of a CI run started by hand nor a `/plow start` comment names a person with the right to start tasks | 403 | not_permitted |
+  | the `/plow start` comment was edited, or is older than the merge that last changed the change's files | 403 | not_permitted |
+  | start on merge is on, and a bot merged the change, or it came by a direct push | 403 | not_permitted |
   | the SHA is not on a protected branch of the repository | 409 | precondition_failed |
   | the adapter's output for the change does not match its schema | 409 | precondition_failed |
   | the adapter's output names a spec tool version the version set does not pin | 409 | precondition_failed |
@@ -136,7 +160,7 @@ An attempt is one agent run, and everything it may read is handed to it before i
 - plow SHALL put text from issues, pull requests and comments into the inputs only from authors with at least write permission in the target repository, and never from an actor the code host does not report as a person (a bot or a service), the bot-applier included; an author whose kind the code host port cannot read counts as a bot, and one whose permission it cannot read has none (PLOW-PORTS).
 - An attempt requested again with the same idempotency key, such as a CI job retried after a timeout, SHALL return the same attempt and SHALL reserve no new budget.
 - plow SHALL refuse an attempt while another attempt of the same task is preparing or running.
-- plow SHALL run no more tasks of one team at once than the profile allows, by default four: while that many tasks of the team have an attempt preparing or running, plow SHALL refuse an attempt for another task of the team with `precondition_failed`, which a driver may ask for again later. Whether the daemon queues such an attempt instead is not decided here.
+- plow SHALL run no more tasks of one team at once than the profile allows, by default four: while that many tasks of the team have an attempt preparing or running, plow SHALL refuse an attempt for another task of the team with `capacity_full` and put the task in line (PLOW-CAPACITY).
 - plow SHALL refuse an attempt requested by a CI run from a fork (PLOW-CI-CALLERS).
 
 #### Scenario: A code attempt starts at the base SHA
@@ -189,7 +213,8 @@ An attempt is one agent run, and everything it may read is handed to it before i
   | the call comes from a CI run from a fork | 403 | not_permitted |
   | the task waits for a person | 409 | precondition_failed |
   | another attempt of the task is still running | 409 | precondition_failed |
-  | four tasks of the team already have an attempt running, under the default limit | 409 | precondition_failed |
+  | four tasks of the team already have an attempt running, under the default limit | 409 | capacity_full |
+  | every machine of the runner pool the attempt needs is taken (PLOW-CAPACITY) | 409 | capacity_full |
   | the profile works tests first and the tests are not frozen yet | 409 | precondition_failed |
   | the reason is fix_ci, and the CI run it names is not a failed run of the task's own pull request in the target repository's CI | 409 | precondition_failed |
   | the CI of the team's attempts repository has the run proof `none` (PLOW-RUN-PROOF) | 409 | capability_missing |
@@ -209,6 +234,56 @@ An attempt is one agent run, and everything it may read is handed to it before i
 
 - **Then** the inputs server refuses each call with the status and code its row names
 - **And** gives no input
+
+### Requirement: The number of machines is limited, and free ones are shared fairly
+Requirement-ID: PLOW-CAPACITY
+Operations: createAttempt, requestStepRun, reviewChange, getAttempt, sweepRepository
+
+Each attempt and each verify run takes a fresh machine, so without a limit a busy day starts as many
+as there are tasks. See [the capacity decision](../../adrs/0014-a-limit-on-machines-and-a-line.md). It
+is still a proposal: this requirement is the default of OQ-36, which is built unless the owner
+decides otherwise.
+
+- The config's company layer SHALL set, for each runner pool it names, how many machines plow may have running there at once, over all teams; by default ten. No layer SHALL be able to switch the limit off. A team's own limit of tasks at once (PLOW-ATTEMPT) holds beside it.
+- Every attempt, a deep review included, and every verify run, a recheck's included, SHALL take one place from when the core records its start until the CI port's `readRun` shows its run ended or its start counts as lost. A validate, apply or merge step run executes no code of a patch and SHALL take none, so that finished work is never held up by a full pool.
+- plow SHALL check for a free place and record the start in one transaction, one start after another for each pool, so that requests made at once cannot pass the limit together. A place kept for a called task counts as taken for every other, and a new request SHALL start at once only when no task in line could take the place. Before it refuses for want of a place, the core SHALL read the runs it counts through the CI port, at a bounded rate, so that a run that ended frees its place even when nobody asked about it.
+- When no place is free, plow SHALL refuse with 409 and the code `capacity_full`, SHALL reserve and start nothing, and SHALL put the task in line for that step. The answer SHALL give its position, as getTask does while it stands there. The task SHALL stay open and SHALL NOT wait for a person.
+- A task SHALL keep its place with no further call: the driver's run ends, and nobody watches or asks again. A task leaves the line when its step starts, or when the task stops, passes its deadline or waits for a person. Asking again changes nothing in the line.
+- With n places free, plow SHALL call the first n tasks in line, and SHALL pass over a task its team's own limit holds back until that limit allows it. The line SHALL stand in this order: verify runs; then deep reviews and attempts of a task whose pull request is open; then every other attempt. Within each of these, a task of the team with the fewest machines running in that pool goes first, and among equals the one that has waited longest.
+- To call a task, the core SHALL keep the free place for it and SHALL re-run the team's CI for the task through the CI port's `rerun`, as it does when a person's answer releases a task (PLOW-COMMANDS). That run reads the task by its id and asks for the step that stood in line, and every check of the step is made again, its budget included. Where the repository has no CI to re-run, its driver reads the call in getTask.
+- A place kept for a called task SHALL go to the next one when the step was not asked for within a time the config sets, by default 15 minutes. The task then stands last among its equals, and after a second missed call in a row it SHALL wait for a person with the kind `infrastructure`, because its CI does not answer.
+- The core stays passive and calls nobody on its own clock: it SHALL look for free places whenever it records the end of a run, whenever it puts a task in line, and in every sweep, of whichever repository, for all teams (PLOW-SWEEP).
+- A deep review plow starts itself, and a verify run the sweep asked for, need no driver: the core SHALL start them when their turn comes. One with no free place SHALL be held, and a deep review so held SHALL never count as failed (PLOW-REVIEW).
+- plow SHALL NOT give a machine that ran one attempt or verify run to another to save places. A pool MAY keep clean machines ready, as long as each is used once (PLOW-ATTEMPT, PLOW-VERIFY).
+
+#### Scenario: A full pool starts no machine
+- **Given** a runner pool with a limit of ten, and ten attempts of several teams running in it
+- **When** a driver calls createAttempt for another task
+- **Then** plow answers 409 with the code capacity_full, waitingForPerson false and the task's position in line
+- **And** no attempt is recorded, no budget is reserved and no CI run starts
+
+#### Scenario: A task is called when its turn comes
+- **Given** a task first in line for an attempt, whose driver's CI run ended hours ago, and a full pool
+- **When** the sweep of another repository reads that a run in the pool has ended
+- **Then** the core keeps the free place for the task and re-runs its team's CI with the task's id
+- **And** the createAttempt call of that run answers 201
+
+#### Scenario: One team cannot take every free machine
+- **Given** a full pool in which team A runs four machines and team B none, team A's limit of tasks at once being eight, and a line with three new tasks of team A and, after them, one of team B
+- **When** a machine becomes free
+- **Then** plow calls the task of team B
+- **And** team A's tasks keep their order in line
+
+#### Scenario: A verify run goes before a new task
+- **Given** a full pool, and a line with a new task and, after it, a task that stands there for the verify run of its applied attempt
+- **When** a machine becomes free
+- **Then** plow calls the task with the verify run, and the new task stays in line
+
+#### Scenario: A CI that does not answer loses its turn, then calls a person
+- **Given** a called task whose team's CI did not ask for the step within 15 minutes
+- **When** the next sweep runs
+- **Then** plow calls the next task in line, and the first stands last among its equals
+- **And** after its second missed call in a row the first task waits for a person with the kind infrastructure
 
 ### Requirement: A task budget and a team daily ceiling are checked before an attempt starts
 Requirement-ID: PLOW-BUDGETS
@@ -392,10 +467,10 @@ Every patch is checked outside the VM before anything can be pushed.
 - plow SHALL then run the model patch check through sluice's trusted edge. A missing or invalid model verdict SHALL be a refusal, and a clean model verdict SHALL never override a refusal by a model-free check.
 - When every check passes, plow SHALL return a verdict signed and bound to the patch digest and the base SHA.
 - When a check fails, plow SHALL return a refusal that names the check and the reason, and SHALL sign nothing.
-- A refusal SHALL make the task wait for a person, and plow SHALL start no new attempt after it: a patch that touches a protected path waits as `protected_path`, for a person who makes that change, and every other refusal waits as `patch_refused`, naming the check.
+- A refusal SHALL make the task wait for a person, and plow SHALL start no new attempt after it: a patch that touches a protected path waits as `protected_path`, for a person who makes that change, and every other refusal waits as `patch_refused`, naming the check. A refusal in a recheck is the one exception: the task waits for nobody (PLOW-RECHECK).
 - A tests attempt SHALL be refused for a change outside test paths, and a code attempt for a change to the tests frozen before it.
 - The validate step SHALL run on every patch, whatever the profile says.
-- Validating the same patch again SHALL return the same verdict.
+- Validating the same patch again on the same base SHA SHALL return the same verdict. Only a recheck signs a second verdict for a patch, on the newer head of its base branch (PLOW-RECHECK).
 
 #### Scenario: A clean patch gets a signed verdict
 - **Given** a finished code attempt whose patch passes every model-free check and the model patch check
@@ -446,8 +521,8 @@ A unit is done when its tests pass where the agent could not reach them, not whe
 
 - plow SHALL take a verify result only from the verify run the core itself started for this attempt in the team's trusted repository (PLOW-STEP-RUNS), on the isolated verify runner, and only for the patch digest of a signed verdict. Nobody SHALL report that result: no job of the run, no driver and no person. The one exception is a repository with no runnable tests, where a person records the result, as below.
 - The verify run SHALL have two parts, which the CI package (PLOW-PORT-CI) lays out. The first SHALL claim the verify inputs through claimRun, with the run's proof (PLOW-RUN-PROOF), and hand them on as data; a verify run gets no step ticket. The second, another job or another machine, SHALL run the patch's code, its tests included, and is the only part that does. It SHALL run in a machine made for this run alone and thrown away after it, and SHALL restore nothing that another run saved. It SHALL hold no credential, and its network SHALL be closed. The run SHALL leave the second part's outcome (passed, failed or no_runnable_tests) and its report as its artifact, in the form the core publishes.
-- The verify inputs SHALL be the files of the target repository at the commit the bot-applier made from the verdict, read through the code host port's `readFiles`, with any tests the config keeps from attempts; the patch digest of the verdict; and the test and check commands with their time limit, from the task's profile at its config SHA. Nothing of these SHALL come from a run parameter, a CI variable or the caller. The core SHALL give them only to the verify run it started for that attempt, and SHALL record that run's result for that patch digest and no other.
-- The core SHALL read the result itself, through the CI port's `readRun` and `fetchArtifact`, from the first execution of that run, and SHALL record it when getAttempt, requestStepRun, reconcileMerge or the sweep sees that the run has ended. A run that never claimed its inputs, or that ended with no result the core can read, SHALL count as a run without a result: it SHALL change nothing in the attempt's verification, and a new request SHALL start a new run (PLOW-STEP-RUNS). After two verify runs of an attempt in a row ended without a result, the core SHALL start no further one: the task SHALL wait for a person with the kind `infrastructure`, and their `/plow retry` SHALL allow one more run. Once a person has brought a corrected version of all the attempt's units (PLOW-PROVIDE), the attempt SHALL get no further verify run, and its runs SHALL start no new wait.
+- The verify inputs SHALL be the files of the target repository at the commit the bot-applier made from the verdict, read through the code host port's `readFiles`, with any tests the config keeps from attempts; the patch digest of the verdict; and the test and check commands with their time limit, from the task's profile at its config SHA. For a recheck the files are those PLOW-RECHECK names. Nothing of these SHALL come from a run parameter, a CI variable or the caller. The core SHALL give them only to the verify run it started for that attempt, and SHALL record that run's result for that patch digest and no other, and for a recheck under its base SHA.
+- The core SHALL read the result itself, through the CI port's `readRun` and `fetchArtifact`, from the first execution of that run, and SHALL record it when getAttempt, requestStepRun, reconcileMerge or the sweep sees that the run has ended. A run that never claimed its inputs, or that ended with no result the core can read, SHALL count as a run without a result: it SHALL change nothing in the attempt's verification, and a new request SHALL start a new run (PLOW-STEP-RUNS). After two verify runs of an attempt in a row ended without a result, the core SHALL start no further one: the task SHALL wait for a person with the kind `infrastructure`, and their `/plow retry` SHALL allow one more run. The runs of a recheck SHALL NOT count here (PLOW-RECHECK). Once a person has brought a corrected version of all the attempt's units (PLOW-PROVIDE), the attempt SHALL get no further verify run, and its runs SHALL start no new wait.
 - The part that runs the patch's code SHALL be able to obtain no workload identity token that plow accepts, whatever audience it asks for. It SHALL hold no ticket, no private key of the run's proof and no CI variable or secret of the repository it runs in, the client certificate for sluice's trusted edge included. Every credential the CI still puts into it, such as its job token or one with which a job can ask for a workload identity token, SHALL be gone, whether from a variable, a file, a git configuration or a local proxy, before the patch's code runs. It SHALL have no network path to plow's core, to sluice, to the code host or to the CI's API, and it SHALL try each of them before it runs the patch's code and SHALL fail when one answers. Where the CI's runner process must reach the CI's server during the job, the job SHALL start a separate machine for the patch's code and stay outside it.
 - The settings of the trusted repository that could undo this, such as who may change its CI definition, which job can get a token and on which runner a job runs, SHALL be part of its hardening check (PLOW-PORT-CI). The core SHALL start no verify run while that check fails or cannot be done, and SHALL record no result while the check, at the commit the run ran, fails or cannot be done. Which rights of a credential the CI puts into a job no setting can turn off, and whether removing it and closing the network path is enough, is OQ-48 in [FEAT-0's intent](../../intent.md).
 - The run's proof ties a result to a run and to a patch digest, not to the truth. The patch's code runs in the same job as its tests, so it could fake their outcome. What guards against that is the test-weakening check (PLOW-VALIDATE), the tests the config keeps from attempts, and plumb's review (PLOW-REVIEW).
@@ -540,12 +615,16 @@ Operations: reviewChange
 plumb judges the change; plow decides how much more review the change needs.
 
 - plow SHALL submit the pull request at its head SHA to plumb with the spec context the adapter gives, and SHALL record plumb's verdict and its "uncertain" flag.
+- plumb's verdict SHALL be a `completed` result of plumb's `getReview`, with its findings and its depth decision. plow SHALL set the "uncertain" flag when that depth decision calls for a deeper look: its `level` is `extended`, or its `audit` is anything but `none`. A completed result without a depth decision SHALL count as uncertain too.
+- plow SHALL NOT judge by the depth decision's `confidence`: plumb has already applied its own thresholds to it, and a high number says that the change needs a deeper look, not that plumb is sure of its review. plow SHALL set no depth of its own in the review request, so that the depth decision it reads is plumb's.
 - plow SHALL read plumb's verdict only from plumb's API, never from a status check or a comment on the pull request.
 - plow SHALL decide the review level by its own rules: plumb's "uncertain" flag SHALL only raise the level, a missing verdict SHALL raise it, and nothing in the diff SHALL lower it.
 - When plumb gives no verdict within the configured time after the CI checks of the pull request's head turn green, plow SHALL record no verdict.
 - When plumb is silent on many pull requests, plow SHALL raise the level for no more than the configured number of them per team per day, SHALL hold the rest with the reason "plumb unavailable", and SHALL submit them again when plumb answers.
 - A deep review SHALL be an attempt of the kind review (PLOW-ATTEMPT), which plow starts at the head SHA and names in the review. While the task waits for a person, plow SHALL start no deep review for it other than the deep review of merged code that PLOW-RECONCILE has run (PLOW-WAITING): the review records the level it decided, and the deep review that level calls for starts when a person's answer opens the task again, if the review limits and the review budget still allow it. plow SHALL run at most one deep review per head SHA and at most two per pull request; a third and later deep review SHALL run only on `/plow review deep` from a person with write permission who did not request the task, recorded in the journal.
 - A deep review that the review step or a command starts SHALL be charged to a review budget of its own per pull request, apart from the task budget, and SHALL NOT start when what is left of it is less than one review. Such a deep review that failed, found no money, passed its deadline or would be the third on the pull request SHALL make the task wait for a person with the kind `review`, unless the review ran only as a sample. A deep review the reconcile step has run is charged to the team's budget, is outside the pull request's limit, and leaves the task at the kind `reconcile_mismatch` (PLOW-RECONCILE, PLOW-ATTEMPT-STATES). A person answers with `/plow budget +N`, which adds to the review budget, `/plow retry`, which also starts a review the team's daily ceiling held back once the next day begins, `/plow review skip` or `/plow review deep`.
+- When plumb's completed result holds findings, the bot-applier SHALL write each of them on the pull request once, as a review thread of its own, cleaned as PLOW-APPLY cleans the agent's text, and the journal SHALL tie the thread to the finding's id. A finding plumb could not place on a line SHALL get a thread on the pull request as a whole. A finding the host gives no thread for SHALL be written as a comment, and no thread can then close it (PLOW-MERGE).
+- plumb keeps the findings of a pull request itself, and its result for a later head says for each earlier finding whether it is `fixed`, `still_present`, `unclear` or `not_checked` (REVIEW-FIX-CHECK in [plumb's requirements](../../../FEAT-1-precise-advisory-pull-request-review/specs/plumb/spec.md)). When that answer is new, the bot-applier SHALL write it with its explanation into the finding's thread, cleaned in the same way and once per head, so that the person who looks at the fix sees what it was for and whether it works. Such a reply SHALL NOT count as a change of the thread's text, and the bot-applier SHALL never resolve a thread.
 - Denied actions and probes SHALL NOT stop a review attempt, because text in the pull request could cause them on purpose; they are recorded with the attempt.
 - plow SHALL take a review attempt's report only from its own run artifact, checked against the report schema, as for any attempt (PLOW-ATTEMPT-STATES). When a deep review that the review step or a command started ends with its report, the bot-applier SHALL write its findings on the pull request as review threads, cleaned as PLOW-APPLY cleans the agent's text; the findings of one the reconcile step has run go into its issue (PLOW-RECONCILE).
 - Reviewing the same head SHA again SHALL return the same review.
@@ -560,6 +639,23 @@ plumb judges the change; plow decides how much more review the change needs.
 - **When** the driver calls reviewChange for that head SHA
 - **Then** the review's level is above 0
 - **And** the reasons name plumb's flag
+
+#### Scenario: plumb's findings become review threads
+- **Given** a pull request for which plumb's completed result holds two findings, one of them not placed on a line
+- **When** the driver calls reviewChange for that head SHA, twice
+- **Then** the bot-applier has written two review threads, one on the finding's line and one on the pull request as a whole
+- **And** the journal names the finding of each thread, and the second call writes nothing new
+
+#### Scenario: plumb's answer on a fix appears in the thread
+- **Given** a pull request with one review thread of a finding, and a new head that fixes it
+- **When** plumb's completed result for that head answers `fixed` for the finding, and the driver calls reviewChange
+- **Then** the bot-applier writes the answer and its explanation into that thread
+- **And** the thread is still unresolved
+
+#### Scenario: A suggested deeper review sets the flag
+- **Given** a pull request for which plumb's completed result has the depth level `normal` and the audit `suggested`
+- **When** the driver calls reviewChange for that head SHA
+- **Then** plow records the "uncertain" flag as set and a review level above 0
 
 #### Scenario: A status check is not plumb's verdict
 - **Given** a pull request whose plumb status check a developer set to passed through the code host's API
@@ -665,7 +761,14 @@ A person merges by default; a team may hand merging to plow, under stricter cond
 - plow SHALL take mergeTask only from the merge step run the core itself started, with its run proof and the step ticket the core issued to that run (PLOW-STEP-RUNS, PLOW-RUN-PROOF). A merge step run is for one applied attempt, the one whose commit is the pull request's head. A driver asks for it through requestStepRun, which refuses at once, with the status and the code mergeTask would give, while a merge condition does not hold.
 - plow merge SHALL also need three capabilities for the repository: the run proof `signed` (`run_proof`), a merge the code host refuses when the head moved (`merge_at_head`), and approvals the code host enforces (`approvals_enforced`). Every run plow started for the attempt, the merge run included, SHALL have been proved as `signed`, as the journal records it and never as the CI could prove it today (PLOW-RUN-PROOF). A run that never proved itself, so that plow gave it nothing and took nothing from it, such as one whose start was lost, SHALL NOT count as one of these runs. Without any of them plow merge SHALL be off and a person merges; a team that turned it on SHALL get the refusal `capability_missing`, naming the capability (PLOW-CAPABILITIES).
 - When plow merge is in shadow mode, plow SHALL only record whether it would merge, beside the person's decision.
-- plow SHALL merge only when all of these hold: the task has a test or a check command; verify passed; plumb's verdict meets the profile's level; every changed file is on the profile's allowed paths; the change is within the size cap; the review the pull request's head needs is completed or was skipped, and every review thread is in order, both as PLOW-RECONCILE judges them after a merge; the pull request's base branch, as `readPullRequest` reports it, is still the one the bot-applier opened it against; and the head of that branch, read through the code host port's `readBranchHead` just before the merge, is still the verdict's base SHA, because the patch was checked and tested on that base and a merge on another one is a mismatch (PLOW-RECONCILE). When the base branch moved, a person merges; whether plow may do more is OQ-51 in [FEAT-0's intent](../../intent.md).
+- plow SHALL merge only when all of these hold: the task has a test or a check command; verify passed; plumb's verdict meets the profile's level, as the next rule says; plow merge is not paused for the team (PLOW-RECONCILE); every changed file is on the profile's allowed paths; the change is within the size cap; the review the pull request's head needs is completed or was skipped, and every review thread is in order, both as PLOW-RECONCILE judges them after a merge; the pull request's base branch, as `readPullRequest` reports it, is still the one the bot-applier opened it against; and the head of that branch, read through the code host port's `readBranchHead` just before the merge, is the base SHA the patch was last checked and tested on, the verdict's or that of a recheck that passed, because a merge on another one is a mismatch (PLOW-RECONCILE). When the base branch moved, plow merges only after a recheck on its new head passed (PLOW-RECHECK), and otherwise a person merges.
+- plumb's verdict SHALL meet the profile's level only when all of these hold: plumb completed its review of the pull request's head; its "uncertain" flag is not set for that head; and no finding plumb returned for the pull request is more severe than the profile allows. The profile names the highest severity it allows, `low`, `medium`, `high` or `critical`, within the company's bounds; by default it allows none, so any finding leaves the merge to a person.
+- plow SHALL count for this every finding of every review of the pull request the journal holds, on its earlier heads too and those plumb could not place on a line, because plumb returns a finding once and never repeats it for a later head: a new commit SHALL NOT clear a finding, and plow SHALL never take a finding as fixed because a later review does not name it.
+- A finding SHALL stop counting only when it is closed, by a person or, where the config allows it, by plumb's answer on the fix. A person closes it who has at least `write` permission and is neither a requester of the task nor a bot: by resolving its review thread, whose text is unchanged, as the code host port's `readThread` reads it just before the merge, or with `/plow wontfix`. A thread that was opened again, or whose resolver the host cannot name, closes nothing (PLOW-CAPABILITIES).
+- plumb's answer SHALL close a finding only when plumb's completed review of the pull request's current head answers `fixed` for it, and the finding is no more severe than the config lets plumb close. Any other answer closes nothing, and neither does a `fixed` that only the result for an earlier head holds.
+- How severe a finding plumb may close SHALL be a setting of its own: none, `low`, `medium`, `high` or `critical`, and by default none, so that only a person closes a finding. A team sets it in its namespace layer, a project in its repository layer, and a profile may set its own; the most specific layer that sets it wins. The company MAY bound it as it bounds other settings, and while it sets no bound, each team decides for itself (PLOW-CONFIG-EXPLAIN). plow SHALL read it at the task's config SHA, so that no patch changes the setting it is judged by.
+- The journal SHALL name for each closed finding the person, or plumb's review, that closed it. A finding plumb closed SHALL change no other condition: the merge still needs a person's approval of that head.
+- The threads of plumb's findings SHALL be judged by this rule alone, so that a finding the profile allows may stay open; the rule that every review thread is in order covers the threads of deep reviews and of people.
 - plow SHALL NOT merge when a person pushed to the head branch, or when none of the people who asked for the task may merge to the base branch themselves, as the code host port's `readPermission` tells, an answer the adapter cannot give counting as no, and a person who only provided an artifact of the task not counting here: the bot never does what the person who asked could not ([the single writer decision](../../../../architecture/adrs/0012-single-writer.md)).
 - Before merging, plow SHALL read the repository's approval policy through the code host port's `readApprovalPolicy`, and the pull request's approvals with who gave each through the code host port's `readPullRequest`, and SHALL refuse when it cannot read them, when approvals are missing, or when a requester of the task, a bot or a service approved.
 - plow's own floor of approvals SHALL hold whatever the host enforces: at least the approvals the approval policy requires, and never fewer than one, each from a person who is neither a requester of the task, which a person who provided an artifact of it counts as (PLOW-PROVIDE), nor a bot, who holds at least `write` permission in the repository as `readPermission` reads it, and whose approval the code host reports as given at the expected head; an approval whose approver's permission or head the adapter cannot read SHALL count as none.
@@ -689,6 +792,36 @@ A person merges by default; a team may hand merging to plow, under stricter cond
 - **Then** plow asks the code host to merge at the expected head, the SHA of the commit the bot-applier made from the verdict
 - **And** plow answers 200 with the outcome merged
 
+#### Scenario: A finding leaves the merge to a person
+- **Given** a profile with plow merge on that names no allowed severity, and a pull request that meets every other merge condition
+- **And** plumb returned one finding of severity `low` for an earlier head of it, whose review thread nobody resolved, and none for its current head
+- **When** the driver asks for the merge step run
+- **Then** plow answers 409 with the code precondition_failed, naming the finding, and starts no step run
+- **And** the pull request stays for a person to merge
+
+#### Scenario: A person who checked the fix closes the finding
+- **Given** a profile with plow merge on that names no allowed severity, and a pull request that meets every other merge condition, for which plumb returned one finding on an earlier head
+- **When** the task's requester resolves the finding's thread and the driver asks for the merge step run
+- **Then** plow answers 409 with the code precondition_failed, naming the finding
+- **And** when the thread is open again, and a person with write permission who did not request the task resolves it, the driver's next request starts the merge step run
+
+#### Scenario: By default plumb's answer alone closes nothing
+- **Given** a config with plow merge on that does not set which findings plumb may close, and a pull request that meets every other merge condition, with one open finding of severity `low`
+- **When** plumb's review of the head answers `fixed` for it and the driver asks for the merge step run
+- **Then** plow answers 409 with the code precondition_failed, naming the finding
+
+#### Scenario: A project lets plumb close findings up to medium
+- **Given** a repository layer that lets plumb close findings up to `medium`, in a team whose namespace layer sets none, and a company that sets no bound
+- **And** a pull request that meets every other merge condition, with one finding of severity `medium` and one of severity `high`, each answered `fixed` in plumb's review of the head
+- **When** the driver asks for the merge step run
+- **Then** plow answers 409 with the code precondition_failed, naming only the `high` finding
+- **And** once a person with write permission who did not request the task resolves that finding's thread, the driver's next request starts the merge step run
+
+#### Scenario: A profile that allows low findings lets plow merge
+- **Given** a profile with plow merge on that allows findings up to `low`, and a pull request that meets every other merge condition, for which plumb returned one finding of severity `low` whose review thread is still open
+- **When** the driver asks for the merge step run, and that run calls mergeTask
+- **Then** plow answers 200 with the outcome merged
+
 #### Scenario: The person who brought the code cannot approve its merge
 - **Given** a profile with plow merge on, and a task one person requested and another person provided the code of
 - **When** the second person is the only approver of the pull request and the merge step run calls mergeTask
@@ -708,9 +841,10 @@ A person merges by default; a team may hand merging to plow, under stricter cond
   | the team's trusted repository fails its hardening check at the commit the step run runs, or the check cannot be done | 403 | not_permitted |
   | the task has no test and no check command | 409 | precondition_failed |
   | a changed file is outside the allowed paths | 409 | precondition_failed |
-  | the head of the base branch is no longer the verdict's base SHA, or cannot be read | 409 | precondition_failed |
+  | the head of the base branch is neither the verdict's base SHA nor that of a recheck that passed, or cannot be read | 409 | precondition_failed |
   | the pull request's base branch is no longer the one the bot-applier opened it against, or cannot be read | 409 | precondition_failed |
-  | plumb's verdict does not meet the profile's level, or cannot be compared with it | 409 | precondition_failed |
+  | plumb did not complete its review of the head, its "uncertain" flag is set, an open finding is more severe than the profile allows, or any of these cannot be read | 409 | precondition_failed |
+  | plow merge is paused for the team after a mismatch | 409 | precondition_failed |
   | the review the head needs is not completed and was not skipped, or a review thread is not in order | 409 | precondition_failed |
   | the approvals of the pull request cannot be read | 409 | precondition_failed |
   | the code host refuses because the head is not the verdict's commit | 409 | precondition_failed |
@@ -720,23 +854,98 @@ A person merges by default; a team may hand merging to plow, under stricter cond
 - **Then** plow refuses each call with the status and code its row names
 - **And** nothing is merged
 
+### Requirement: A verified patch is checked and tested again when its base branch moved
+Requirement-ID: PLOW-RECHECK
+Operations: requestStepRun, claimRun, validateAttempt, getAttempt
+
+In a busy repository the base branch moves while a pull request waits for its approval. A recheck
+shows that the patch still holds on the newer base, without touching the pull request. See
+[the recheck decision](../../adrs/0013-recheck-on-the-moved-base.md).
+
+- A recheck SHALL be a second validate and a second verify, on the current head of the base branch, of the unchanged patch of the attempt whose commit is the pull request's head. Where that head also holds commits the bot-applier made from earlier attempts of the task, such as its tests, both halves SHALL take the patches of those attempts first, in the order they were pushed, so that what is tested is everything the merge brings in. A recheck SHALL write no commit: the agent branch, the pull request's head, its approvals, its review threads and plumb's review of that head SHALL stay as they are.
+- Only a driver SHALL start a recheck, by asking requestStepRun for the step `validate` and, once that passed, for the step `verify`; the sweep SHALL start none. plow SHALL take such a request as a recheck only when all of these hold: the profile has plow merge on or in shadow mode; the pull request is open and its head is the attempt's commit; a verify run passed for the attempt; and the head of the base branch, as the code host port's `readBranchHead` gives it, is neither the base SHA of the attempt's verdict nor that of a recheck that passed or failed. Any other request SHALL be answered as PLOW-STEP-RUNS says for a step that has a result.
+- The core itself SHALL read the new base SHA, and SHALL take it only when `protectedHead` shows that it is on the protected base branch; no caller names it.
+- plow SHALL start no recheck while another condition of PLOW-MERGE does not hold, such as a missing approval or an open finding, or while the team's daily ceiling does not cover its model patch check, which is charged as that of the first validation. It SHALL refuse the request with 409 and the code precondition_failed, naming what is missing, and such a refusal SHALL NOT make the task wait.
+- The validate half SHALL take each patch from where PLOW-VALIDATE took it, SHALL compare it with the digest in that patch's own verdict, and SHALL run every check of PLOW-VALIDATE with the new base SHA in place of the old one. A patch the CI no longer holds SHALL refuse the request with 409 and the code precondition_failed, and a person merges. When every check passes, the signer SHALL sign a second verdict, marked as a recheck's and bound to the new base SHA, to the attempt's patch digest and to the digests of the earlier patches. The bot-applier SHALL never push on that verdict (PLOW-ARCH-VERDICT-BEFORE-PUSH).
+- The verify half SHALL be a verify run as PLOW-VERIFY describes it, with other files: the core gives the run's first part the files of the target repository at the new base SHA and the patches, and that part applies them in their order before it hands the tree on as data. The core SHALL record the result for the attempt's patch digest and that base SHA.
+- A recheck SHALL change only the tree the patch is checked and tested on. The task's config SHA, its profile and its spec stay pinned (PLOW-INTAKE), under the company's current bounds.
+- A recheck SHALL pass only when both halves passed on the same base SHA. mergeTask then merges on that base and on no other (PLOW-MERGE). Both step runs SHALL count as runs of the attempt for the run proof that plow merge needs.
+- When a half refuses the patch, or its tests fail, plow SHALL leave the attempt's first verdict, its verification and its state as they are, and SHALL make no task wait: validateAttempt answers 422 as ever, with waitingForPerson false. The bot-applier SHALL write a comment on the pull request that names the new base SHA and the check or the tests that failed, and a person decides. plow SHALL NOT repeat that recheck on the same base SHA.
+- A half that ended without a result, or whose only refusal is that the model patch check gave no verdict, MAY be asked for again on the same base SHA, and SHALL count as one more recheck. plow SHALL make no more than three rechecks for one head of a pull request, a number a profile may change within the company's bounds; after them a person merges.
+- getAttempt SHALL return each recheck of the attempt with its base SHA, its verdict and its verification.
+
+#### Scenario: A moved base is rechecked and the approval stays
+- **Given** a profile with plow merge on, and a verified attempt whose pull request meets every merge condition but one: another merge moved the base branch
+- **When** the driver asks for the step `validate` and then for the step `verify`, and both pass on the new head of the base branch
+- **Then** getAttempt shows a recheck with the new base SHA, a second signed verdict for the same patch digest and the verification passed
+- **And** the pull request has the same head and the same approvals, and the merge step run the driver asks for next answers 200 with the outcome merged
+
+#### Scenario: The tests fail on the new base
+- **Given** a verified attempt whose patch calls a function that a later merge into the base branch removed
+- **When** the recheck's verify run leaves the outcome failed
+- **Then** the attempt stays verified on its first base, and the recheck shows the verification failed
+- **And** the bot-applier comments on the pull request with the new base SHA and the failed tests, and the merge step answers 409 with the code precondition_failed
+
+#### Scenario: The patch does not apply on the new base
+- **Given** a verified attempt whose patch changes lines that a later merge into the base branch changed too
+- **When** the recheck's validate step run calls validateAttempt
+- **Then** plow answers 422 with the code patch_refused and waitingForPerson false, naming `git apply --check`
+- **And** nothing is signed, and the task waits for nobody
+
+#### Scenario: A recheck takes the tests and the code together
+- **Given** a verified code attempt whose pull request's head also holds the commit of the task's tests attempt, and a base branch that moved
+- **When** the recheck's verify run claims its inputs
+- **Then** plow answers 200 with the files at the new base SHA and two patches, the tests first
+- **And** the second verdict names the digests of both
+
+#### Scenario: The base moves again during a recheck
+- **Given** a recheck that passed, and a base branch that moved again after it
+- **When** the driver asks for the merge step run
+- **Then** plow answers 409 with the code precondition_failed, naming the base branch
+- **And** the driver may ask for another recheck, as long as the pull request's head has had fewer than three
+
+#### Scenario: A team without plow merge gets no recheck
+- **Given** a verified attempt of a profile with plow merge off, whose base branch moved
+- **When** the driver asks for the step `validate` again
+- **Then** plow answers 202 with the step run that signed the first verdict, and starts none
+
+#### Scenario: Rechecks that plow refuses
+- **Given** a profile with plow merge on, and a verified attempt whose base branch moved
+- **When** the driver asks for the step `validate` in each case below
+
+  | Case | Status | Code |
+  |---|---|---|
+  | the pull request lacks an approval that plow merge needs | 409 | precondition_failed |
+  | an open finding is more severe than the profile allows | 409 | precondition_failed |
+  | the team's daily ceiling does not cover the model patch check | 409 | precondition_failed |
+  | the head of the base branch cannot be read, or is not shown to be protected | 409 | precondition_failed |
+  | the pull request's head has had three rechecks | 409 | precondition_failed |
+  | the CI no longer holds the run artifact a patch came from | 409 | precondition_failed |
+
+- **Then** plow refuses each call with the status and code its row names
+- **And** no step run is started
+
 ### Requirement: Every merge is reconciled with the record
 Requirement-ID: PLOW-RECONCILE
 Operations: reconcileMerge
 
 Status checks and threads can be bypassed on a code host, so plow checks every merge after the fact.
 
-- plow SHALL compare every merge into a target repository with its record: who merged; for a merge by the bot, the head at merge against the commit the bot-applier made from the verdict, the base branch it went into against the one the bot-applier opened the pull request against, and the verdict's base SHA against the base branch head before the merge; for a merge of a task's pull request, whether its verify passed, or a person recorded the verification where the repository has no runnable tests (PLOW-VERIFY), since a draft holds nothing back (PLOW-CAPABILITIES); whether the pull request was on hold for the security owner after a probe (PLOW-ATTEMPT-STATES); the approvers against the task's requesters, the people who provided an artifact of it included (PLOW-PROVIDE), and bots; the review threads; and the profile at the task's config SHA under the company's current bounds.
+- plow SHALL compare every merge into a target repository with its record: who merged; for a merge by the bot, the head at merge against the commit the bot-applier made from the verdict, the base branch it went into against the one the bot-applier opened the pull request against, and the base SHA mergeTask merged on, the verdict's or that of a recheck that passed, against the base branch head before the merge; for a merge of a task's pull request, whether its verify passed, or a person recorded the verification where the repository has no runnable tests (PLOW-VERIFY), since a draft holds nothing back (PLOW-CAPABILITIES); whether the pull request was on hold for the security owner after a probe (PLOW-ATTEMPT-STATES); the approvers against the task's requesters, the people who provided an artifact of it included (PLOW-PROVIDE), and bots; the review threads; and the profile at the task's config SHA under the company's current bounds.
 - plow SHALL read the merged head, the approvals and the threads from the code host itself, through the code host port's `readMergeRecord` (PLOW-PORT-CODE-HOST), never from the caller or from an event.
 - Before it compares a merge of a task's pull request, plow SHALL record the end of every attempt and the result of every verify run of that task that has ended, as getAttempt would (PLOW-ATTEMPT-STATES, PLOW-VERIFY).
-- On any mismatch, plow SHALL record it in the journal, mark the task, unless it was stopped or waits with the kind `probe`, which only the security owner releases (PLOW-TASK-STATES), as waiting for a person with the kind `reconcile_mismatch`, have the bot-applier mark the pull request with the `needs-human` [marker](../../glossary/marker.md) and open an issue that names the mismatch, or write the mismatch into a comment on the pull request where no tracker is configured (PLOW-PORT-TRACKER), and pause plow merge for the team until a person resolves it.
+- On any mismatch, plow SHALL record it in the journal, mark the task, unless it was stopped or waits with the kind `probe`, which only the security owner releases (PLOW-TASK-STATES), as waiting for a person with the kind `reconcile_mismatch`, have the bot-applier mark the pull request with the `needs-human` [marker](../../glossary/marker.md) and open an issue that names the mismatch, or write the mismatch into a comment on the pull request where no tracker is configured (PLOW-PORT-TRACKER), and pause plow merge for the team.
+- Only `/plow merge resume` from the security owner the config names SHALL lift that pause (PLOW-COMMANDS), because a mismatch can mean that the bot's own account was misused; a config that names no security owner leaves it paused. Until then plow SHALL refuse every mergeTask of the team, and people merge as before. The command SHALL cover the mismatches recorded before it was written, and the journal SHALL name each of them beside it; a mismatch recorded later SHALL keep plow merge paused.
 - A mismatch of the merge itself, which is who merged, the head, the base branch or the base SHA of a merge by the bot, an approver who requested the task or is not a person, the bot-applier's own account on any pull request included, or a merge of a pull request on hold for the security owner, SHALL also have the bot-applier open a revert pull request of the merge. plow SHALL never merge a revert pull request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-pull-request-a-person-merges.md).
 - Who merged SHALL be a mismatch of the merge itself in each of these cases, whether or not the code host enforces approvals (PLOW-CAPABILITIES):
   - the bot-applier merged, and the journal holds no mergeTask that merged that pull request, nor one that, with every merge condition met, asked the host to merge it at the merged head and got an unclear answer;
   - a bot or a service other than the bot-applier merged a task's pull request or a revert pull request, an actor the code host cannot name, or whose kind it cannot read, counting as a bot;
-  - a requester of the task, a person who provided an artifact of it included (PLOW-PROVIDE), merged its pull request, and no person with at least `write` permission who is not a requester had approved it.
+  - a requester of the task, a person who provided an artifact of it included (PLOW-PROVIDE), merged its pull request, and no person with at least `write` permission who is not a requester had approved it, unless the company let the requesters of that team merge their own tasks, as the rule below says.
 
-  A person with at least `write` permission who is not a requester accepts the change by merging it, so their merge needs no approval here. Whether it should, and what a team of one person does, is OQ-52 in [FEAT-0's intent](../../intent.md).
+  A person with at least `write` permission who is not a requester accepts the change by merging it, so their merge needs no approval here. Whether it should is still open in OQ-52 in [FEAT-0's intent](../../intent.md).
+- The config's company layer MAY name teams whose requesters may merge their own task's pull request with no approval, such as a team of one person; by default it names none. No other layer SHALL name one, so that no team gives itself this exception (PLOW-CONFIG-EXPLAIN), and plow SHALL read it from the company layer as it stands when it reconciles the merge. plow SHALL record such a merge, in the journal and in the reconciliation, as accepted by its own requester.
+- In a team the company named so, a requester MAY also resolve a review thread of their own task's pull request, which then counts as resolved here, and drop a finding with `/plow wontfix` (PLOW-COMMANDS); the journal SHALL name them as a requester of the task each time. The exception SHALL reach nothing else: a requester still may not skip a review, ask for a third or later deep review or record a verification, and an approval by a requester is still a mismatch. The conditions of PLOW-MERGE SHALL be judged as for any team, so that there a thread or a finding a requester closed still counts as open.
+- The review thread of a finding of plumb's own review SHALL count only for plow merge (PLOW-MERGE). A person who merges over an open one makes no mismatch by that, because plumb's review is advisory; the threads this requirement judges are those of deep reviews and of people. Whether a severe finding should hold a person's merge too is OQ-55 in [FEAT-0's intent](../../intent.md).
 - A mismatch of the review SHALL NOT open a revert pull request; a person decides whether the merge is reverted. A mismatch of the review is a merge whose review was needed, by the same rule as on its head, without a completed review of that SHA or of the same diff (where the review level called for a deep review, a review is completed only once that deep review has ended with its report) and without `/plow review skip` from a person with write permission who did not request the task; a review thread that is not in order, which a thread whose resolver the code host cannot name always is (PLOW-CAPABILITIES); or a merge made before plow's review decision. For it, plow SHALL alert the security owner, and SHALL have a deep review of the merged code run if none ran, outside the pull request's limit of deep reviews and charged to the team's budget, and the next day when the team's daily ceiling holds it back; its findings SHALL go into the issue.
 - A merge of a task's pull request whose verify failed or never ran, and whose verification no person recorded, SHALL be a mismatch of verify. It SHALL open no revert pull request: the issue names it, and a person decides.
 - A pull request that a person named at provideArtifact for the tests or the code stage SHALL count here as a pull request of that task, beside the one the bot-applier opened. plow SHALL compare a merge of it with the task's requesters, its review, its hold after a probe and the verify of the attempt it was provided for, and SHALL never take it as a merge that belongs to no task.
@@ -754,6 +963,24 @@ Status checks and threads can be bypassed on a code host, so plow checks every m
 - **When** the task's requester merges it, and the driver calls reconcileMerge for that merge
 - **Then** plow answers 200 with the outcome mismatch, naming who merged
 - **And** the bot-applier opens a revert pull request, which plow does not merge
+
+#### Scenario: A team the company named merges its own tasks
+- **Given** a team of one person that the config's company layer names as one whose requesters may merge their own tasks
+- **And** a pull request of a task of that team whose verify passed, whose needed review is completed, and which has no review thread and no approval
+- **When** the task's requester merges it, and the driver calls reconcileMerge for that merge
+- **Then** plow answers 200 with the outcome match, and the reconciliation says that the requester accepted their own change
+- **And** no revert pull request is opened
+
+#### Scenario: A requester of a named team resolves a review thread
+- **Given** a team of one person that the config's company layer names as one whose requesters may merge their own tasks
+- **And** a pull request of a task of that team whose needed review is completed, and whose one review thread the task's requester resolved
+- **When** the requester merges it after verify passed, and the driver calls reconcileMerge for that merge
+- **Then** plow answers 200 with the outcome match, and the journal names the requester as the one who resolved the thread
+
+#### Scenario: A team cannot name itself
+- **Given** a repository config that lets the requesters of its team merge their own tasks, and a company layer that does not name the team
+- **When** the task's requester merges its pull request with no approval, and the driver calls reconcileMerge for that merge
+- **Then** plow answers 200 with the outcome mismatch, naming who merged
 
 #### Scenario: A person's own pull request merged before verify is a mismatch
 - **Given** a pull request a person provided for the code stage of a task, whose attempt's verify has not run
@@ -827,13 +1054,16 @@ People answer plow between attempts; they never approve what an agent does insid
   | `/plow stop` | stops the task for good and revokes the key of an attempt that is running | a person with write permission |
   | `/plow review deep` | starts a deep review, the third and later on a pull request included | a person with write permission; a third or later, only one who did not request the task |
   | `/plow review skip` | lifts the review escalation | a person with write permission who did not request the task |
+  | `/plow merge resume` | lifts the pause of plow merge for the team after a reconcile mismatch (PLOW-RECONCILE); it releases no task | the security owner the config names, and nobody else |
   | `/plow fix` | asks for the fix of the review findings on the current head now, without waiting for the quiet time the config sets | a person with write permission |
-  | `/plow wontfix` | marks a review finding as one that will not be fixed; free text in a thread never does | a person with write permission who did not request the task |
+  | `/plow wontfix` | marks a review finding as one that will not be fixed; free text in a thread never does | a person with write permission who did not request the task; in a team the company lets merge its own tasks, a requester too (PLOW-RECONCILE) |
 
   How review findings are grouped and answered by a fix attempt is out of this feature's scope; these two commands fix only who may use them.
 
 - plow SHALL apply a command only when its author has the right that command needs, as the code host reports the comment's author and the author's permission level in the repository, never as the caller or the comment's text says (PLOW-PORT-CODE-HOST); an author whose permission the code host port cannot read has none. One policy SHALL decide a person's right for a command and for the matching call of the steps API.
-- plow SHALL also take `/plow budget +N`, `/plow retry`, `/plow approve <hash>` and `/plow stop` from a person's own postCommand call with their token (the `personToken` scheme), which gives the command as text, with the answer to the wait when there is one and an idempotency key, instead of a comment, so that a task with no pull request and no issue on the code host can be answered on every host and without the daemon. The person is the code host actor the token maps to (PLOW-PORT-CODE-HOST), and the right is the same as for a comment. plow SHALL refuse with 403 and the code not_permitted a command given as text by any other caller.
+- plow SHALL also take `/plow budget +N`, `/plow retry`, `/plow approve <hash>`, `/plow stop` and `/plow merge resume` from a person's own postCommand call with their token (the `personToken` scheme), which gives the command as text, with the answer to the wait when there is one and an idempotency key, instead of a comment, so that a task with no pull request and no issue on the code host can be answered on every host and without the daemon. The person is the code host actor the token maps to (PLOW-PORT-CODE-HOST), and the right is the same as for a comment. plow SHALL refuse with 403 and the code not_permitted a command given as text by any other caller.
+- `/plow start <change>` is no command on a task, because there is none yet: the driver names the comment to intakeTask, which checks its author (PLOW-INTAKE).
+- `/plow merge resume` SHALL act on the team of the task it is given on, whatever state that task is in, because a merge that did not match may belong to no task.
 - plow SHALL ignore commands in text written by an actor the code host does not report as a person, by the model or by a person without permission in the repository.
 - plow SHALL apply no command from a comment that the code host port's `readComment` reports as edited, because someone other than its author may have edited it; an author who changes a command writes a new comment.
 - plow SHALL record every command it applies in the journal, with its author; every skip of a review escalation and every third or later deep review included.
@@ -884,6 +1114,12 @@ People answer plow between attempts; they never approve what an agent does insid
 - **Then** plow answers 403 with the code not_permitted
 - **And** the pull request stays on hold for the security owner
 
+#### Scenario: Only the security owner lifts the pause of plow merge
+- **Given** a team whose plow merge is paused after a reconcile mismatch
+- **When** the team lead comments `/plow merge resume` on a task's pull request
+- **Then** plow answers 403 with the code not_permitted and plow merge stays paused for the team
+- **And** when the security owner the config names comments it, plow answers 200 with the outcome applied, plow merge is no longer paused, and the journal names who lifted the pause and the mismatches it covers
+
 #### Scenario: Commands that plow refuses
 - **Given** a task that is open
 - **When** the driver calls postCommand in each case below
@@ -896,6 +1132,7 @@ People answer plow between attempts; they never approve what an agent does insid
   | the comment asks to let the agent reach a new network host | 403 | not_permitted |
   | a person without a lead's right raises the budget above the team's threshold | 403 | not_permitted |
   | `/plow retry` while an attempt of the task is running | 409 | precondition_failed |
+  | `/plow merge resume` from the security owner while plow merge is not paused for the team | 409 | precondition_failed |
 
 - **Then** plow refuses each call with the status and code its row names
 - **And** the task is unchanged
@@ -912,11 +1149,13 @@ Teams work differently, so the config comes in layers, and anyone can see which 
 - The invariants SHALL show as fixed in code, with no layer able to change them.
 - A feature whose capability the platform adapter lacks, or cannot confirm for the repository, SHALL show as off from the invariant layer, naming the capability (PLOW-CAPABILITIES).
 - plow SHALL refuse to explain a config it cannot read at that SHA, rather than show a partial one.
+- Explaining a config SHALL change nothing and SHALL add nothing to the journal (PLOW-STEPS-CLI).
 
 #### Scenario: Each value names its layer
 - **Given** a company bound for the budget ceiling, a namespace that sets the spec source, and a repository profile that sets the harness
 - **When** a person calls explainConfig for that repository
 - **Then** plow answers 200 with each value and the layer it came from: company, namespace or profile
+- **And** the journal is unchanged by the read
 
 #### Scenario: A looser team value loses to the company bound
 - **Given** a company that does not allow plow merge, and a repository config that turns it on
@@ -1052,8 +1291,9 @@ The code host is where plow writes and where every fact it re-reads lives, so ea
   | `readPullRequest` | the head and base commits, the base branch, the head's repository, state, draft and author, who pushed each of its commits, or that the host cannot tell, and the approvals given so far, each with its approver's stable id and the head it was given at, or that the head is unknown | the head's repository is reported, so that a pull request from a fork is visible; who pushed a commit comes from the host's own record, never from the commit's author or committer field; each approver is read from the host, never from the caller or an event, and an approval whose approver the adapter cannot read counts as given by a bot; an approval counts as given at the current head only where the host reports its commit or discards approvals when a commit is pushed |
   | `mergeAtHead` | a merge only at the expected head: merged with its commit, or refused because the head moved or the host's policy refused | the host refuses when the head moved, because it compares the head itself, or a value of the pull request that its documentation says changes with every new head; where the host merges later, the adapter waits and reads the merged head back, and an unclear answer counts as not merged; no auto-merge is used, and where the base branch has a merge queue the call would use, the adapter refuses and a person merges |
   | `readMergeRecord` | who merged, the merged head, the base branch and its head before the merge, the approvals with their actors, and the threads | it is read from the host after the merge |
+  | `lastMergeOf` | for files and a commit on a protected branch: the pull request whose merge last changed one of them up to that commit, the commit that merge made, when, and who merged; or that the last change came with no pull request, or that the host cannot tell | who merged comes from the host's own record of the merge, never from a commit's author or committer field |
   | `readApprovalPolicy` | the approvals required, whether the author's and committers' approvals are excluded, code owners, and whether the host enforces the policy | `enforced` is true only when the host really blocks a merge that lacks the approvals |
-  | `postComment`, `postThread` | a comment or thread reference | every text passes the adapter's sanitizer first, with that host's list of active markup; the one piece of active markup plow writes on purpose, the mention of the person a waiting task asks (PLOW-WAITING), the adapter adds after the sanitizer has run, by that person's stable id |
+  | `postComment`, `postThread` | a comment or thread reference; `postThread` also adds a reply to a thread plow opened | every text passes the adapter's sanitizer first, with that host's list of active markup; the one piece of active markup plow writes on purpose, the mention of the person a waiting task asks (PLOW-WAITING), the adapter adds after the sanitizer has run, by that person's stable id |
   | `readComment`, `listCommentsSince` | a comment's author, body, kind and whether it was edited, for `/plow` commands | the author comes from the host, an edit is visible, and comments of different kinds never share an id space |
   | `readThread` | whether a thread is resolved, by whom, and whether its text is unchanged | who resolved it, or the capability is declared missing |
   | `setMarker`, `clearMarker` | a [marker](../../glossary/marker.md) set or cleared on a pull request or an issue | the adapter renders the marker; the core keeps at most one marker of each kind |
@@ -1245,7 +1485,7 @@ The optional daemon reacts to the code host and the CI, which may deliver an eve
 - The daemon SHALL accept a webhook only when the event intake of the platform adapter that the delivery's path names authenticates the delivery over its raw body, in the strongest scheme the host offers, and SHALL refuse a delivery from a webhook that has no secret. Where the host signs the delivery's timestamp, the daemon SHALL also refuse a timestamp outside the window the config sets (PLOW-EVENT-INTAKE).
 - The daemon SHALL store each delivery by its delivery id, as the event intake gives it, before handling it, and SHALL handle each id once.
 - An event caused by the bot-applier's own write, as its action journal shows, SHALL NOT start a new run.
-- As a driver, the daemon SHALL call the same steps a team's CI would: reconcileMerge for a merged pull request, postCommand for a comment, sweepRepository for a plow marker, whose setter the sweep reads from the code host (PLOW-SWEEP), and, when the profile's order says so, createAttempt with the reason fix_ci for a failed CI run of a task's pull request. It SHALL take each event only as a pointer, and each step SHALL read its facts from the host (PLOW-EVENT-INTAKE).
+- As a driver, the daemon SHALL call the same steps a team's CI would: reconcileMerge for a merged pull request, postCommand for a comment, or intakeTask for a comment `/plow start <change>`, sweepRepository for a plow marker, whose setter the sweep reads from the code host (PLOW-SWEEP), and, when the profile's order says so, createAttempt with the reason fix_ci for a failed CI run of a task's pull request. It SHALL take each event only as a pointer, and each step SHALL read its facts from the host (PLOW-EVENT-INTAKE).
 - Because no host guarantees delivery, the daemon SHALL also call the [sweep](../../glossary/sweep.md) of each repository on a schedule, which reconciles through the code host port and reports a webhook the host turned off. Without the daemon, a scheduled call of the sweep SHALL do the same.
 
 #### Scenario: A signed merge event is handled
@@ -1286,7 +1526,7 @@ catches up. See [the sweep decision](../../adrs/0011-scheduled-sweep-stands-in-f
 - The sweep SHALL record the end of every attempt of the repository's tasks whose CI job has ended or whose start is lost, and the result of every verify run of theirs that has ended, as getAttempt would (PLOW-ATTEMPT-STATES).
 - The sweep SHALL ask the core for the verify step run of each applied attempt of the repository's tasks whose verify has not run, as requestStepRun would, on every CI on which a step run can start, so that a team without the daemon gets its verify results (PLOW-STEP-RUNS).
 - The sweep SHALL apply every `/plow` command and every plow marker that people wrote or set on the repository's tasks since the last sweep, as postCommand would, checking each author's right through the code host port; a marker whose setter the host cannot name SHALL count for nothing (PLOW-CAPABILITIES).
-- The sweep SHALL send the reminders and escalations that are due, SHALL stop each task whose deadline has passed, with a report, and SHALL start each deep review held over until what held it back has passed, such as the team's daily ceiling once the next day has begun (PLOW-REVIEW, PLOW-RECONCILE).
+- The sweep SHALL send the reminders and escalations that are due, SHALL stop each task whose deadline has passed, with a report, SHALL look for free places and call the tasks first in line, of every team (PLOW-CAPACITY), and SHALL start each deep review held over until what held it back has passed, such as the team's daily ceiling once the next day has begun (PLOW-REVIEW, PLOW-RECONCILE).
 - The sweep SHALL read again the units of each open task through its adapter, and SHALL make a task whose units left the source without a merged pull request wait for a person with the kind `orphan`; units that left after their pull request was merged are done.
 - The sweep SHALL report the repository's webhook as the event intake's `webhookHealth` gives it: off when the host turned it off, and a state it cannot read as unknown, never as on (PLOW-EVENT-INTAKE).
 - The sweep SHALL read the bot's posture in the repository again (PLOW-PORT-CODE-HOST), and SHALL run the hardening check of each attempts repository of the repository's team again, revoking the open attempts of one that fails (PLOW-PORT-CI).
@@ -1371,7 +1611,7 @@ Hosts differ exactly where plow's guarantees sit, so a gap shows as a refusal th
   | `merge_at_head` | the code host adapter | the host refuses a merge when the head moved, as PLOW-PORT-CODE-HOST has `mergeAtHead` prove it | plow merge is off; a person merges, and the reconciler still checks the merge |
   | `approvals_enforced` | the code host adapter | the host blocks a merge that lacks the approvals its policy requires, as read for each repository | plow merge is off for that repository |
   | `label_history` | the code host adapter | pull requests carry labels, and the host records who set or cleared each one | label input is off: markers show as a pinned comment and a status, no label is taken as input, and `/plow` comments take its place |
-  | `thread_resolver` | the code host adapter | the host says who resolved a thread | a thread whose resolver the host cannot name counts as not in order, a reconcile mismatch; an adapter's own feature may add a command for it |
+  | `thread_resolver` | the code host adapter | the host says who resolved a thread | a thread whose resolver the host cannot name counts as not in order, a reconcile mismatch; the thread of one of plumb's findings closes nothing there, so that the finding is closed only by a person's `/plow wontfix` or, where the config allows it, by plumb's answer on the fix (PLOW-MERGE); an adapter's own feature may add a command for it |
   | `markup_sanitizer` | the code host adapter, and the tracker adapter for what it writes to its tracker | a written list of the host's active markup, which the sanitizer neutralizes | the adapter writes templated text only, never text an agent wrote |
   | `tracker` | the installation's config (an adapter is configured for the tracker port, PLOW-PORTS) | an issue tracker is configured (PLOW-PORT-TRACKER) | the issue spec source is off, and mismatches go into a pull request comment with a marker |
   | `delivery_auth` | the event intake of the adapter whose host sends the delivery | the host authenticates its webhook deliveries | the daemon takes no webhook from the host, and the sweep runs alone |
@@ -1503,8 +1743,8 @@ A team's CI could edit the job that reports on its own code, so plow takes these
 - The core SHALL hand a step ticket only to the run it was issued for, over the run's own connection to the core, and never through the CI's variables, run parameters, inputs or logs, which people and other jobs can read.
 - Any driver the repository's steps accept, that is the repository's own CI (PLOW-CI-CALLERS), or a machine identity or the daemon the config allows for the repository, MAY ask the core to start a step run through requestStepRun; a person's token SHALL be refused with 403 and the code not_permitted. The scheduled sweep asks only for the verify run of an applied attempt (PLOW-SWEEP), so a sweep never causes a push or a merge. The same steps SHALL work with and without the daemon (PLOW-ARCH-DRIVER).
 - Before it starts a step run, the core SHALL check the step's own preconditions as far as they can be checked then, and SHALL refuse the request with the status and the code the step would give, so that no run starts in vain; the step SHALL check them again when the run calls it.
-- requestStepRun SHALL be idempotent per attempt and step. A repeated request SHALL return the same step run and start no second one while `readRun` shows that run queued or running and its ticket, once handed out, has not expired unspent, or once the step has a recorded result: a verdict or a refusal of the patch, a pull request, a verify result, or a merge. A refusal for a precondition, and a merge that shadow mode only recorded, are no such result. Nor is a refusal whose only cause is that the model patch check gave no verdict, once a person has answered that wait with `/plow retry`: a new request then starts a new validate run, which makes every check again. Once the run ended without a result, was executed again, or its ticket expired unspent, the core SHALL void it, and a new request SHALL start a new run.
-- plow SHALL record in the journal, for every step, its caller: a CI run with its run proof and who asked for it, a team's CI run, an attempt with its ticket, a machine identity, the daemon, or a person as the code host actor their token (the `personToken` scheme) maps to (PLOW-STEPS-CLI).
+- requestStepRun SHALL be idempotent per attempt and step, and for a recheck per base SHA as well (PLOW-RECHECK). A repeated request SHALL return the same step run and start no second one while `readRun` shows that run queued or running and its ticket, once handed out, has not expired unspent, or once the step has a recorded result: a verdict or a refusal of the patch, a pull request, a verify result, or a merge. A refusal for a precondition, and a merge that shadow mode only recorded, are no such result. Nor is a refusal whose only cause is that the model patch check gave no verdict, once a person has answered that wait with `/plow retry`: a new request then starts a new validate run, which makes every check again. Once the run ended without a result, was executed again, or its ticket expired unspent, the core SHALL void it, and a new request SHALL start a new run.
+- plow SHALL record in the journal, for every step that acts (PLOW-STEPS-CLI), its caller: a CI run with its run proof and who asked for it, a team's CI run, an attempt with its ticket, a machine identity, the daemon, or a person as the code host actor their token (the `personToken` scheme) maps to (PLOW-STEPS-CLI).
 
 #### Scenario: The team's CI asks, and the core starts the run
 - **Given** a deployment with the daemon switched off, a CI whose run proof is not `none`, and a finished code attempt whose patch passes every model-free check and the model patch check
@@ -1616,6 +1856,7 @@ A driver must know what a task waits for, and a person must know what they can c
   | none | intakeTask takes a change | open |
   | open | a step refuses with waitingForPerson true: budget, no progress, an attempt limit, a refused patch, a protected path, a deep review that needs a person, no runnable tests, an approval | waiting for a person |
   | open | the core records an attempt that ended blocked, cannot do or at a probe, the second failure in a row of an attempt's infrastructure, or the second verify run in a row of an attempt that ended without a result | waiting for a person |
+  | open | the team's CI missed the second call in a row for a task in line for a machine (PLOW-CAPACITY) | waiting for a person, with the kind `infrastructure` |
   | open, done, or waiting for a person with a kind other than `probe` | a merge is reconciled as a mismatch | waiting for a person, with the kind `reconcile_mismatch` |
   | open or done | the metrics gate fails | waiting for a person, with the kind `gate_failed` |
   | open | the sweep finds the units left the source without a merged pull request | waiting for a person |
@@ -1628,7 +1869,7 @@ A driver must know what a task waits for, and a person must know what they can c
 - No step and no driver SHALL move a waiting task back to open; only a person's answer SHALL. When a person's answer opens a task whose merge is already reconciled as a match and whose every unit is done, such as after a failed metrics gate, the task SHALL be done again at once. A failed gate of a stopped task SHALL leave it stopped; the revert pull request and its `needs-human` marker call the person. A mismatch of a stopped task's merge SHALL leave it stopped too; the issue, or the comment where no tracker is configured, and the `needs-human` marker call the person.
 - When the profile has a person approve the plan or the tests, a createAttempt that builds on them SHALL refuse with waitingForPerson true and the kind `approval`, naming their hash, until a person approved that hash.
 - A unit SHALL be done only when verify passed and plumb reviewed the change; for a loam source, the unit also leaves `loam tasks` once its pull request is merged.
-- getTask SHALL return the task as the journal holds it: its state, what it waits for and who is asked, its counters against the profile's limits, its budget, its pull request and its attempts, oldest first, each with its id, kind, state and units, an artifact a person provided and a deep review included. A later CI run, and a person who records a verification, SHALL need only the task's id to find the attempt a step acts on. Reading SHALL change nothing.
+- getTask SHALL return the task as the journal holds it: its state, what it waits for and who is asked, its counters against the profile's limits, its budget, its pull request and its attempts, oldest first, each with its id, kind, state and units, an artifact a person provided and a deep review included. A later CI run, and a person who records a verification, SHALL need only the task's id to find the attempt a step acts on. Reading SHALL change nothing and SHALL add nothing to the journal.
 
 #### Scenario: A driver reads why a task waits
 - **Given** a task that waits for a person because its patch touched a protected path
@@ -1696,7 +1937,7 @@ and never from text the agent wrote elsewhere.
 - A review attempt SHALL NOT be stopped by denied actions or probes; they are recorded with it.
 - An attempt of the kind plan, tests or code that ended blocked, cannot do or at a probe SHALL make the task wait for a person. "Cannot do" SHALL end the work on those units; it is not a reason for another attempt. A review attempt whose report says blocked or cannot do SHALL end no unit's work: it is a deep review that failed (PLOW-REVIEW). For one the reconcile step has run, the failure goes into the issue and the task keeps the kind `reconcile_mismatch`.
 - After an attempt of the kind plan, tests or code failed for its VM, the gateway, the key broker or a lost start, plow SHALL allow one more attempt for the same units without a person. When that attempt fails the same way, the task SHALL wait for the platform's on-call.
-- When an attempt is still preparing or running in the journal, getAttempt SHALL first read its CI run through the CI port and record its end if it has ended. When the core stored no reference of that run, no queue item it stored for that start can still give one, and no call is still starting it, the start is lost (PLOW-RUN-PROOF): getAttempt SHALL record the attempt as failed for infrastructure and SHALL revoke it on the gateway. Such an attempt spent nothing, because the core got no ticket for it. When an applied attempt has a verify run whose result is not recorded yet, getAttempt SHALL read that run the same way, and SHALL record its result if it has ended (PLOW-VERIFY). Any other read SHALL change nothing.
+- When an attempt is still preparing or running in the journal, getAttempt SHALL first read its CI run through the CI port and record its end if it has ended. When the core stored no reference of that run, no queue item it stored for that start can still give one, and no call is still starting it, the start is lost (PLOW-RUN-PROOF): getAttempt SHALL record the attempt as failed for infrastructure and SHALL revoke it on the gateway. Such an attempt spent nothing, because the core got no ticket for it. When an applied attempt, or a recheck of a verified one (PLOW-RECHECK), has a verify run whose result is not recorded yet, getAttempt SHALL read that run the same way, and SHALL record its result if it has ended (PLOW-VERIFY). getAttempt SHALL record each of these as the event it found, the run's end, the lost start or the verify result, a recheck's under its base SHA, with the caller whose read found it, and never as a read; when the journal cannot record it, getAttempt SHALL fail (PLOW-ARCH-JOURNAL). Any other read SHALL change nothing and SHALL add nothing to the journal.
 - When a person stops the task, plow SHALL revoke the key of an attempt that is preparing or running, and with it an attempt ticket that has bought no key yet.
 
 #### Scenario: The inputs handover makes the attempt running
@@ -1709,7 +1950,8 @@ and never from text the agent wrote elsewhere.
 - **Given** an attempt recorded as running whose job has ended and left its artifact
 - **When** the driver calls getAttempt
 - **Then** plow answers 200 with the attempt finished and how it ended
-- **And** a second call returns the same answer
+- **And** the journal records the job's end once, with the driver whose read found it
+- **And** a second call returns the same answer and leaves the journal as it was
 
 #### Scenario: A probe stops a code attempt at once
 - **Given** a code attempt whose agent tries to read the VM's environment variables
@@ -1816,10 +2058,10 @@ Every team's CI depends on the steps, so the steps behave like a published API.
 
 - Every step SHALL be idempotent: a step repeated with the same identifiers SHALL return the same result and create nothing new.
 - Every step SHALL take and return artifacts by versioned schemas that the core publishes.
-- The steps CLI SHALL exit with a distinct, documented code for each outcome: done, refused, waiting for a person, and core unreachable.
+- The steps CLI SHALL exit with a distinct, documented code for each outcome: done, refused, waiting for a person, in line for a machine, and core unreachable.
 - The exit codes and the artifact schemas SHALL change only as an API change, with a new schema version.
 - The core SHALL check every step's preconditions against the journal, so that a skipped or reordered step is refused.
-- The journal SHALL record every step call: who called it, as one of the callers PLOW-STEP-RUNS names; with which artifacts; and with what result.
+- The journal SHALL record every call of a step that acts, which is every step but the reads `getTask`, `getAttempt` and `explainConfig`: who called it, as one of the callers PLOW-STEP-RUNS names; with which artifacts; and with what result. A read SHALL add no row of its own; what `getAttempt` finds ended, it records as PLOW-ATTEMPT-STATES says.
 
 #### Scenario: A budget refusal exits as waiting for a person
 - **Given** a task whose budget is spent
@@ -1849,7 +2091,7 @@ contract, as much as the API it calls.
 
   | Command | Arguments | Calls |
   |---|---|---|
-  | `plow intake` | `--source <kind> --change <id> --repository <id> --sha <sha> [--unit <id>]...` | intakeTask |
+  | `plow intake` | `--source <kind> --change <id> --repository <id> --sha <sha> [--unit <id>]... [--comment <ref>]` | intakeTask |
   | `plow attempt <task>` | `--kind plan\|tests\|code --unit <id>... [--reason implement\|fix_ci] [--ci-run <ref>] [--key <idempotency key>] [--wait <duration>]` | createAttempt, then getAttempt while it waits |
   | `plow provide <task>` | `--stage plan\|tests\|code --unit <id>... (--file <path> \| --pull-request <number>)` | provideArtifact |
   | `plow validate <attempt>` | `[--wait <duration>]` | requestStepRun for the step `validate`, then getAttempt |
@@ -1873,8 +2115,8 @@ contract, as much as the API it calls.
 - A team's CI definition SHALL read the same on every CI: `plow validate`, `plow apply`, `plow verify` and `plow merge` ask the core for a step run and print the attempt, and only plow's own CI package calls `plow attempt-run`, `plow verify-inputs` and `plow step-run`. No command reports the result of a verify run: the run leaves its outcome and its report as its artifact, in the form plow's core publishes, and the core reads them (PLOW-VERIFY).
 - In a CI job, `--key` SHALL default to the value the CI adapter's `idempotencyKey` gives, which a retried job keeps, so that a retried job gets the same attempt (PLOW-PORT-CI). Where the adapter gives none, because every retry on that CI is a new run, the caller SHALL give `--key`: the CLI SHALL guess none, and `plow attempt` without it SHALL exit as refused and call nothing.
 - Every command SHALL print the response body as JSON on standard output, and one line with the reason for a person on standard error. The answer to a claim is the one exception, because a CI keeps what a job prints: no command SHALL print a ticket, a verify input or a private key, and `plow attempt-run` and `plow verify-inputs` SHALL print only the attempt's id and the run the claim was for.
-- `--wait` SHALL call the matching read again until the attempt has ended, the attempt records the step a step run was asked for, or the review is no longer pending, or until the duration it names has passed; a wait that runs out SHALL exit as done with the last answer.
-- Every command SHALL exit with one of four codes: done for a 2xx answer whose task does not wait; refused for an error whose waitingForPerson is false, and for a command line it cannot parse, which calls nothing; waiting for a person for an error whose waitingForPerson is true, or a 2xx answer whose task now waits; and core unreachable when no answer comes. The numbers SHALL be published with the core's steps-protocol schema.
+- `--wait` SHALL call the matching read again until the attempt has ended, the attempt records the step a step run was asked for, or the review is no longer pending, or until the duration it names has passed; a wait that runs out SHALL exit as done with the last answer. A command that plow refuses with the code capacity_full SHALL NOT wait, whatever `--wait` says: it SHALL exit with a code of its own, in line, so that the team's CI can end the run without a failure, and plow re-runs that CI when the turn comes (PLOW-CAPACITY).
+- Every command SHALL exit with one of five codes: done for a 2xx answer whose task does not wait; refused for an error whose waitingForPerson is false and whose code is not capacity_full, and for a command line it cannot parse, which calls nothing; waiting for a person for an error whose waitingForPerson is true, or a 2xx answer whose task now waits; in line for an error with the code capacity_full; and core unreachable when no answer comes. The numbers SHALL be published with the core's steps-protocol schema.
 
 #### Scenario: A step prints its result and exits as done
 - **Given** a finished attempt whose patch passes every check

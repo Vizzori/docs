@@ -93,6 +93,7 @@ finding, an escalation that starts an area audit, and a learned rule earning its
 | A reviewer gets few findings, and each one is worth reading | REVIEW-SILENCE, REVIEW-FAILURE-SCENARIO, REVIEW-VERIFIED, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-BUDGET, ARCH-PIPELINE-ORDER | spec.md, arch.spec.md |
 | A finding points exactly where the problem is | REVIEW-ANCHOR | spec.md |
 | A new revision never brings back a finding already made | REVIEW-INCREMENTAL, ARCH-FINDING-IDENTITY | spec.md, arch.spec.md |
+| Whoever fixed a finding learns whether the fix works | REVIEW-FIX-CHECK, ARCH-FIX-CHECK | spec.md, arch.spec.md |
 | The requirements of a change are checked, whatever form they take | REVIEW-EXPECTATIONS, REVIEW-CONTEXT-TRUST | spec.md |
 | People stay the decision-makers, and a missing review never looks clean | REVIEW-ADVISORY, REVIEW-FAIL-LOUD | spec.md |
 | Cost and time stay bounded | REVIEW-LIMITS, ARCH-SINGLE-EGRESS, ARCH-LIMITS-AT-GATEWAY, ARCH-GATEWAY-RETRIES | spec.md, arch.spec.md |
@@ -140,6 +141,12 @@ closes a question FEAT-0's intent asked plumb's owner, named beside it.
 | Q22 | A connection profile names one of the three request formats sluice passes through ([decision 0002](../../architecture/adrs/0002-sluice-is-its-own-product.md)); FEAT-0's flows draw the Messages format | MODEL-CHOICE; `ModelChoice` in openapi.yaml; FEAT-0's OQ-12 |
 | Q23 | The review service holds a client certificate that sluice's trusted edge accepts, and uses it for every review whoever its integrator is: an integrator reaches a model only through the review contract, never with a prompt of its own. plumb's CLI run in a team's CI is not a trusted caller: it never reaches the trusted edge, holds no provider key, asks sluice for a short-lived key for its job, and gives an advisory result that is never a validate verdict. How that key is issued, and who checks the job it is for, is FEAT-0's OQ-6 | ARCH-SINGLE-EGRESS; plumb's side of FEAT-0's OQ-6 |
 
+Answered on 2026-12-15, with FEAT-0's OQ-53.
+
+| ID | Decision | Applied in |
+|---|---|---|
+| Q27 | On each later revision plumb checks the findings it returned before whose code changed, and answers `fixed`, `still_present` or `unclear` in the result, from the code alone. It stays advice: whether an answer closes a finding for a merge is the integrator's setting | REVIEW-FIX-CHECK, ARCH-FIX-CHECK; `earlierFindings` in openapi.yaml |
+
 ## Open questions
 
 | ID | Question | Blocks | Owner | Current default |
@@ -150,5 +157,4 @@ closes a question FEAT-0's intent asked plumb's owner, named beside it.
 
 The family leaves more questions that touch plumb open, in FEAT-0's intent: OQ-5 (how review levels
 0 to 2 map onto this feature's depth and area audit), OQ-6 (how plumb's CLI gets a key, and
-who checks its job), OQ-27 (which loam commands the loam adapter runs) and OQ-30 (what plow reads from `getReview` as plumb's verdict
-and its "uncertain" flag, and what PLOW-MERGE compares when that verdict must meet the profile's level). This feature does not decide them.
+who checks its job), and OQ-27 (which loam commands the loam adapter runs). This feature does not decide them.

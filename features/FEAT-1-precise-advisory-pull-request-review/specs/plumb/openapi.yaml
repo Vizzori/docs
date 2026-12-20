@@ -692,6 +692,13 @@ components:
           description: Verified findings that could not be placed on a line of the diff.
           items:
             $ref: "#/components/schemas/Finding"
+        earlierFindings:
+          type: array
+          description: |
+            What became of each finding plumb returned for an earlier revision of the change, apart
+            from dismissed and withdrawn ones (REVIEW-FIX-CHECK); empty or absent when there is none.
+          items:
+            $ref: "#/components/schemas/FixAnswer"
         counts:
           type: object
           properties:
@@ -742,6 +749,7 @@ components:
           enum: [none, suggested, recommended, started]
         confidence:
           type: number
+          description: How strongly the signals call for a deeper look (DEPTH-BANDS); a higher number means deeper, not that plumb is surer of its findings.
           minimum: 0
           maximum: 1
         reasons:
@@ -784,6 +792,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Citation"
+
+    FixAnswer:
+      type: object
+      required: [findingId, answer]
+      properties:
+        findingId:
+          type: string
+          description: The id of the finding, as the earlier result returned it.
+        answer:
+          type: string
+          enum: [fixed, still_present, unclear, not_checked]
+          description: |
+            - `fixed`: the failure scenario can no longer happen; `evidence` names the lines that prevent it.
+            - `still_present`: it still can; `evidence` names how.
+            - `unclear`: the check could not tell, or a limit of the review stopped it.
+            - `not_checked`: no later revision changed the code the finding concerns.
+        revision:
+          type: string
+          description: The revision the answer was given for; absent for `not_checked`.
+        explanation:
+          type: string
+          description: Why, in one or two sentences; required for `fixed` and `still_present`.
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/Location"
 
     Location:
       type: object

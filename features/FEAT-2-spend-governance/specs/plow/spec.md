@@ -58,6 +58,7 @@ need.
 
 - A profile MAY set a monthly budget, in the team's budget unit. Where it sets none, only the task budget, the team's daily ceiling and the gateway's tree limit the profile's spend.
 - Before an attempt of a task of a profile with a monthly budget starts, plow SHALL check that budget against the sum of the spend already charged this month to the profile's tasks in the team, the full budgets of the profile's attempts and checks whose spend is not yet charged, and the new attempt's budget with its model patch check when it can leave a patch, and SHALL refuse with 422 `budget_exceeded` and waitingForPerson true when the sum is above it.
+- Before a recheck of a task of such a profile starts (PLOW-RECHECK), plow SHALL make the same check with the recheck's model patch check in place of the new attempt's budget, and SHALL refuse the recheck as PLOW-RECHECK says for the team's daily ceiling.
 - plow SHALL make that check in the transaction in which it checks the team's daily ceiling and records the attempt (PLOW-BUDGETS), so that parallel attempts cannot pass the profile's budget together.
 - A profile's month SHALL turn with the gateway's month. Raising a profile's monthly budget SHALL be a change of the config, approved as PLOW-BUDGET-TREE says for a raised limit; `/plow budget +N` raises a task's budget, never a profile's.
 
@@ -81,7 +82,7 @@ What a task cost is everything spent on it, not only on the attempt that worked.
 - plow SHALL answer `getTaskCost` with each attempt of the task, oldest first, of every kind and whatever its outcome (a patch that was refused, a run that failed, an attempt stopped for no progress or for its budget, a deep review): its id, kind, state, key budget, the spend charged to it, and whether that spend is final (SLUICE-ATTEMPT-SPEND).
 - The answer SHALL give the task's totals: charged, held by attempts whose spend is not yet charged, by attempt kind, and the number of attempts; and SHALL say the total is final only when every attempt's spend is.
 - plow SHALL take every figure from the spend the gateway metered and plow charged, and SHALL never estimate one. An attempt whose spend plow could not read SHALL show as not final, never as zero.
-- Reading SHALL change nothing. plow SHALL refuse with 401 identity_invalid a call with no valid token, 403 not_permitted a caller who cannot read the task's repository, and 404 not_found an unknown task.
+- Reading SHALL change nothing and SHALL add nothing to the journal (PLOW-STEPS-CLI). plow SHALL refuse with 401 identity_invalid a call with no valid token, 403 not_permitted a caller who cannot read the task's repository, and 404 not_found an unknown task.
 
 #### Scenario: Failed attempts are in the task's cost
 - **Given** a task with a plan attempt charged 2, a code attempt charged 5 whose patch was refused, and a code attempt charged 4 whose patch was applied
@@ -107,7 +108,7 @@ The figure a company steers agent work by is the price of a result, failures inc
 - The report SHALL give: the tasks ended, successful, not successful and settling; the direct cost, the sum of every attempt of every task ended in the month, whatever its outcome and whenever it ran (PLOW-TASK-COST); the direct cost per successful task, the direct cost divided by the successful tasks; the attempts per successful task; and, from the gateway's statement of the month (SLUICE-STATEMENTS), the team's `agents` lane spend and the fully loaded cost per successful task, that spend divided by the successful tasks, which also carries the reviews and model patch checks no attempt pays for.
 - With no successful task, the report SHALL give no cost per successful task and SHALL say why, never zero or an infinite value. Where the gateway's statement cannot be read, the report SHALL give no fully loaded figure and SHALL say why.
 - The report SHALL group by team and profile only, never by the person who asked for a task or who answered one, and SHALL list no person.
-- plow SHALL refuse with 401 identity_invalid a call with no valid token and 403 not_permitted a caller who may read none of the team's repositories.
+- Reading SHALL change nothing and SHALL add nothing to the journal (PLOW-STEPS-CLI). plow SHALL refuse with 401 identity_invalid a call with no valid token and 403 not_permitted a caller who may read none of the team's repositories.
 
 #### Scenario: Failures raise the cost of a success
 - **Given** a team's profile with four tasks that ended in November: two done and settled with direct costs of 10 and 14, one stopped with 9 and one done that a failed metrics gate sent to wait for a person within its window with 7

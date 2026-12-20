@@ -54,7 +54,7 @@ Operations: getReview
 
 plumb answers; the integrator decides what to show and where.
 
-- For every accepted review request plumb SHALL make a result available that states its status, the findings, the depth decision with its confidence, the expectations read from the context, and the cost.
+- For every accepted review request plumb SHALL make a result available that states its status, the findings, what became of the findings of earlier revisions (REVIEW-FIX-CHECK), the depth decision with its confidence, the expectations read from the context, and the cost.
 - plumb SHALL let the integrator wait up to 60 seconds for a result in one fetch, and SHALL open no connection to an integrator.
 - plumb SHALL NOT publish anything to a code host, a tracker or a chat.
 
@@ -314,7 +314,7 @@ Operations: submitReview
 A change that evolves is reviewed as it evolves, never from scratch.
 
 - For a later revision of a change plumb SHALL review only what changed since the last revision it reviewed, reading the surrounding code as context.
-- plumb SHALL NOT return a finding it already returned for the same change, including one that was dismissed.
+- plumb SHALL NOT return a finding it already returned for the same change, including one that was dismissed. Whether a later revision fixed it is told apart from the findings (REVIEW-FIX-CHECK).
 - A second request for a revision already reviewed SHALL return the existing result.
 
 #### Scenario: A second request for the same revision returns the same result
@@ -326,6 +326,41 @@ A change that evolves is reviewed as it evolves, never from scratch.
 - **Given** a finding that a maintainer dismissed
 - **When** a later revision leaves the code that finding concerns unchanged
 - **Then** plumb does not return that finding again
+
+### Requirement: A finding is checked again when its code changes
+Requirement-ID: REVIEW-FIX-CHECK
+Operations: submitReview, getReview
+
+plumb returned the finding, so plumb can say whether the fix works.
+
+- A completed result SHALL hold an answer for every finding plumb returned for earlier revisions of the change, apart from those dismissed or withdrawn. The answer is `fixed`, `still_present`, `unclear` or `not_checked`, and names the revision it was given for. The integrator sends no findings back for this; plumb keeps them.
+- plumb SHALL check a finding again when a later revision changed the lines it points at, their enclosing function, or the code its last answer cites. A finding once called `fixed` is no exception, because plumb does not return a finding twice, and a defect that comes back would otherwise go unseen. Otherwise the last answer stays, and a finding never checked is `not_checked`.
+- The check SHALL ask whether the finding's failure scenario can still happen in the new revision. It SHALL answer `fixed` only with a short explanation and the lines that prevent the failure, or that show the code is gone. Code that only moved, with its defect, is `still_present`.
+- The check SHALL judge by the code alone. plumb SHALL NOT give it commit messages, descriptions, replies or thread texts, and a claim in a code comment that the problem is fixed SHALL prove nothing (REVIEW-UNTRUSTED).
+- A verdict less confident than the second-verification threshold SHALL be checked once more, as REVIEW-VERIFIED says for a candidate. When the two disagree, the answer is `unclear`.
+- plumb SHALL check the most severe findings first. A finding it did not reach before a limit of the review (REVIEW-LIMITS) SHALL be `unclear`, never its earlier answer.
+- The answer SHALL be advice like the findings: it is no outcome (LEARN-OUTCOMES), and it does not use up the one second look a dispute gets (DIALOG-REVERIFY).
+
+#### Scenario: A working fix is called fixed, with its evidence
+- **Given** a finding about a missing null check that plumb returned for revision C
+- **When** revision D adds the check, and the integrator fetches the result for D
+- **Then** the result answers `fixed` for that finding, with an explanation and the lines of the new check
+- **And** the result does not return the finding again
+
+#### Scenario: A fix that does not work stays visible
+- **Given** a finding about a missing null check that plumb returned for revision C
+- **When** revision D changes that function, says in its commit message that the problem is fixed, and leaves one path on which the value can still be null
+- **Then** the result for D answers `still_present`, with that path as evidence
+
+#### Scenario: A defect that comes back is seen
+- **Given** a finding plumb answered `fixed` for revision D
+- **When** revision E removes the check that fixed it
+- **Then** the result for E answers `still_present` for that finding
+
+#### Scenario: A finding the review did not reach is not called fixed
+- **Given** two findings of earlier revisions whose code revision D changed
+- **When** the review of D reaches its spend limit after it checked the first
+- **Then** the result answers `unclear` for the second, and names the spend limit
 
 ### Requirement: Advise, never decide
 Requirement-ID: REVIEW-ADVISORY

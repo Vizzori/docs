@@ -6,7 +6,7 @@ info:
     What spend governance adds to plow's steps application programming interface (API): two
     reads of what the work cost. Every figure comes from the spend the gateway metered and plow
     charged; a figure plow cannot compute is absent with its reason, never zero. Neither read
-    names a person. Reading changes nothing.
+    names a person. Reading changes nothing and adds nothing to the journal.
 
 servers:
   - url: http://localhost:7400

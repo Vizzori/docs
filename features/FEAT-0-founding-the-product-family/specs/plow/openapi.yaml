@@ -50,11 +50,12 @@ info:
     through `plow attempt-run` for an attempt, through `plow verify-inputs` for a verify step run,
     and through `plow step-run`, which then calls validateAttempt, applyAttempt or mergeTask
     (PLOW-CLI-COMMANDS). The CLI prints the response body as JSON on standard output and exits
-    with one of four outcomes:
-    done (a 2xx answer), refused (an `Error` with `waitingForPerson` false, or a malformed command
-    line, which calls nothing), waiting for a person (an `Error` with `waitingForPerson` true, or a
-    2xx answer whose task now waits for a person), and core unreachable (no answer). The numbers
-    of those exit codes are published with the core's steps-protocol schema.
+    with one of five outcomes:
+    done (a 2xx answer), refused (an `Error` with `waitingForPerson` false and a code other than
+    `capacity_full`, or a malformed command line, which calls nothing), waiting for a person (an
+    `Error` with `waitingForPerson` true, or a 2xx answer whose task now waits for a person), in
+    line for a machine (an `Error` with the code `capacity_full`), and core unreachable (no
+    answer). The numbers of those exit codes are published with the core's steps-protocol schema.
 
 servers:
   - url: http://localhost:7400
@@ -106,7 +107,7 @@ paths:
         "401":
           $ref: "#/components/responses/IdentityInvalid"
         "403":
-          description: The person who set the marker or wrote the command has no right to start tasks in the repository, or the actor of the start signal maps to no code host actor; or the source is not an issue, and neither the caller's own token nor the first execution of a CI run started by hand names a person with that right (`not_permitted`)
+          description: The person who set the marker or wrote the command has no right to start tasks in the repository, or the actor of the start signal maps to no code host actor; or the source is not an issue, and neither the caller's own token, the first execution of a CI run started by hand, a `/plow start` comment nor, where the config turned start on merge on, the person who merged the change's files names a person with that right (`not_permitted`)
           content:
             application/json:
               schema:
@@ -131,7 +132,8 @@ paths:
       summary: Read a task as it stands
       description: |
         The task's state, what it waits for and who is asked, its units, its budget, its stage
-        counters, its pull request and its attempts. Reading changes nothing. A driver reads the task to decide
+        counters, its pull request and its attempts. Reading changes nothing and adds nothing to
+        the journal. A driver reads the task to decide
         its next step; the core decides nothing on the strength of what a driver read.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -165,7 +167,9 @@ paths:
         driver without the daemon learns that the VM is done. An attempt whose start is lost has no
         run to read, and the core records it as failed for infrastructure and revokes it. When the attempt's verify step run has
         ended and its result is not recorded yet, the core reads the outcome and the report from
-        that run's own artifact and records them (PLOW-VERIFY). Reading the same ended attempt
+        that run's own artifact and records them (PLOW-VERIFY). The journal records each of these
+        as the event the read found, with the caller whose read found it, and never the read
+        itself; a read that finds nothing new adds nothing to it. Reading the same ended attempt
         again returns the same answer.
       parameters:
         - $ref: "#/components/parameters/AttemptId"
@@ -295,8 +299,7 @@ paths:
             `precondition_failed`: the task waits for a person, was stopped or is done; the issue's text, the plan or
             the tests it builds on wait for a person's approval, which leaves the task waiting for a
             person with the kind `approval`; an attempt of the task is still preparing or running; the step is out of the order the profile
-            requires; the team already has as many tasks with a running attempt as its profile
-            allows; the spend of a finished attempt of the team is still not known when the core
+            requires; the spend of a finished attempt of the team is still not known when the core
             asks the gateway again, so the daily ceiling cannot be checked; the reason is `fix_ci` and
             the CI run it names is not a failed run of the task's own pull request in the target
             repository's CI; the gateway does not answer, so nothing can be reserved; or
@@ -306,6 +309,10 @@ paths:
             proof is `none` (`run_proof`), or the CI adapter cannot give the reference of a run it
             starts (`run_reference`) or tie a run artifact to the run it came from
             (`run_artifact`); no attempt starts on such a CI, and nothing is reserved.
+            `capacity_full`: every machine of the runner pool is taken, or the team already has as
+            many tasks with a running attempt as its profile allows; nothing is reserved, and `line`
+            gives the task's place in line; plow re-runs the team's CI when its turn comes
+            (PLOW-CAPACITY).
           content:
             application/json:
               schema:
@@ -425,7 +432,9 @@ paths:
         the core froze by its hash at provideArtifact, runs plumb's model-free checks, and then the
         model patch check through sluice's trusted edge. When every check passes, the verdict
         signer signs a verdict bound to the patch digest and the base SHA. Validating the same
-        patch again returns the same verdict.
+        patch again on the same base SHA returns the same verdict. In a recheck the same checks run
+        on the newer head of the base branch, and a second verdict is signed, which is never pushed
+        (PLOW-RECHECK).
 
         Only the step run the core itself started for this step and this attempt may call this, on every
         CI, with its run proof and the step ticket the core issued to it (PLOW-STEP-RUNS). A driver
@@ -477,7 +486,9 @@ paths:
             The patch is refused and nothing is signed. `protected_path`: it touches a protected
             path. `patch_refused`: another check refused it; `details` names the check and the
             reason. A missing or invalid model verdict is a refusal too. Either way the task waits for
-            a person: plow starts no new attempt after a refusal.
+            a person: plow starts no new attempt after a refusal. A refusal in a recheck is the
+            exception: the task waits for nobody, `waitingForPerson` is false, and the first verdict
+            stays (PLOW-RECHECK).
           content:
             application/json:
               schema:
@@ -565,6 +576,11 @@ paths:
         ended without a result, was executed again, or let its step ticket expire unspent after the
         core handed it out, the core voids the run, and the next request starts a new step run. A
         verify step run that ended with no readable result ended without a result.
+
+        When the base branch moved after the attempt was verified and the profile has plow merge on
+        or in shadow mode, a request for `validate`, and then one for `verify`, starts a recheck of
+        the same patch on the new head of the base branch, which the core reads itself. The pull
+        request does not change (PLOW-RECHECK).
       security:
         - workloadIdentityToken: []
         - machineToken: []
@@ -599,7 +615,10 @@ paths:
             for a validate of an attempt that has not finished, a verify of an attempt that is not
             applied, or whose last two verify runs ended without a result with no `/plow retry` of a
             person since, which leaves the task waiting for a person, or whose units a person has all
-            brought a corrected version of, or a merge condition that does not hold; `verdict_missing` for an apply of a
+            brought a corrected version of, or a merge condition that does not hold, or a recheck while
+            another merge condition does not hold, the budget does not cover it, the CI no longer
+            holds a patch, or the pull request's head has had as many rechecks as the profile allows
+            (PLOW-RECHECK); `verdict_missing` for an apply of a
             patch with no signed verdict. `precondition_failed` too when the team's trusted
             repository fails its hardening check or the check cannot be done, with what failed in
             `details` (PLOW-PORT-CI); when the branch the step run would run on is not shown to be
@@ -609,7 +628,9 @@ paths:
             (`run_artifact`); the CI's run proof is `none` (`run_proof`); or the step is `merge`, the team turned plow merge on, and
             a run of the attempt that plow gave or took anything was not proved as `signed`
             (`run_proof`) or another capability plow
-            merge needs is missing (PLOW-CAPABILITIES). No step run starts.
+            merge needs is missing (PLOW-CAPABILITIES). `capacity_full`: the step is `verify` and
+            every machine of the runner pool is taken; `line` gives the task's place in line
+            (PLOW-CAPACITY). No step run starts.
           content:
             application/json:
               schema:
@@ -852,9 +873,11 @@ paths:
         "409":
           description: |
             `precondition_failed`: a merge condition does not hold or cannot be read. Examples: no
-            test or check command, verify not passed, plumb's verdict below the profile's level, a
-            review the head needs not completed, a review thread not in order, a pull request whose
-            base branch was changed, a file outside the allowed paths, a change over the size cap, approvals missing or
+            test or check command, verify not passed, no completed plumb review of the head, plumb's
+            "uncertain" flag, an open finding of any head of the pull request more severe than
+            the profile allows, plow merge paused for the team after a mismatch, a review the head needs not
+            completed, a review thread not in order, a pull request whose base branch was changed, a base branch that moved since
+            the patch was last checked and tested (PLOW-RECHECK), a file outside the allowed paths, a change over the size cap, approvals missing or
             unreadable, or the code host refused the merge because the head moved or by its
             policy. `capability_missing`: the team turned plow merge on, and a capability it needs
             is missing or cannot be confirmed for the repository: the run proof `signed` for every
@@ -875,7 +898,8 @@ paths:
         The caller names the merge; the core reads the merged head, the approvals and the review
         threads from the code host itself, and first records the end of every attempt and the result of
         every verify run of the task that has ended. A mismatch calls a person: the bot-applier opens an
-        issue, plow merge pauses for the team, and for a mismatch of the merge itself, as opposed
+        issue, plow merge pauses for the team until the security owner lifts the pause with
+        `/plow merge resume`, and for a mismatch of the merge itself, as opposed
         to one of the review, the bot-applier also opens a revert pull request, which plow never
         merges. With no tracker configured, the bot-applier writes the mismatch into a comment on
         the pull request with the `needs-human` marker instead of an issue (PLOW-PORT-TRACKER).
@@ -971,7 +995,8 @@ paths:
       description: |
         Each value shows the layer it came from. A feature that a missing capability turned off
         shows as off from the invariant layer, whatever the company and the team set, with that
-        capability named in the value's `capability` (PLOW-CAPABILITIES).
+        capability named in the value's `capability` (PLOW-CAPABILITIES). Explaining changes
+        nothing and adds nothing to the journal.
       parameters:
         - name: repository
           in: query
@@ -1254,7 +1279,7 @@ components:
       type: object
       description: |
         A refusal. The CLI maps it to an exit code: `waitingForPerson` true gives the "waiting for
-        a person" code, any other refusal the "refused" code.
+        a person" code, `capacity_full` the "in line" code, any other refusal the "refused" code.
       required: [code, message, waitingForPerson]
       properties:
         code:
@@ -1265,6 +1290,7 @@ components:
             - precondition_failed
             - verdict_missing
             - capability_missing
+            - capacity_full
             - budget_exceeded
             - protected_path
             - no_progress
@@ -1277,6 +1303,7 @@ components:
             - `precondition_failed` (409): a precondition of the step does not hold, or the core cannot check it.
             - `verdict_missing` (409): no valid signed verdict for the patch digest and base SHA.
             - `capability_missing` (409): the step needs a capability the platform adapter lacks or cannot confirm for the repository, or the team turned on a feature that the invariant layer turned off for a missing capability; `capability` names it, nothing changes, and `waitingForPerson` is false (PLOW-CAPABILITIES).
+            - `capacity_full` (409): no machine is free for the run, or the team has as many tasks running as it may; `line` says where the task stands, and `waitingForPerson` is false (PLOW-CAPACITY).
             - `budget_exceeded` (422): the task budget or the team's daily ceiling would be passed.
             - `protected_path` (422): the patch touches a protected path.
             - `no_progress` (422): the attempt repeated the one before it, or a stage used its limit.
@@ -1293,6 +1320,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/Capability"
           description: For `capability_missing`, the capability that is missing
+        line:
+          allOf:
+            - $ref: "#/components/schemas/PlaceInLine"
+          description: For `capacity_full`, where the task now stands; it keeps the place with no further call
         details:
           type: array
           description: For a refused patch, one entry per check that refused it; for an attempts repository that fails the hardening check, one entry per item that failed
@@ -1307,6 +1338,26 @@ components:
                 type: string
               reason:
                 type: string
+
+    PlaceInLine:
+      type: object
+      required: [step, position, since]
+      description: A task's place in the line for a machine (PLOW-CAPACITY)
+      properties:
+        step:
+          type: string
+          enum: [attempt, verify, review]
+          description: What the task stands in line for
+        position:
+          type: integer
+          minimum: 1
+        since:
+          type: string
+          format: date-time
+        calledUntil:
+          type: string
+          format: date-time
+          description: Present once a place is kept for the task, until when; the driver asks for the step by then
 
     SourceKind:
       type: string
@@ -1335,6 +1386,9 @@ components:
           description: Unit ids to take; every ready unit of the change when absent
           items:
             type: string
+        comment:
+          type: string
+          description: For a source that is not an issue, the reference of the comment `/plow start <change>` in which a person asked for the task; plow reads its author and text from the code host (PLOW-INTAKE)
 
     Unit:
       type: object
@@ -1394,6 +1448,10 @@ components:
           type: string
           format: date-time
           description: The task deadline the profile set at intake; absent when the profile sets none
+        line:
+          allOf:
+            - $ref: "#/components/schemas/PlaceInLine"
+          description: Where the task stands in line for a machine; absent while it stands in none
         source:
           $ref: "#/components/schemas/SourceKind"
         change:
@@ -1501,7 +1559,7 @@ components:
             - `reconcile_mismatch`: a merge did not match the record.
             - `gate_failed`: the metrics gate failed after a deploy.
             - `probe`: the attempt tried to read secrets, leave its working copy or write a protected path. The pull request is on hold; only the security owner releases it.
-            - `infrastructure`: the attempt's VM, the gateway, the key broker or the start of its run failed twice in a row, or two verify runs of an attempt in a row ended without a result.
+            - `infrastructure`: the attempt's VM, the gateway, the key broker or the start of its run failed twice in a row, two verify runs of an attempt in a row ended without a result, or the team's CI twice in a row did not answer when the task was called for a free machine (PLOW-CAPACITY).
         block:
           type: string
           enum: [content, code, sandbox, package]
@@ -1659,6 +1717,26 @@ components:
           allOf:
             - $ref: "#/components/schemas/Verdict"
           description: The signed verdict for the attempt's patch; absent until the validate step signs one
+        rechecks:
+          type: array
+          description: Each recheck of the patch on a newer head of its base branch, oldest first (PLOW-RECHECK); the attempt's own verdict, verification and state never change by one
+          items:
+            type: object
+            required: [baseSha, verification]
+            properties:
+              baseSha:
+                type: string
+                description: The head of the base branch the patch was checked and tested on
+              verdict:
+                allOf:
+                  - $ref: "#/components/schemas/Verdict"
+                description: The second verdict, for the same patch digest and this base SHA; absent while there is none and when a check refused the patch
+              verification:
+                type: string
+                enum: [not_run, passed, failed]
+              refusedCheck:
+                type: string
+                description: The check that refused the patch on this base; absent otherwise
         pullRequest:
           allOf:
             - $ref: "#/components/schemas/PullRequestRef"
@@ -1737,12 +1815,17 @@ components:
           type: string
         commitSha:
           type: string
-          description: The commit the bot-applier made from the verdict, whose files the bundle holds
+          description: The commit whose files the bundle holds, the one the bot-applier made from the verdict or, in a recheck, the new head of the base branch
         patchDigest:
           type: string
           description: The patch digest of the signed verdict, for which the core records the run's result
         bundle:
           $ref: "#/components/schemas/FileRef"
+        patches:
+          type: array
+          description: In a recheck, the patches the run's first part applies to the bundle, in this order, before it hands the tree on (PLOW-RECHECK); absent otherwise
+          items:
+            $ref: "#/components/schemas/FileRef"
         heldBackTests:
           allOf:
             - $ref: "#/components/schemas/FileRef"
@@ -1805,6 +1888,14 @@ components:
           type: string
         baseSha:
           type: string
+        recheck:
+          type: boolean
+          description: True for the second verdict a recheck signs, on which the bot-applier never pushes (PLOW-RECHECK); part of what is signed, and false or absent for the verdict a patch is pushed with
+        earlierPatchDigests:
+          type: array
+          description: In a recheck's verdict, the digests of the patches of earlier attempts the pull request's head also holds, in the order they were pushed; absent otherwise
+          items:
+            type: string
         checks:
           type: array
           items:
@@ -1923,6 +2014,9 @@ components:
             ciRun:
               type: string
               description: For `validate`, the attempt's CI run whose run artifact holds the patch, or the attempt id of a provided artifact
+            baseSha:
+              type: string
+              description: For the `validate` of a recheck, the new base SHA the core read itself (PLOW-RECHECK); absent otherwise
             verdict:
               type: string
               description: For `apply`, the id of the signed verdict
@@ -1967,7 +2061,7 @@ components:
           description: plumb's verdict, as `getReview` returned it
         uncertain:
           type: boolean
-          description: plumb's "uncertain" flag
+          description: "True when plumb's depth decision calls for a deeper look: its level is `extended`, its audit is anything but `none`, or it is missing (PLOW-REVIEW)"
         level:
           type: integer
           minimum: 0
@@ -2023,6 +2117,9 @@ components:
           enum: [merged, would_merge]
         mergeCommitSha:
           type: string
+        baseSha:
+          type: string
+          description: The base SHA plow merged on, or would have, the verdict's or that of a recheck that passed (PLOW-RECHECK)
         shadow:
           type: boolean
 
@@ -2052,6 +2149,9 @@ components:
         headVerified:
           type: boolean
           description: Whether the merged head is the commit plow verified; false is by itself no mismatch when the head changed after verify passed and a person merged it (PLOW-RECONCILE); absent for a merge that has no verify to compare
+        acceptedByRequester:
+          type: boolean
+          description: True when a requester merged their own task with no approval and the config's company layer lets that team do so; by itself no mismatch (PLOW-RECONCILE)
         mismatches:
           type: array
           items:
@@ -2162,7 +2262,7 @@ components:
           description: The comment, as the code host adapter references it, with its kind where the host keeps comments of different kinds apart
         text:
           type: string
-          description: A `/plow budget`, `/plow retry`, `/plow approve` or `/plow stop` command a person gives with their own token instead of a comment; refused for any other caller
+          description: A `/plow budget`, `/plow retry`, `/plow approve`, `/plow stop` or `/plow merge resume` command a person gives with their own token instead of a comment; refused for any other caller
         answer:
           type: string
           description: With `text`, the person's answer to the wait, for the next attempt's brief
@@ -2176,7 +2276,7 @@ components:
       properties:
         command:
           type: string
-          enum: [budget, retry, approve, stop, review_deep, review_skip, wontfix, fix, marker]
+          enum: [budget, retry, approve, stop, review_deep, review_skip, merge_resume, wontfix, fix, marker]
           description: The command as parsed; `marker` is a plow marker a person set or cleared, which counts only where the code host names who set it (PLOW-CAPABILITIES)
         taskId:
           type: string
@@ -2346,7 +2446,7 @@ components:
       type: string
       enum: [core_run, ci_run, attempt, machine, daemon, person]
       description: |
-        Who called a step, as the journal records it for every step call (PLOW-STEPS-CLI,
+        Who called a step, as the journal records it for every call of a step that acts (PLOW-STEPS-CLI,
         PLOW-STEP-RUNS): `core_run`, a CI run the core started, with its run proof and who asked
         for it; `ci_run`, a run of a team's own CI; `attempt`, an attempt with its attempt ticket
         (the `attemptTicket` scheme); `machine`, a machine identity; `daemon`, plow's optional
