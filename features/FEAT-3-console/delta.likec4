@@ -1,0 +1,244 @@
+// FEAT-3 — architecture delta: the console, where people steer the conveyor.
+//
+// Everything tagged #FEAT-3 is exactly what `loam archive` folds into
+// architecture/landscape.likec4 (and into services/plow/model.likec4 for
+// plow's interior). Everything else here is context for the diagram.
+//
+// plow is introduced by FEAT-0, which designs its interior. It is tagged here
+// too, at the product level only and with FEAT-0's description word for word,
+// so that the console can be drawn inside it while FEAT-0 is still in flight:
+// whichever feature archives first places the element, and the other finds it
+// there (the pattern of FEAT-0's adrs/0003). The core, the config resolver,
+// the journal and the bot-applier are FEAT-0's parts, declared here untagged
+// with FEAT-0's descriptions so that this file parses and renders alone.
+//
+// FEAT-0's three drawing rules hold: an edge names the interior of at most one
+// product; every product element carries `metadata { service '<id>' }`; calls
+// into a product are also drawn at the top of the model, one edge per
+// operation, with `metadata { op }`.
+//
+// What the console never draws: an edge to sluice. The console reaches sluice
+// only through plow's core, and the core's calls to sluice's budget operations
+// are drawn by FEAT-2, which defines them. Nor an edge from the console to a
+// target repository: the one edge to the code host is the person's own pull
+// request in the company's config repository, made in the person's browser
+// with the person's own sign-in (architecture/adrs/0019).
+
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element softwareSystem
+  element container
+  element database {
+    style {
+      shape storage
+    }
+  }
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+  tag FEAT-3
+  tag external
+  tag obl-single-writer
+  tag obl-read-from-base
+}
+
+model {
+  // ── Context: introduced by FEAT-0, tagged here too ───────────────────────
+  // The developer and the code host are FEAT-0's elements. An edge this
+  // feature adds names them, so they are tagged here as well, with FEAT-0's
+  // descriptions word for word: whichever feature archives first places them,
+  // and the other finds them there (FEAT-0's adrs/0003).
+  developer = person 'Developer' {
+    #FEAT-3
+    description 'Writes or picks the task, reviews, approves and merges the pull request, and answers plow when it asks for a person. Approving is always a person; plow never approves'
+  }
+  codeHost = softwareSystem 'Code host' {
+    #FEAT-3 #external
+    description 'The code host: repositories, protected branches, pull requests, comments, markers, approvals and, where it has one, its issue tracker. Self-hosted or cloud'
+  }
+
+  // ── plow: tagged at the product level, with FEAT-0's description ──────────
+  svc_plow = softwareSystem 'plow' {
+    #FEAT-3
+    description 'Takes a task from any spec source to a pull request, and to a merge when the team allows it. A sealed, passive core that holds the invariants and reaches the code host and the CI system only through ports; steps that a driver calls in its own order; and a disposable virtual machine (VM) for every attempt, in which the agent only proposes a patch, or in a deep review only writes a report'
+    metadata { service 'plow' }
+
+    core = container 'Core' {
+      description "Sealed core. Serves the steps application programming interface (API); keeps the journal and the state machine; checks each step's preconditions and refuses when they fail or cannot be checked. Starts every attempt run and every step run itself, and gives a run nothing until the run proves itself. Never trusts the client"
+    }
+    journal = database 'Journal' {
+      description "Sealed core. Postgres, append-only: owned by its own database role, plow's role may only insert and read, and triggers refuse UPDATE, DELETE and TRUNCATE"
+    }
+    config = container 'Config resolver' {
+      description "Sealed core. Resolves the company, namespace, repository and profile layers into one config, read from protected branches at the base commit (SHA) pinned at intake. A team may only tighten the company's bounds"
+    }
+    applier = container 'Bot-applier' {
+      description 'Sealed core. The only writer to target repositories: pushes agent branches, opens and updates pull requests, writes comments, markers and status checks, each agent text cleaned of anything the agent asked for but may not do. Never approves'
+    }
+
+    // ── The new part ─────────────────────────────────────────────────────────
+    console = container 'Console' {
+      #FEAT-3 #obl-single-writer
+      description "A web application with no right of its own, outside the sealed core, like the client. A person signs in with the company's identity provider; the console calls the core's steps application programming interface (API) with that person's own token and nothing else. It shows what waits for the person, the tasks, the budgets, the costs and the effective config, and every action it offers is a step the person could call themselves. It writes no config: it has the core dry-run a change and, in the person's browser, with the person's own code host sign-in, opens a pull request in the company's config repository. Reaches sluice only through the core"
+    }
+  }
+
+  // ── Inside plow ───────────────────────────────────────────────────────────
+  developer -[calls]-> svc_plow.console 'Signs in with the company identity provider, reads what waits for them and answers it, reads tasks, budgets, costs and the effective config, and proposes config changes' {
+    #FEAT-3
+  }
+  svc_plow.console -[calls]-> codeHost "In the person's browser, with the person's own code host sign-in, opens a pull request in the company's config repository; never a target repository, never with a credential of plow's" {
+    #FEAT-3 #obl-single-writer
+  }
+  svc_plow.core -[calls]-> svc_plow.config 'Resolves the config at the protected head with a proposed change applied, in memory only, for a dry run' {
+    #FEAT-3 #obl-read-from-base
+  }
+  svc_plow.core -[readsWrites]-> svc_plow.journal 'Records each hold and release of a budget pool a person asks for; reads the waits, the tasks and the entries a person may see' {
+    #FEAT-3
+  }
+
+  // The console calls the core with the person's token, one edge per operation.
+  svc_plow.console -[calls]-> svc_plow.core 'getMyAccess' {
+    #FEAT-3
+    metadata { op 'getMyAccess' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'listWaiting' {
+    #FEAT-3
+    metadata { op 'listWaiting' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'postCommand' {
+    #FEAT-3
+    metadata { op 'postCommand' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'listTasks' {
+    #FEAT-3
+    metadata { op 'listTasks' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'getTask' {
+    #FEAT-3
+    metadata { op 'getTask' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'getBudgetView' {
+    #FEAT-3
+    metadata { op 'getBudgetView' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'listBudgetAlerts' {
+    #FEAT-3
+    metadata { op 'listBudgetAlerts' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'getSpendStatement' {
+    #FEAT-3
+    metadata { op 'getSpendStatement' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'holdBudget' {
+    #FEAT-3
+    metadata { op 'holdBudget' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'releaseBudget' {
+    #FEAT-3
+    metadata { op 'releaseBudget' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'explainConfig' {
+    #FEAT-3
+    metadata { op 'explainConfig' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'proposeConfigChange' {
+    #FEAT-3
+    metadata { op 'proposeConfigChange' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'getInstallationHealth' {
+    #FEAT-3
+    metadata { op 'getInstallationHealth' }
+  }
+  svc_plow.console -[calls]-> svc_plow.core 'listAuditEntries' {
+    #FEAT-3
+    metadata { op 'listAuditEntries' }
+  }
+
+  // ── Into plow, at the top of the model: one edge per operation ────────────
+  // The person is the caller: the console only carries their token.
+  developer -[calls]-> svc_plow 'getMyAccess' {
+    #FEAT-3
+    metadata { op 'getMyAccess' }
+  }
+  developer -[calls]-> svc_plow 'listWaiting' {
+    #FEAT-3
+    metadata { op 'listWaiting' }
+  }
+  developer -[calls]-> svc_plow 'postCommand' {
+    #FEAT-3 #obl-single-writer
+    metadata { op 'postCommand' }
+  }
+  developer -[calls]-> svc_plow 'listTasks' {
+    #FEAT-3
+    metadata { op 'listTasks' }
+  }
+  developer -[calls]-> svc_plow 'getTask' {
+    #FEAT-3
+    metadata { op 'getTask' }
+  }
+  developer -[calls]-> svc_plow 'getBudgetView' {
+    #FEAT-3
+    metadata { op 'getBudgetView' }
+  }
+  developer -[calls]-> svc_plow 'listBudgetAlerts' {
+    #FEAT-3
+    metadata { op 'listBudgetAlerts' }
+  }
+  developer -[calls]-> svc_plow 'getSpendStatement' {
+    #FEAT-3
+    metadata { op 'getSpendStatement' }
+  }
+  developer -[calls]-> svc_plow 'holdBudget' {
+    #FEAT-3
+    metadata { op 'holdBudget' }
+  }
+  developer -[calls]-> svc_plow 'releaseBudget' {
+    #FEAT-3
+    metadata { op 'releaseBudget' }
+  }
+  developer -[calls]-> svc_plow 'explainConfig' {
+    #FEAT-3
+    metadata { op 'explainConfig' }
+  }
+  developer -[calls]-> svc_plow 'proposeConfigChange' {
+    #FEAT-3 #obl-read-from-base
+    metadata { op 'proposeConfigChange' }
+  }
+  developer -[calls]-> svc_plow 'getInstallationHealth' {
+    #FEAT-3
+    metadata { op 'getInstallationHealth' }
+  }
+  developer -[calls]-> svc_plow 'listAuditEntries' {
+    #FEAT-3
+    metadata { op 'listAuditEntries' }
+  }
+  developer -[calls]-> codeHost "Opens or reviews and merges a pull request in the company's config repository; a change of a limit needs an approval by somebody other than its author" {
+    #FEAT-3
+  }
+}
+
+// Two views, one question each.
+views {
+  view feat_3 {
+    title 'FEAT-3 / 1 · People and the conveyor'
+    description "Where a person meets plow: the console, which carries the person's own token to plow's core, and the person's own pull request in the company's config repository"
+    include developer, svc_plow, codeHost
+  }
+  view feat_3_console of svc_plow {
+    title 'FEAT-3 / 2 · The console inside plow'
+    description 'The console calls only the core, one operation per action, with the person who signed in; the core resolves a proposed config in memory and records holds in the journal; the bot-applier stays the only writer to target repositories'
+    include svc_plow.console, svc_plow.core, svc_plow.config, svc_plow.journal, svc_plow.applier, developer, codeHost
+  }
+}
