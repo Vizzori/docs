@@ -116,7 +116,7 @@ The console answers a wait with the same call a person would make by hand, so it
 more than the person may.
 
 - The console SHALL send an answer only as postCommand with the person's own token, the command as `text`, the person's answer to the wait for the next attempt's brief, and an idempotency key that the console makes once for each answer the person submits.
-- The console SHALL offer as `text` only the commands the core takes as text (PLOW-COMMANDS): `/plow budget +N`, `/plow retry`, `/plow approve <hash>` and `/plow stop`. For any other command it SHALL show the command and the pull request where the person writes it as a comment, and SHALL write the comment for nobody.
+- The console SHALL offer as `text` only the commands the core takes as text (PLOW-COMMANDS): `/plow budget +N`, `/plow retry`, `/plow approve <hash>`, `/plow stop` and, for the security owner only, `/plow merge resume`, which releases no task. For any other command it SHALL show the command and the pull request where the person writes it as a comment, and SHALL write the comment for nobody.
 - For `/plow approve`, the console SHALL send the hash the wait shows, and SHALL show the person the exact text that hash names before they approve.
 - The console SHALL show the core's answer as it came: applied, ignored with its reason, or refused with its code; it SHALL show nothing as answered that the core did not apply.
 - A person who submits the same answer twice, such as after a lost reply, SHALL get the same result, and nothing SHALL be applied twice.

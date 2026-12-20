@@ -58,6 +58,7 @@ need.
 
 - A profile MAY set a monthly budget, in the team's budget unit. Where it sets none, only the task budget, the team's daily ceiling and the gateway's tree limit the profile's spend.
 - Before an attempt of a task of a profile with a monthly budget starts, plow SHALL check that budget against the sum of the spend already charged this month to the profile's tasks in the team, the full budgets of the profile's attempts and checks whose spend is not yet charged, and the new attempt's budget with its model patch check when it can leave a patch, and SHALL refuse with 422 `budget_exceeded` and waitingForPerson true when the sum is above it.
+- Before a recheck of a task of such a profile starts (PLOW-RECHECK), plow SHALL make the same check with the recheck's model patch check in place of the new attempt's budget, and SHALL refuse the recheck as PLOW-RECHECK says for the team's daily ceiling.
 - plow SHALL make that check in the transaction in which it checks the team's daily ceiling and records the attempt (PLOW-BUDGETS), so that parallel attempts cannot pass the profile's budget together.
 - A profile's month SHALL turn with the gateway's month. Raising a profile's monthly budget SHALL be a change of the config, approved as PLOW-BUDGET-TREE says for a raised limit; `/plow budget +N` raises a task's budget, never a profile's.
 
