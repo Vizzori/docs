@@ -50,11 +50,12 @@ info:
     through `plow attempt-run` for an attempt, through `plow verify-inputs` for a verify step run,
     and through `plow step-run`, which then calls validateAttempt, applyAttempt or mergeTask
     (PLOW-CLI-COMMANDS). The CLI prints the response body as JSON on standard output and exits
-    with one of four outcomes:
-    done (a 2xx answer), refused (an `Error` with `waitingForPerson` false, or a malformed command
-    line, which calls nothing), waiting for a person (an `Error` with `waitingForPerson` true, or a
-    2xx answer whose task now waits for a person), and core unreachable (no answer). The numbers
-    of those exit codes are published with the core's steps-protocol schema.
+    with one of five outcomes:
+    done (a 2xx answer), refused (an `Error` with `waitingForPerson` false and a code other than
+    `capacity_full`, or a malformed command line, which calls nothing), waiting for a person (an
+    `Error` with `waitingForPerson` true, or a 2xx answer whose task now waits for a person), in
+    line for a machine (an `Error` with the code `capacity_full`), and core unreachable (no
+    answer). The numbers of those exit codes are published with the core's steps-protocol schema.
 
 servers:
   - url: http://localhost:7400

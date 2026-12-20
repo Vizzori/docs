@@ -240,7 +240,9 @@ Requirement-ID: PLOW-CAPACITY
 Operations: createAttempt, requestStepRun, reviewChange, getAttempt, sweepRepository
 
 Each attempt and each verify run takes a fresh machine, so without a limit a busy day starts as many
-as there are tasks. See [the capacity decision](../../adrs/0014-a-limit-on-machines-and-a-line.md).
+as there are tasks. See [the capacity decision](../../adrs/0014-a-limit-on-machines-and-a-line.md). It
+is still a proposal: this requirement is the default of OQ-36, which is built unless the owner
+decides otherwise.
 
 - The config's company layer SHALL set, for each runner pool it names, how many machines plow may have running there at once, over all teams; by default ten. No layer SHALL be able to switch the limit off. A team's own limit of tasks at once (PLOW-ATTEMPT) holds beside it.
 - Every attempt, a deep review included, and every verify run, a recheck's included, SHALL take one place from when the core records its start until the CI port's `readRun` shows its run ended or its start counts as lost. A validate, apply or merge step run executes no code of a patch and SHALL take none, so that finished work is never held up by a full pool.
@@ -863,7 +865,7 @@ shows that the patch still holds on the newer base, without touching the pull re
 - A recheck SHALL be a second validate and a second verify, on the current head of the base branch, of the unchanged patch of the attempt whose commit is the pull request's head. Where that head also holds commits the bot-applier made from earlier attempts of the task, such as its tests, both halves SHALL take the patches of those attempts first, in the order they were pushed, so that what is tested is everything the merge brings in. A recheck SHALL write no commit: the agent branch, the pull request's head, its approvals, its review threads and plumb's review of that head SHALL stay as they are.
 - Only a driver SHALL start a recheck, by asking requestStepRun for the step `validate` and, once that passed, for the step `verify`; the sweep SHALL start none. plow SHALL take such a request as a recheck only when all of these hold: the profile has plow merge on or in shadow mode; the pull request is open and its head is the attempt's commit; a verify run passed for the attempt; and the head of the base branch, as the code host port's `readBranchHead` gives it, is neither the base SHA of the attempt's verdict nor that of a recheck that passed or failed. Any other request SHALL be answered as PLOW-STEP-RUNS says for a step that has a result.
 - The core itself SHALL read the new base SHA, and SHALL take it only when `protectedHead` shows that it is on the protected base branch; no caller names it.
-- plow SHALL start no recheck while another condition of PLOW-MERGE does not hold, such as a missing approval or an open finding, or while the task budget or the team's daily ceiling does not cover its model patch check, which is charged as that of the first validation. It SHALL refuse the request with 409 and the code precondition_failed, naming what is missing, and such a refusal SHALL NOT make the task wait.
+- plow SHALL start no recheck while another condition of PLOW-MERGE does not hold, such as a missing approval or an open finding, or while the team's daily ceiling does not cover its model patch check, which is charged as that of the first validation. It SHALL refuse the request with 409 and the code precondition_failed, naming what is missing, and such a refusal SHALL NOT make the task wait.
 - The validate half SHALL take each patch from where PLOW-VALIDATE took it, SHALL compare it with the digest in that patch's own verdict, and SHALL run every check of PLOW-VALIDATE with the new base SHA in place of the old one. A patch the CI no longer holds SHALL refuse the request with 409 and the code precondition_failed, and a person merges. When every check passes, the signer SHALL sign a second verdict, marked as a recheck's and bound to the new base SHA, to the attempt's patch digest and to the digests of the earlier patches. The bot-applier SHALL never push on that verdict (PLOW-ARCH-VERDICT-BEFORE-PUSH).
 - The verify half SHALL be a verify run as PLOW-VERIFY describes it, with other files: the core gives the run's first part the files of the target repository at the new base SHA and the patches, and that part applies them in their order before it hands the tree on as data. The core SHALL record the result for the attempt's patch digest and that base SHA.
 - A recheck SHALL change only the tree the patch is checked and tested on. The task's config SHA, its profile and its spec stay pinned (PLOW-INTAKE), under the company's current bounds.
@@ -915,7 +917,7 @@ shows that the patch still holds on the newer base, without touching the pull re
   |---|---|---|
   | the pull request lacks an approval that plow merge needs | 409 | precondition_failed |
   | an open finding is more severe than the profile allows | 409 | precondition_failed |
-  | the task budget does not cover the model patch check | 409 | precondition_failed |
+  | the team's daily ceiling does not cover the model patch check | 409 | precondition_failed |
   | the head of the base branch cannot be read, or is not shown to be protected | 409 | precondition_failed |
   | the pull request's head has had three rechecks | 409 | precondition_failed |
   | the CI no longer holds the run artifact a patch came from | 409 | precondition_failed |
@@ -2053,7 +2055,7 @@ Every team's CI depends on the steps, so the steps behave like a published API.
 
 - Every step SHALL be idempotent: a step repeated with the same identifiers SHALL return the same result and create nothing new.
 - Every step SHALL take and return artifacts by versioned schemas that the core publishes.
-- The steps CLI SHALL exit with a distinct, documented code for each outcome: done, refused, waiting for a person, and core unreachable.
+- The steps CLI SHALL exit with a distinct, documented code for each outcome: done, refused, waiting for a person, in line for a machine, and core unreachable.
 - The exit codes and the artifact schemas SHALL change only as an API change, with a new schema version.
 - The core SHALL check every step's preconditions against the journal, so that a skipped or reordered step is refused.
 - The journal SHALL record every step call: who called it, as one of the callers PLOW-STEP-RUNS names; with which artifacts; and with what result.
@@ -2111,7 +2113,7 @@ contract, as much as the API it calls.
 - In a CI job, `--key` SHALL default to the value the CI adapter's `idempotencyKey` gives, which a retried job keeps, so that a retried job gets the same attempt (PLOW-PORT-CI). Where the adapter gives none, because every retry on that CI is a new run, the caller SHALL give `--key`: the CLI SHALL guess none, and `plow attempt` without it SHALL exit as refused and call nothing.
 - Every command SHALL print the response body as JSON on standard output, and one line with the reason for a person on standard error. The answer to a claim is the one exception, because a CI keeps what a job prints: no command SHALL print a ticket, a verify input or a private key, and `plow attempt-run` and `plow verify-inputs` SHALL print only the attempt's id and the run the claim was for.
 - `--wait` SHALL call the matching read again until the attempt has ended, the attempt records the step a step run was asked for, or the review is no longer pending, or until the duration it names has passed; a wait that runs out SHALL exit as done with the last answer. A command that plow refuses with the code capacity_full SHALL NOT wait, whatever `--wait` says: it SHALL exit with a code of its own, in line, so that the team's CI can end the run without a failure, and plow re-runs that CI when the turn comes (PLOW-CAPACITY).
-- Every command SHALL exit with one of four codes: done for a 2xx answer whose task does not wait; refused for an error whose waitingForPerson is false, and for a command line it cannot parse, which calls nothing; waiting for a person for an error whose waitingForPerson is true, or a 2xx answer whose task now waits; and core unreachable when no answer comes. The numbers SHALL be published with the core's steps-protocol schema.
+- Every command SHALL exit with one of five codes: done for a 2xx answer whose task does not wait; refused for an error whose waitingForPerson is false and whose code is not capacity_full, and for a command line it cannot parse, which calls nothing; waiting for a person for an error whose waitingForPerson is true, or a 2xx answer whose task now waits; in line for an error with the code capacity_full; and core unreachable when no answer comes. The numbers SHALL be published with the core's steps-protocol schema.
 
 #### Scenario: A step prints its result and exits as done
 - **Given** a finished attempt whose patch passes every check
