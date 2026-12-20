@@ -1,6 +1,6 @@
 # 3. plow's core is sealed inside its monorepo
 
-Status: accepted
+Status: accepted; its tooling amended by [0020](0020-rust-for-the-products-that-hold-rights.md): plow is a Cargo workspace, not a pnpm monorepo
 Date: 2026-12-11
 
 ## Context
