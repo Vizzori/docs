@@ -300,7 +300,7 @@ A runaway loop or a leaked person key shows first as an hour unlike the same hou
 
 - At every hour the ledger SHALL check the hour just ended for each pool, team, lane and person allowance: its baseline is the median of its settled spend in the same clock hour on each of the previous 28 days, a day with no spend counting as zero, and its spread is the median absolute deviation of those 28 values.
 - The hour SHALL be anomalous when its spend is above both the baseline plus six spreads and the floor, which is 0.5 percent of the monthly limit of the pool, lane or allowance, or for a lane with no limit of its own, of its team's. With fewer than 7 days of history the hour SHALL be anomalous when its spend is above 5 percent of that monthly limit.
-- For each anomalous hour sluice SHALL raise one alert of the kind `anomaly` with the hour, its spend, the baseline, the spread and the three keys that spent most in it (SLUICE-ALERTS). For a person allowance the alert SHALL go to the person and to the owners of their team's pool, and to nobody else.
+- For each anomalous hour sluice SHALL raise one alert of the kind `anomaly` with the hour, its spend, the baseline, the spread and the three keys that spent most in it (SLUICE-ALERTS). An alert of a pool above a team SHALL name a person key only by its person's role group, never by the person. For a person allowance the alert SHALL go to the person and to the owners of their team's pool, and to nobody else.
 - An anomaly SHALL change no limit, hold no pool and refuse no request: the budgets are the only gate. A person may hold the pool (SLUICE-HOLD).
 
 #### Scenario: A burst far above the usual hour is alerted
@@ -308,6 +308,12 @@ A runaway loop or a leaked person key shows first as an hour unlike the same hou
 - **When** it spends 60 EUR between 14:00 and 15:00 today
 - **Then** sluice raises an alert of the kind `anomaly` for the lane and that hour, with its spend, baseline and spread
 - **And** the lane is not held and its next request is reserved as before
+
+#### Scenario: An alert above the team names no person
+- **Given** a division whose hour is anomalous, and a person key among the three keys that spent most in it
+- **When** sluice raises the alert of the kind `anomaly` for the division
+- **Then** the alert names that key by its person's role group
+- **And** it does not carry the person's subject
 
 #### Scenario: A small burst under the floor is not an anomaly
 - **Given** a team's `agents` lane with a monthly limit of 3000 EUR that spent nothing in the hour from 03:00 on each of the last 28 days
@@ -348,7 +354,7 @@ book to the team's cost center.
 - Once a month has turned and every reservation made before the turn is settled or swept, the ledger SHALL close the month's statement: for each pool, team and lane, its limit and its spend by lane, by key kind (`attempt`, `caller`, `person`), by model and by token class, the overflow of the `people` lane, and the cost center the pool names or inherits.
 - People SHALL appear in a statement only as totals per role group: how many people spent and how much. A statement SHALL carry no row per person.
 - The spend of the team lines of a closed statement SHALL add up to the cost of the month's request log rows.
-- A closed statement SHALL never change. A correction found later, such as a difference with a provider's bill, SHALL be written as an adjustment line in the statement of the month that is still open, naming the month it corrects.
+- A closed statement SHALL never change. A correction found later, such as a difference with a provider's bill, SHALL be written as an adjustment line in the statement of the month that is still open, naming the month it corrects. A difference with a provider's bill SHALL stay on the company pool, and no team is charged for it (OQ-11).
 - sluice SHALL answer `getStatement` for a month and a pool with the statement of that pool and the pools below it, as JavaScript Object Notation (JSON) or as comma-separated values (CSV) by cost center, as the request asks. For the month that is still open, the answer SHALL be a provisional statement marked as not closed.
 - sluice SHALL answer 404 `statement_unknown` for a month before its first record, and 503 `store_unavailable` when the budget store cannot be reached.
 
@@ -362,7 +368,8 @@ book to the team's cost center.
 - **Given** the closed statement of November, and a difference of 12 EUR with the provider's November bill for one team, recorded in December
 - **When** finance reads November's statement again
 - **Then** it is unchanged
-- **And** December's statement holds an adjustment line of 12 EUR for that team that names November
+- **And** December's statement holds an adjustment line of 12 EUR for the company pool that names November
+- **And** no line of that team carries the difference
 
 #### Scenario: The export carries cost centers
 - **Given** a division with the cost center `CC-410` and two teams that name none

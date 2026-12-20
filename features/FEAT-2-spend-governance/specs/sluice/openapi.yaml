@@ -731,7 +731,9 @@ components:
                     enum: [attempt, caller, person]
                   ref:
                     type: string
-                    description: The attempt id, the trusted caller, or for a person key the person's own subject.
+                    description: |
+                      The attempt id, the trusted caller, or for a person key the person's own
+                      subject; in an alert of a pool above a team, the person's role group instead.
                   spent:
                     $ref: "#/components/schemas/Money"
         addressees:
