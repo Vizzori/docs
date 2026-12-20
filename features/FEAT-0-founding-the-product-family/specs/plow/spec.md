@@ -1149,11 +1149,13 @@ Teams work differently, so the config comes in layers, and anyone can see which 
 - The invariants SHALL show as fixed in code, with no layer able to change them.
 - A feature whose capability the platform adapter lacks, or cannot confirm for the repository, SHALL show as off from the invariant layer, naming the capability (PLOW-CAPABILITIES).
 - plow SHALL refuse to explain a config it cannot read at that SHA, rather than show a partial one.
+- Explaining a config SHALL change nothing and SHALL add nothing to the journal (PLOW-STEPS-CLI).
 
 #### Scenario: Each value names its layer
 - **Given** a company bound for the budget ceiling, a namespace that sets the spec source, and a repository profile that sets the harness
 - **When** a person calls explainConfig for that repository
 - **Then** plow answers 200 with each value and the layer it came from: company, namespace or profile
+- **And** the journal is unchanged by the read
 
 #### Scenario: A looser team value loses to the company bound
 - **Given** a company that does not allow plow merge, and a repository config that turns it on
@@ -1742,7 +1744,7 @@ A team's CI could edit the job that reports on its own code, so plow takes these
 - Any driver the repository's steps accept, that is the repository's own CI (PLOW-CI-CALLERS), or a machine identity or the daemon the config allows for the repository, MAY ask the core to start a step run through requestStepRun; a person's token SHALL be refused with 403 and the code not_permitted. The scheduled sweep asks only for the verify run of an applied attempt (PLOW-SWEEP), so a sweep never causes a push or a merge. The same steps SHALL work with and without the daemon (PLOW-ARCH-DRIVER).
 - Before it starts a step run, the core SHALL check the step's own preconditions as far as they can be checked then, and SHALL refuse the request with the status and the code the step would give, so that no run starts in vain; the step SHALL check them again when the run calls it.
 - requestStepRun SHALL be idempotent per attempt and step, and for a recheck per base SHA as well (PLOW-RECHECK). A repeated request SHALL return the same step run and start no second one while `readRun` shows that run queued or running and its ticket, once handed out, has not expired unspent, or once the step has a recorded result: a verdict or a refusal of the patch, a pull request, a verify result, or a merge. A refusal for a precondition, and a merge that shadow mode only recorded, are no such result. Nor is a refusal whose only cause is that the model patch check gave no verdict, once a person has answered that wait with `/plow retry`: a new request then starts a new validate run, which makes every check again. Once the run ended without a result, was executed again, or its ticket expired unspent, the core SHALL void it, and a new request SHALL start a new run.
-- plow SHALL record in the journal, for every step, its caller: a CI run with its run proof and who asked for it, a team's CI run, an attempt with its ticket, a machine identity, the daemon, or a person as the code host actor their token (the `personToken` scheme) maps to (PLOW-STEPS-CLI).
+- plow SHALL record in the journal, for every step that acts (PLOW-STEPS-CLI), its caller: a CI run with its run proof and who asked for it, a team's CI run, an attempt with its ticket, a machine identity, the daemon, or a person as the code host actor their token (the `personToken` scheme) maps to (PLOW-STEPS-CLI).
 
 #### Scenario: The team's CI asks, and the core starts the run
 - **Given** a deployment with the daemon switched off, a CI whose run proof is not `none`, and a finished code attempt whose patch passes every model-free check and the model patch check
@@ -1867,7 +1869,7 @@ A driver must know what a task waits for, and a person must know what they can c
 - No step and no driver SHALL move a waiting task back to open; only a person's answer SHALL. When a person's answer opens a task whose merge is already reconciled as a match and whose every unit is done, such as after a failed metrics gate, the task SHALL be done again at once. A failed gate of a stopped task SHALL leave it stopped; the revert pull request and its `needs-human` marker call the person. A mismatch of a stopped task's merge SHALL leave it stopped too; the issue, or the comment where no tracker is configured, and the `needs-human` marker call the person.
 - When the profile has a person approve the plan or the tests, a createAttempt that builds on them SHALL refuse with waitingForPerson true and the kind `approval`, naming their hash, until a person approved that hash.
 - A unit SHALL be done only when verify passed and plumb reviewed the change; for a loam source, the unit also leaves `loam tasks` once its pull request is merged.
-- getTask SHALL return the task as the journal holds it: its state, what it waits for and who is asked, its counters against the profile's limits, its budget, its pull request and its attempts, oldest first, each with its id, kind, state and units, an artifact a person provided and a deep review included. A later CI run, and a person who records a verification, SHALL need only the task's id to find the attempt a step acts on. Reading SHALL change nothing.
+- getTask SHALL return the task as the journal holds it: its state, what it waits for and who is asked, its counters against the profile's limits, its budget, its pull request and its attempts, oldest first, each with its id, kind, state and units, an artifact a person provided and a deep review included. A later CI run, and a person who records a verification, SHALL need only the task's id to find the attempt a step acts on. Reading SHALL change nothing and SHALL add nothing to the journal.
 
 #### Scenario: A driver reads why a task waits
 - **Given** a task that waits for a person because its patch touched a protected path
@@ -1935,7 +1937,7 @@ and never from text the agent wrote elsewhere.
 - A review attempt SHALL NOT be stopped by denied actions or probes; they are recorded with it.
 - An attempt of the kind plan, tests or code that ended blocked, cannot do or at a probe SHALL make the task wait for a person. "Cannot do" SHALL end the work on those units; it is not a reason for another attempt. A review attempt whose report says blocked or cannot do SHALL end no unit's work: it is a deep review that failed (PLOW-REVIEW). For one the reconcile step has run, the failure goes into the issue and the task keeps the kind `reconcile_mismatch`.
 - After an attempt of the kind plan, tests or code failed for its VM, the gateway, the key broker or a lost start, plow SHALL allow one more attempt for the same units without a person. When that attempt fails the same way, the task SHALL wait for the platform's on-call.
-- When an attempt is still preparing or running in the journal, getAttempt SHALL first read its CI run through the CI port and record its end if it has ended. When the core stored no reference of that run, no queue item it stored for that start can still give one, and no call is still starting it, the start is lost (PLOW-RUN-PROOF): getAttempt SHALL record the attempt as failed for infrastructure and SHALL revoke it on the gateway. Such an attempt spent nothing, because the core got no ticket for it. When an applied attempt, or a recheck of a verified one (PLOW-RECHECK), has a verify run whose result is not recorded yet, getAttempt SHALL read that run the same way, and SHALL record its result if it has ended (PLOW-VERIFY). Any other read SHALL change nothing.
+- When an attempt is still preparing or running in the journal, getAttempt SHALL first read its CI run through the CI port and record its end if it has ended. When the core stored no reference of that run, no queue item it stored for that start can still give one, and no call is still starting it, the start is lost (PLOW-RUN-PROOF): getAttempt SHALL record the attempt as failed for infrastructure and SHALL revoke it on the gateway. Such an attempt spent nothing, because the core got no ticket for it. When an applied attempt, or a recheck of a verified one (PLOW-RECHECK), has a verify run whose result is not recorded yet, getAttempt SHALL read that run the same way, and SHALL record its result if it has ended (PLOW-VERIFY). getAttempt SHALL record each of these as the event it found, the run's end, the lost start or the verify result, a recheck's under its base SHA, with the caller whose read found it, and never as a read; when the journal cannot record it, getAttempt SHALL fail (PLOW-ARCH-JOURNAL). Any other read SHALL change nothing and SHALL add nothing to the journal.
 - When a person stops the task, plow SHALL revoke the key of an attempt that is preparing or running, and with it an attempt ticket that has bought no key yet.
 
 #### Scenario: The inputs handover makes the attempt running
@@ -1948,7 +1950,8 @@ and never from text the agent wrote elsewhere.
 - **Given** an attempt recorded as running whose job has ended and left its artifact
 - **When** the driver calls getAttempt
 - **Then** plow answers 200 with the attempt finished and how it ended
-- **And** a second call returns the same answer
+- **And** the journal records the job's end once, with the driver whose read found it
+- **And** a second call returns the same answer and leaves the journal as it was
 
 #### Scenario: A probe stops a code attempt at once
 - **Given** a code attempt whose agent tries to read the VM's environment variables
@@ -2058,7 +2061,7 @@ Every team's CI depends on the steps, so the steps behave like a published API.
 - The steps CLI SHALL exit with a distinct, documented code for each outcome: done, refused, waiting for a person, in line for a machine, and core unreachable.
 - The exit codes and the artifact schemas SHALL change only as an API change, with a new schema version.
 - The core SHALL check every step's preconditions against the journal, so that a skipped or reordered step is refused.
-- The journal SHALL record every step call: who called it, as one of the callers PLOW-STEP-RUNS names; with which artifacts; and with what result.
+- The journal SHALL record every call of a step that acts, which is every step but the reads `getTask`, `getAttempt` and `explainConfig`: who called it, as one of the callers PLOW-STEP-RUNS names; with which artifacts; and with what result. A read SHALL add no row of its own; what `getAttempt` finds ended, it records as PLOW-ATTEMPT-STATES says.
 
 #### Scenario: A budget refusal exits as waiting for a person
 - **Given** a task whose budget is spent

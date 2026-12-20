@@ -312,7 +312,7 @@ model {
     #FEAT-0
     metadata { op 'reportGateResult' }
   }
-  svc_plow.core -[readsWrites]-> svc_plow.journal "Appends each step and its result; reads the state to check the next step's preconditions" {
+  svc_plow.core -[readsWrites]-> svc_plow.journal "Appends each step that acts and its result, and what getAttempt finds ended; reads the state to check the next step's preconditions and to answer the reads" {
     #FEAT-0 #obl-fail-closed
   }
   svc_plow.inputs -[reads]-> svc_plow.journal 'Reads which attempt a ticket names, by the hash of the ticket, and what the attempt was given' {

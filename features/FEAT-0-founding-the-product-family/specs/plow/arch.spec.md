@@ -278,7 +278,7 @@ reconciliation reads. It keeps the obligation `fail-closed`; see
 
 - The journal SHALL be append-only: the core's runtime database role SHALL only insert and read, triggers SHALL refuse UPDATE, DELETE and TRUNCATE, and migrations SHALL run under a separate role.
 - Each journal row SHALL carry a hash chain, and the journal SHALL be exported in near real time to a store outside its database host, where the chain is checked.
-- The core SHALL record a step in the journal before it reports the step's result, and a step the journal cannot record SHALL fail and change nothing else.
+- The core SHALL record a step that acts in the journal before it reports the step's result, and a step the journal cannot record SHALL fail and change nothing else. A read records no call of its own (PLOW-STEPS-CLI); a read the journal cannot answer SHALL fail too, and so SHALL a getAttempt that cannot record what it found ended (PLOW-ATTEMPT-STATES).
 
 Covers: svc_plow.core, svc_plow.journal, plow -> plow
 

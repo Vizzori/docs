@@ -24,7 +24,7 @@ would hold. So it holds nothing that acts.
 - The console SHALL sign a person in through the platform's OpenID Connect (OIDC) sign-in that the `personToken` scheme names, and SHALL call the core only with that person's token, for no longer than the token lives. Its server SHALL keep the token only in the person's session, and SHALL keep no other record of a person, a task or a figure.
 - The console's server SHALL reach only the core. It SHALL have no network path to sluice, to the code host, to the CI system, to the journal or to any store of the core; a figure of sluice's reaches it only through the core.
 - The console SHALL be built from a directory outside the sealed core, and the core SHALL import nothing from it, by the same required import check as for the client (PLOW-ARCH-SEALED-CORE).
-- The core SHALL treat a call from the console as a call from the person whose token it carries, and SHALL record each call of a step that acts in the journal with the caller kind `person`.
+- The core SHALL treat a call from the console as a call from the person whose token it carries, and SHALL record each call of a step that acts in the journal with the caller kind `person`. A read SHALL add nothing to the journal (PLOW-STEPS-CLI).
 
 Covers: plow, svc_plow.console, developer -> plow, plow -> plow
 

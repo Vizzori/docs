@@ -132,7 +132,8 @@ paths:
       summary: Read a task as it stands
       description: |
         The task's state, what it waits for and who is asked, its units, its budget, its stage
-        counters, its pull request and its attempts. Reading changes nothing. A driver reads the task to decide
+        counters, its pull request and its attempts. Reading changes nothing and adds nothing to
+        the journal. A driver reads the task to decide
         its next step; the core decides nothing on the strength of what a driver read.
       parameters:
         - $ref: "#/components/parameters/TaskId"
@@ -166,7 +167,9 @@ paths:
         driver without the daemon learns that the VM is done. An attempt whose start is lost has no
         run to read, and the core records it as failed for infrastructure and revokes it. When the attempt's verify step run has
         ended and its result is not recorded yet, the core reads the outcome and the report from
-        that run's own artifact and records them (PLOW-VERIFY). Reading the same ended attempt
+        that run's own artifact and records them (PLOW-VERIFY). The journal records each of these
+        as the event the read found, with the caller whose read found it, and never the read
+        itself; a read that finds nothing new adds nothing to it. Reading the same ended attempt
         again returns the same answer.
       parameters:
         - $ref: "#/components/parameters/AttemptId"
@@ -992,7 +995,8 @@ paths:
       description: |
         Each value shows the layer it came from. A feature that a missing capability turned off
         shows as off from the invariant layer, whatever the company and the team set, with that
-        capability named in the value's `capability` (PLOW-CAPABILITIES).
+        capability named in the value's `capability` (PLOW-CAPABILITIES). Explaining changes
+        nothing and adds nothing to the journal.
       parameters:
         - name: repository
           in: query
@@ -2442,7 +2446,7 @@ components:
       type: string
       enum: [core_run, ci_run, attempt, machine, daemon, person]
       description: |
-        Who called a step, as the journal records it for every step call (PLOW-STEPS-CLI,
+        Who called a step, as the journal records it for every call of a step that acts (PLOW-STEPS-CLI,
         PLOW-STEP-RUNS): `core_run`, a CI run the core started, with its run proof and who asked
         for it; `ci_run`, a run of a team's own CI; `attempt`, an attempt with its attempt ticket
         (the `attemptTicket` scheme); `machine`, a machine identity; `daemon`, plow's optional

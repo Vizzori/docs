@@ -123,7 +123,7 @@ each is the contract, and each `arch.spec.md` says how the obligations are kept.
 | plow works without loam, and a task cannot change what judges it | PLOW-INTAKE, PLOW-ARCH-READ-FROM-BASE, LOAM-ARCH-RUN-AS-PROCESS, `flow_task_from_source` | [plow](specs/plow/arch.spec.md), [loam](specs/loam/), [task-from-source.likec4](usecases/task-from-source.likec4) |
 | Every change is reviewed, and a missing review never looks clean | PLOW-REVIEW, PLOW-ARCH-PLUMB-INTEGRATOR, SLUICE-ARCH-TRUSTED-EDGE, `flow_review` | [plow](specs/plow/spec.md), [review.likec4](usecases/review.likec4) |
 | A merge that bypassed the record calls a person | PLOW-RECONCILE, PLOW-ARCH-RECONCILE, `flow_merge` | [plow](specs/plow/spec.md), [merge.likec4](usecases/merge.likec4) |
-| Every step is on record, and verification is its own step | PLOW-VERIFY, PLOW-ARCH-JOURNAL | [plow](specs/plow/arch.spec.md) |
+| Every step that acts is on record, and verification is its own step | PLOW-VERIFY, PLOW-ARCH-JOURNAL | [plow](specs/plow/arch.spec.md) |
 | A deploy whose metrics are missing is not healthy | PLOW-GATE, PLOW-ARCH-GATE | [plow](specs/plow/spec.md) |
 | The trusted parts cannot be changed or reached from the untrusted ones | PLOW-ARCH-SEALED-CORE, SLUICE-TEAMS, SLUICE-TICKETS, SLUICE-ARCH-BROKER, SLUICE-ARCH-ADMIN-LISTENER | [plow](specs/plow/arch.spec.md), [sluice](specs/sluice/arch.spec.md) |
 | No lock-in to one gateway | PLOW-ARCH-GATEWAY-ADAPTER, [decision 0007](../../architecture/adrs/0007-own-narrow-gateway.md) | [plow](specs/plow/arch.spec.md) |

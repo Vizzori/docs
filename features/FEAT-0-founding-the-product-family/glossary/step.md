@@ -19,5 +19,7 @@ units, an attempt, or for the sweep a [repository](repository.md)), and exits wi
 retried job starts no second attempt and reserves no second budget.
 
 plow's core checks each step's preconditions against its [journal](journal.md) and refuses a step
-that would break an invariant. Which steps run, and in what order, is the [driver](driver.md)'s
+that would break an invariant. The journal records every step that acts; the two reads and the
+config explanation change nothing and add nothing to it, except that `getAttempt` records a run's
+end or a verify result it finds. Which steps run, and in what order, is the [driver](driver.md)'s
 choice.
