@@ -218,9 +218,9 @@ paths:
       tags: [Budgets]
       summary: The budget alerts of the pools the caller may see
       description: |
-        Threshold, forecast and anomaly alerts of every pool the caller may see, and alerts that
-        sluice's anomaly detector is not running, newest first, as sluice recorded them. Reading
-        changes nothing.
+        Threshold, forecast, anomaly and hold alerts of every pool the caller may see, newest
+        first, as sluice recorded them, with the time sluice's ledger last completed its hourly
+        run. When that run is late, alerts may be missing. Reading changes nothing.
       security:
         - personToken: []
       parameters:
@@ -480,10 +480,10 @@ paths:
       tags: [Reads and sweep]
       summary: The journal entries the caller may read
       description: |
-        The journal's entries for one repository, newest first: every step call with its caller,
-        every move of a task with the event and who caused it, every command with its author, and
-        every hold and release of a pool the caller may see. An entry shows no credential, no
-        ticket and no hash of one. Reading changes nothing.
+        The journal's entries for one repository, newest first: every call of a step that acts with
+        its caller, every move of a task with the event and who caused it, every command with its
+        author, and every hold and release of a pool the caller may see. An entry shows no
+        credential, no ticket and no hash of one. Reading changes nothing.
       security:
         - personToken: []
       parameters:
@@ -520,6 +520,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: The code host or the journal does not answer (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
 components:
   parameters:
@@ -551,10 +557,12 @@ components:
       name: poolId
       in: path
       required: true
-      description: The pool's id, as the config's company layer names it and sluice holds it
+      description: |
+        The pool's id, as the config's company layer names it and sluice holds it: a company or
+        division pool, a team, or a lane, written as the team's id, a dot and `people` or `agents`.
       schema:
         type: string
-        pattern: "^[a-z0-9][a-z0-9/-]{0,127}$"
+        pattern: "^[a-z0-9][a-z0-9-]{0,62}(\\.(people|agents))?$"
 
   schemas:
     Role:
@@ -632,12 +640,13 @@ components:
           properties:
             by:
               type: string
-              enum: [command, config_change, code_change, mirror_request, security_owner]
+              enum: [command, config_change, code_change, mirror_request, verification, security_owner]
               description: |
                 - `command`: a `/plow` command answers it; `commands` lists the ones the caller may use.
                 - `config_change`: a change of the config through a pull request answers it, such as a sandbox permission; no command does.
                 - `code_change`: a person makes the change the agent may not, such as one under a protected path.
                 - `mirror_request`: a request to the package mirror's owners answers it.
+                - `verification`: a person with write permission who is not a requester of the task records the verification through recordVerification (PLOW-VERIFY).
                 - `security_owner`: only the security owner releases it.
             commands:
               type: array
@@ -647,7 +656,7 @@ components:
                 properties:
                   command:
                     type: string
-                    enum: [budget, retry, approve, stop, review_deep, review_skip]
+                    enum: [budget, retry, approve, stop, review_deep, review_skip, fix]
                   via:
                     type: string
                     enum: [text, comment]
@@ -734,8 +743,9 @@ components:
             - $ref: "#/components/schemas/Money"
         thresholdsCrossed:
           type: array
+          description: The thresholds crossed this month, in percent of the limit
           items:
-            type: string
+            type: integer
         held:
           type: boolean
           description: True while a person holds the pool
@@ -775,22 +785,22 @@ components:
           type: string
         kind:
           type: string
-          enum: [threshold, forecast, anomaly, detector]
-          description: "`detector`: sluice's anomaly detector did not run when it should have, so anomalies may be missing"
+          enum: [threshold, forecast, anomaly, hold]
+          description: The kind sluice gave the alert; `hold` says that a person held or released the pool
         poolId:
           type: string
         value:
           $ref: "#/components/schemas/Money"
         threshold:
-          type: string
-          description: The threshold crossed, as the pool sets it
+          type: integer
+          description: The threshold crossed, in percent of the limit, as the pool sets it
         raisedAt:
           type: string
           format: date-time
 
     BudgetAlertList:
       type: object
-      required: [items, readAt]
+      required: [items, ledgerRunAt, readAt]
       properties:
         items:
           type: array
@@ -798,13 +808,17 @@ components:
             $ref: "#/components/schemas/BudgetAlert"
         next:
           type: string
+        ledgerRunAt:
+          type: string
+          format: date-time
+          description: When sluice's ledger last completed its hourly run; when that is late, alerts may be missing
         readAt:
           type: string
           format: date-time
 
     SpendStatement:
       type: object
-      required: [month, poolId, closedAt, lines]
+      required: [month, poolId, closedAt, lines, readAt]
       description: A closed statement, as sluice gave it; it never changes, and a later correction comes as an adjustment of a later month
       properties:
         month:
@@ -818,7 +832,7 @@ components:
           type: array
           items:
             type: object
-            required: [poolId, lane, model, amount]
+            required: [poolId, amount]
             properties:
               poolId:
                 type: string
@@ -827,13 +841,19 @@ components:
               lane:
                 type: string
                 enum: [people, agents]
+                description: Absent on an adjustment of the company pool, which belongs to no lane
               model:
                 type: string
+                description: Absent on an adjustment of the company pool
               amount:
                 $ref: "#/components/schemas/Money"
               adjustmentOf:
                 type: string
                 description: For an adjustment, the month it corrects
+        readAt:
+          type: string
+          format: date-time
+          description: When sluice gave this statement
 
     HoldRequest:
       type: object

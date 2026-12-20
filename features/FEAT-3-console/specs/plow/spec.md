@@ -77,7 +77,7 @@ A person should not have to look for work plow is holding: what waits for them c
 oldest first, with the way to answer it.
 
 - listWaiting SHALL list every task that waits for a person (PLOW-WAITING) in a repository the caller can read, for which the caller is the person asked, or holds the right to at least one command that answers that kind of wait, by the same policy that decides the command (PLOW-COMMANDS), oldest wait first.
-- Each item SHALL carry the task, its repository, its pull request when it has one, the wait as getTask shows it (its kind, reason, person asked and since when), what the wait holds up, and how the caller can answer it: by a command, by a change of the config, by a change of the code, by a request to the package mirror's owners, or only by the security owner.
+- Each item SHALL carry the task, its repository, its pull request when it has one, the wait as getTask shows it (its kind, reason, person asked and since when), what the wait holds up, and how the caller can answer it: by a command, by a change of the config, by a change of the code, by a request to the package mirror's owners, by a verification a person records (PLOW-VERIFY), or only by the security owner.
 - For a command, each item SHALL name only the commands the caller may use for that wait, and for each whether the core takes it from the caller's own postCommand call (`text`) or only as a comment on the pull request (`comment`).
 - A wait of the kind `probe` SHALL show to a member of the team as answered only by the security owner, with no command, and to the security owner with `/plow retry`.
 - listWaiting SHALL change nothing, and SHALL refuse with 409 `precondition_failed` when the code host does not answer, rather than list waits without the caller's rights.
@@ -91,6 +91,11 @@ oldest first, with the way to answer it.
 - **Given** a task that waits because the agent needs a network host its profile does not allow
 - **When** a person with write permission calls listWaiting
 - **Then** the item says it is answered by a change of the config, and lists no command
+
+#### Scenario: A wait for a verification says that a person records it
+- **Given** a task that waits with the kind `human_verify`, because its repository has no runnable tests
+- **When** a person with write permission who did not request the task and provided none of it calls listWaiting
+- **Then** the item says it is answered by a verification a person records
 
 #### Scenario: A probe shows only the security owner's way out
 - **Given** a task that waits with the kind `probe`
@@ -165,7 +170,7 @@ view turns spend into a contest ([decision 18](../../../../architecture/adrs/001
 - A pool the caller may not see SHALL be left out with everything under it; the answer SHALL never show a sum that includes a pool the caller may not see beside that pool's absence.
 - The answer SHALL carry the caller's own allowance when the caller has one. Rows for the people of a team SHALL be given only on a team's pool, only to its owners, and ordered by the person's stable id.
 - No operation and no view SHALL order people, teams or pools by spend, or show a rank, a leaderboard or a badge for spend.
-- listBudgetAlerts SHALL list the threshold, forecast and anomaly alerts of the pools the caller may see, and every alert that sluice's anomaly detector did not run, newest first, as sluice's `listAlerts` recorded them.
+- listBudgetAlerts SHALL list the threshold, forecast, anomaly and hold alerts of the pools the caller may see, newest first, as sluice's `listAlerts` recorded them, and SHALL give the time sluice's ledger last completed its hourly run, as `listAlerts` gave it, so that a person sees when the ledger stopped and alerts may be missing.
 
 #### Scenario: A team owner sees the team's people, in a fixed order
 - **Given** a team pool with three people, and its owner
@@ -317,7 +322,7 @@ A number a person acts on must be current or say how old it is; a zero in place 
 could read is a wrong answer ([the fail-closed decision](../../../../architecture/adrs/0011-fail-closed.md)).
 
 - Every figure the core takes from sluice SHALL carry the time sluice gave it, and every answer SHALL carry the oldest such time it holds. The core SHALL serve no figure from sluice older than 60 seconds as current.
-- When sluice, the code host or the journal does not answer, the core SHALL refuse the read with 409 `precondition_failed`, and SHALL never answer a zero, an empty list or an older figure in its place.
+- When sluice, the code host or the journal does not answer, the core SHALL refuse the read with 409 `precondition_failed`, and SHALL never answer a zero, an empty list or an older figure in its place. Only getInstallationHealth SHALL answer all the same, and SHALL show what does not answer as PLOW-CONSOLE-HEALTH says.
 - The console SHALL show the time of every figure, SHALL show a figure it could not read as unavailable with the reason, and SHALL keep no figure of its own beyond the page a person has open.
 
 #### Scenario: sluice is down and the console says so
@@ -360,9 +365,9 @@ Operations: listAuditEntries
 Who did what is the question every exception ends with, so the journal is readable to the people of
 the repository.
 
-- listAuditEntries SHALL answer the journal's entries of one repository the caller can read, newest first: each step call with its caller kind and caller, each move of a task with its event and who caused it, each command with its author, and each hold and release of a pool the caller may see.
+- listAuditEntries SHALL answer the journal's entries of one repository the caller can read, newest first: each call of a step that acts with its caller kind and caller, each move of a task with its event and who caused it, each command with its author, and each hold and release of a pool the caller may see.
 - An entry SHALL show no credential, no ticket and no hash of one.
-- Reading SHALL change nothing, and SHALL refuse a repository the caller cannot read with 403 `not_permitted`.
+- Reading SHALL change nothing, SHALL refuse a repository the caller cannot read with 403 `not_permitted`, and SHALL refuse with 409 `precondition_failed` when the code host or the journal does not answer.
 
 #### Scenario: Who skipped a review is on record
 - **Given** a task whose review escalation a person lifted with `/plow review skip`
