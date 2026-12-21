@@ -159,10 +159,10 @@
 | Что не так | Где |
 |---|---|
 | **plow не сможет взять ни одной настоящей задачи.** Проверки без модели, чтение задач и подключение к git-хостингу отложены в фичи, которых ещё нет. Внутреннюю часть plow начать можно | [FEAT-0, Scope](../features/FEAT-0-founding-the-product-family/intent.md) |
-| **Разрешение не помогает.** Агенту не хватило доступа, админ его выдал, но задача навсегда держит старый конфиг и упрётся снова | PLOW-INTAKE и PLOW-WAITING в [spec.md](../features/FEAT-0-founding-the-product-family/specs/plow/spec.md), PLOW-CONFIG-APPLY в [FEAT-4](../features/FEAT-4-one-place-to-manage-the-platform/specs/plow/spec.md) |
+| **Разрешение не помогает.** Агенту не хватило доступа, админ его выдал, но задача навсегда держит старый конфиг и упрётся снова | PLOW-INTAKE и PLOW-WAITING в [spec.md](../features/FEAT-0-founding-the-product-family/specs/plow/spec.md), PLOW-CONFIG-APPLY в [FEAT-4](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-4-one-place-to-manage-the-platform/specs/plow/spec.md) |
 | **Защищённый файл — тупик.** Изменение должен сделать человек, но его патч отклоняет та же проверка | PLOW-WAITING, PLOW-PROVIDE, PLOW-ARCH-PROTECTED-PATHS |
 | **Одно событие, два правила.** Правка защищённого файла — и атака, и обычное ожидание | PLOW-ATTEMPT-STATES против PLOW-VALIDATE |
-| **Секрет показывают.** Патч, отклонённый из-за секрета, виден вместе с ним всем, у кого есть чтение | PLOW-CONSOLE-ATTEMPT-WORK в [FEAT-3](../features/FEAT-3-console/specs/plow/spec.md) |
+| **Секрет показывают.** Патч, отклонённый из-за секрета, виден вместе с ним всем, у кого есть чтение | PLOW-CONSOLE-ATTEMPT-WORK в [FEAT-3](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-3-console/specs/plow/spec.md) |
 | **Агент чинит вслепую.** Что правки идут поверх прежних, предложено в OQ-56, но в требования не внесено. Список тестов, упавших в нашей проверке, агент не получает | PLOW-ATTEMPT, OQ-56 |
 | **Предел запусков не отличает человека от агента.** После третьего запуска каждый следующий надо разрешать, даже если человек просто уточнил задачу. Его слово должно начинать счёт заново, а жёстким остаётся предел денег | PLOW-NO-PROGRESS |
 | **Обещаем обновлять зависимости, но всегда отказываем.** Файлы зависимостей защищены | [FEAT-0, Why](../features/FEAT-0-founding-the-product-family/intent.md) против PLOW-ARCH-PROTECTED-PATHS |

@@ -8,7 +8,7 @@ Date: 2026-12-20
 Companies keep their people in different places: Keycloak, a directory that speaks the Lightweight
 Directory Access Protocol (LDAP), FreeIPA, which is such a directory with more around it. plow's
 console ([0019](0019-the-console-holds-no-right.md)) and sluice's person edge
-([0017](0017-people-reach-models-through-sluice.md)) both need to know who a person is and which
+([0017](https://github.com/Vizzori/docs/blob/0382362/architecture/adrs/0017-people-reach-models-through-sluice.md), withdrawn on 2026-12-21) both need to know who a person is and which
 groups they belong to.
 
 Speaking LDAP ourselves would mean that a person types the company password into our page. The
