@@ -8,7 +8,7 @@ owner: ybotok
 
 sluice is a narrow model gateway. It stands between the programs that ask a language model for
 something — a coding agent running an [attempt](../../glossary/attempt.md) in a disposable
-virtual machine (VM), plumb's reviewer, plow's validator — and the model providers. It holds the
+virtual machine (VM), vizzori's reviewer, plow's validator — and the model providers. It holds the
 providers' keys, so nobody else has to, and it holds the money: every key it issues has a budget,
 and every request is paid for before it is sent.
 
@@ -21,7 +21,7 @@ and has no user interface.
 A request reaches sluice through one of two edges. The
 [attempt edge](../../glossary/attempt-edge.md) sits in the network of attempt VMs: the agent
 sends its request with the attempt's ticket and no key, and the edge adds the attempt's key
-outside the VM. The [trusted edge](../../glossary/trusted-edge.md) serves plumb and plow's
+outside the VM. The [trusted edge](../../glossary/trusted-edge.md) serves vizzori and plow's
 validator. Behind both, the [key broker](../../glossary/key-broker.md) issues one
 [attempt key](../../glossary/attempt-key.md) per attempt, and only for an attempt plow has
 registered with sluice beforehand, in exchange for its
@@ -35,10 +35,10 @@ by default.
 
 Teams, attempt registrations and tickets, the spend of an attempt and the revocation of its key are
 managed through an admin application programming interface (API) on a separate listener, whose
-only client is plow. sluice also has users without plow, such as plumb run from a team's own
+only client is plow. sluice also has users without plow, such as vizzori run from a team's own
 CI, but every caller still comes through one of the two edges with a key the key broker
 issued. How such callers get keys and teams without plow is open (OQ-6 and OQ-23 in
-[FEAT-0's intent](../../intent.md)). plumb has settled its side of OQ-6: its command-line interface
+[FEAT-0's intent](../../intent.md)). vizzori has settled its side of OQ-6: its command-line interface
 (CLI) in a team's CI never uses the trusted edge, and asks sluice for a short-lived key for its
 job. sluice checks no such job itself, so who checks it and asks sluice for its ticket is still
 OQ-6; by default it is the product that serves the job, as an admin client of its own (OQ-23).

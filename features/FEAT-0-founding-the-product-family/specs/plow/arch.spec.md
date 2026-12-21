@@ -157,13 +157,13 @@ The boundary between the hostile VM and the single writer is the validator and i
 [verdict](../../glossary/verdict.md). It keeps the obligation `verdict-before-push`; see
 [the validate-before-push decision](../../../../architecture/adrs/0009-validate-before-push.md).
 
-- The validator SHALL run plumb's [model-free checks](../../glossary/model-free-checks.md) in its own process, as a library, and then the model patch check, before any push.
-- "plumb level 0" is a cheap model review, not these checks; the validate step SHALL NOT depend on any review level.
+- The validator SHALL run vizzori's [model-free checks](../../glossary/model-free-checks.md) in its own process, as a library, and then the model patch check, before any push.
+- "vizzori level 0" is a cheap model review, not these checks; the validate step SHALL NOT depend on any review level.
 - The verdict signer SHALL be the only holder of the verdict signing key, and SHALL sign a verdict bound to the patch digest and the base SHA. It SHALL mark a recheck's verdict as one inside what it signs, and the bot-applier SHALL refuse to push on a verdict so marked (PLOW-RECHECK).
 - The core SHALL hand the bot-applier a patch only together with its signed verdict, and the bot-applier SHALL check the signature and the digest before it writes.
 - When the model patch check cannot run, the validator SHALL refuse the patch rather than sign on the model-free checks alone.
 
-Covers: svc_plow.validator, svc_plow.signer, plow -> plumb, plow -> plow
+Covers: svc_plow.validator, svc_plow.signer, plow -> vizzori, plow -> plow
 
 #### Scenario: A patch changed after signing is not pushed
 - **Given** a signed verdict for one patch
@@ -191,14 +191,14 @@ the obligation `protected-paths`; see
 
 - The validator SHALL refuse a patch that touches a [protected path](../../glossary/protected-path.md).
 - The protected paths SHALL include what runs with the repository's rights: the CI definition of every CI that can build the repository, and every file of the repository each uses: what the configured CI port's `protectedPaths` lists for its CI (PLOW-PORT-CI), and, whatever CI the installation configures, the CI definition paths of every CI that a platform adapter names, such as `.gitlab-ci.yml`, `.gitlab/`, `.github/`, `.forgejo/`, `.gitea/`, `.circleci/`, `Jenkinsfile`, `azure-pipelines.yml` and `bitbucket-pipelines.yml`, and the CI definition of any other CI the team names for the repository, scripts that CI calls, dependency manifests and lock files, Dockerfiles and Git hooks. A part of a CI definition that is kept outside the repository is out of a patch's reach, and `protectedPaths` SHALL list it as an outside source. When the CI adapter publishes no list of protected CI paths for its CI, or its `protectedPaths` gives none for the repository, or gives a list that a source the adapter cannot read makes incomplete, the validator SHALL refuse every patch for that CI or that repository (PLOW-ARCH-ADAPTER-CONFORMANCE).
-- The protected paths SHALL include what judges the agent or governs review: every file named `CODEOWNERS`, at any path, whatever the code host or CI, existing tests and test configuration, scanner configuration and suppression files, agent instruction files and folders such as `AGENTS.md`, plumb rule files, `loam.json`, the spec folders (`.kiro/`, `openspec/`, `specs/`, `.specify/` and a loam docs repository), generated Gherkin and plow's config files.
+- The protected paths SHALL include what judges the agent or governs review: every file named `CODEOWNERS`, at any path, whatever the code host or CI, existing tests and test configuration, scanner configuration and suppression files, agent instruction files and folders such as `AGENTS.md`, vizzori rule files, `loam.json`, the spec folders (`.kiro/`, `openspec/`, `specs/`, `.specify/` and a loam docs repository), generated Gherkin and plow's config files.
 - The protected paths SHALL include the paths the team adds.
 - Each [spec-source adapter](../../glossary/spec-source-adapter.md) SHALL name its own folders, and they SHALL become protected paths without any team setting.
 - A tests attempt SHALL be checked against its own profile, which allows test paths only.
 - The only bot change allowed in a spec folder SHALL be the one the core makes: turning one unit's checkbox from `[ ]` to `[x]`.
 - No comment SHALL open a protected path to the agent; a person changes it.
 
-Covers: svc_plow.validator, plow -> plumb
+Covers: svc_plow.validator, plow -> vizzori
 
 #### Scenario: A lock file change is refused
 - **Given** a code attempt whose patch changes the repository's lock file
@@ -227,7 +227,7 @@ Nothing an attempt changes can change what it is judged by. It keeps the obligat
 `read-from-base`; see [the read-from-base decision](../../../../architecture/adrs/0013-read-from-base.md).
 
 - The config resolver SHALL read every config layer from [protected branches](../../glossary/protected-branch.md), at the SHA pinned at intake, through the code host port's `readFiles`; a branch SHALL count as protected only as the port's `protectedHead` proves it, now, and a commit as on it only by git ancestry (PLOW-PORT-CODE-HOST).
-- The inputs server SHALL read the files an attempt needs at the pinned base SHA, and plow SHALL read a task's spec through plumb's adapters at that SHA, never from an attempt's tree. The one exception is the code a review attempt reviews, which the inputs server reads at the pull request's head SHA. The spec, the brief, the rule packs and the config the review judges that code by SHALL still be read at the base SHA, and the inputs server SHALL put the files on the protected paths that judge the agent or govern review (PLOW-ARCH-PROTECTED-PATHS) into a review attempt's bundle as they were at the base SHA, giving the pull request's changes to them only as data in the brief.
+- The inputs server SHALL read the files an attempt needs at the pinned base SHA, and plow SHALL read a task's spec through vizzori's adapters at that SHA, never from an attempt's tree. The one exception is the code a review attempt reviews, which the inputs server reads at the pull request's head SHA. The spec, the brief, the rule packs and the config the review judges that code by SHALL still be read at the base SHA, and the inputs server SHALL put the files on the protected paths that judge the agent or govern review (PLOW-ARCH-PROTECTED-PATHS) into a review attempt's bundle as they were at the base SHA, giving the pull request's changes to them only as data in the brief.
 - The resolver SHALL match a team by the stable id of its [namespace](../../glossary/namespace.md), as the code host port's `resolveRepository` gives it, never by its path.
 - A tightened company bound and a revoked or expired waiver SHALL apply at once, to tasks in flight too, and SHALL be checked again at every privileged step: signing, applying and merging.
 - loam and the other spec tools' command-line programs SHALL run in a separate process with no network, no signing key and no bot token; plow SHALL take only their JavaScript Object Notation (JSON) output, checked against its schema, and SHALL refuse on a parse error.
@@ -259,13 +259,13 @@ Covers: svc_plow.config, svc_plow.inputs, plow -> codeHost, plow -> loam
 
 #### Scenario: loam runs without network or rights
 - **Given** a task whose source is a loam feature
-- **When** plumb's loam adapter runs loam for plow
+- **When** vizzori's loam adapter runs loam for plow
 - **Then** loam runs with no network, no signing key and no bot token
 - **And** output that does not match the schema refuses the intake instead of giving a task with no units
 
 #### Scenario: Output of an unpinned spec tool version is refused
 - **Given** a version set that pins one loam version, and a loam envelope whose `version` names another
-- **When** plumb's loam adapter hands that envelope to plow at intake
+- **When** vizzori's loam adapter hands that envelope to plow at intake
 - **Then** plow refuses the intake with the code precondition_failed
 - **And** no task is recorded
 
@@ -429,7 +429,7 @@ is checked after every merge.
 
 - The post-merge reconciler SHALL read the merged head, the approvals and the review threads from the code host, through the code host port's `readMergeRecord` and `readThread`, for every merge into a target repository, whether a webhook announced it or the scheduled [sweep](../../glossary/sweep.md) found it.
 - When the team turned plow merge on, the reconciliation SHALL run for every merge.
-- A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot, or by a requester in a team the company lets merge its own tasks (PLOW-RECONCILE). A thread whose resolver the code host cannot name SHALL count as not resolved, which is a mismatch (PLOW-CAPABILITIES). The threads of plumb's own findings make no mismatch; they count only before a merge by plow (PLOW-RECONCILE, PLOW-MERGE).
+- A review thread SHALL count as resolved only when its text is unchanged and it was resolved by a person who is neither a requester of the task nor a bot, or by a requester in a team the company lets merge its own tasks (PLOW-RECONCILE). A thread whose resolver the code host cannot name SHALL count as not resolved, which is a mismatch (PLOW-CAPABILITIES). The threads of vizzori's own findings make no mismatch; they count only before a merge by plow (PLOW-RECONCILE, PLOW-MERGE).
 - On a mismatch, the core SHALL call a person and pause plow merge for the team until the security owner lifts the pause (PLOW-COMMANDS), and the bot-applier SHALL open an issue through the tracker port, or, with no tracker configured, write the mismatch into a comment on the pull request with the `needs-human` marker (PLOW-PORT-TRACKER). For a mismatch of the merge itself, such as an approver who requested the task, the bot-applier SHALL also open a revert pull request, through the code host port's `openRevertPullRequest`; for a mismatch of the review, the security owner SHALL be alerted and a person decides whether to revert; for a pull request whose verify failed or never ran, a person decides as well (PLOW-RECONCILE).
 - plow SHALL never merge a revert pull request; a person merges it or closes it. See [the revert decision](../../adrs/0010-revert-pull-request-a-person-merges.md).
 
@@ -490,25 +490,25 @@ Covers: plow -> sluice
 - **When** the config resolver applies the config
 - **Then** the gateway holds a team with exactly those models and limits
 
-### Requirement: plow reads plumb's verdict from plumb's API, never from a status check or a comment
-Requirement-ID: PLOW-ARCH-PLUMB-INTEGRATOR
+### Requirement: plow reads vizzori's verdict from vizzori's API, never from a status check or a comment
+Requirement-ID: PLOW-ARCH-VIZZORI-INTEGRATOR
 
-plow is one integrator of plumb among others, and it trusts only what plumb itself answers.
+plow is one integrator of vizzori among others, and it trusts only what vizzori itself answers.
 
-- plow SHALL submit each review with plumb's `submitReview` and read the result with plumb's `getReview`.
-- plow SHALL never take plumb's verdict or its "uncertain" flag from a status check, which anyone with write permission can set through the code host's API, or from a comment, which someone other than its author can edit.
-- plow SHALL run plumb's model-free checks and spec-source adapters in its own process, as a library, at the version its version set pins.
+- plow SHALL submit each review with vizzori's `submitReview` and read the result with vizzori's `getReview`.
+- plow SHALL never take vizzori's verdict or its "uncertain" flag from a status check, which anyone with write permission can set through the code host's API, or from a comment, which someone other than its author can edit.
+- plow SHALL run vizzori's model-free checks and spec-source adapters in its own process, as a library, at the version its version set pins.
 
-Covers: plow -> plumb
+Covers: plow -> vizzori
 
 #### Scenario: An edited comment does not change the verdict
-- **Given** plumb's review comment on a pull request, edited by a person with maintain permission to say the change passed
+- **Given** vizzori's review comment on a pull request, edited by a person with maintain permission to say the change passed
 - **When** plow records the review
-- **Then** the recorded verdict is the one plumb's getReview returned
+- **Then** the recorded verdict is the one vizzori's getReview returned
 
 #### Scenario: The library is the pinned version
-- **Given** a version set that pins one version of plumb
-- **When** the validator loads plumb's model-free checks
+- **Given** a version set that pins one version of vizzori
+- **When** the validator loads vizzori's model-free checks
 - **Then** the loaded version is the pinned one
 
 ### Requirement: The rig pins one version of every product; tags only when contract tests pass
@@ -517,12 +517,12 @@ Requirement-ID: PLOW-ARCH-VERSION-SET
 The four products are installed together, so they are tested together. See
 [the version set decision](../../../../architecture/adrs/0010-version-set.md).
 
-- The [rig](../../glossary/rig.md) SHALL pin one version of each of loam, plumb, sluice and plow, and SHALL run the contract tests between them and the upgrade from the previous version set. It SHALL need no vendor's code host or CI for this: plow runs there against the in-memory host that its conformance suite ships with (PLOW-ARCH-ADAPTER-CONFORMANCE).
+- The [rig](../../glossary/rig.md) SHALL pin one version of each of loam, vizzori, sluice and plow, and SHALL run the contract tests between them and the upgrade from the previous version set. It SHALL need no vendor's code host or CI for this: plow runs there against the in-memory host that its conformance suite ships with (PLOW-ARCH-ADAPTER-CONFORMANCE).
 - A [version set](../../glossary/version-set.md) SHALL be tagged only when all of those pass.
 - A version set SHALL name every image by its digest, and the trusted side SHALL admit images only by those digests.
-- plow SHALL call loam, plumb and sluice only at the versions its version set names.
+- plow SHALL call loam, vizzori and sluice only at the versions its version set names.
 
-Covers: plow -> sluice, plow -> plumb, plow -> loam
+Covers: plow -> sluice, plow -> vizzori, plow -> loam
 
 #### Scenario: A failing contract test blocks the tag
 - **Given** a rig run with a new sluice version whose contract test with plow fails

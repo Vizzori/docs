@@ -18,7 +18,7 @@ themselves and let an agent write the code; some want a person to take one unit 
 - **A task's input is `{source, change, repository, sha}`**, not "a loam feature". A
   [spec-source adapter](../../features/FEAT-0-founding-the-product-family/glossary/spec-source-adapter.md)
   turns a change into units.
-- **The adapters live in plumb.** plow already depends on plumb, and review needs the same spec
+- **The adapters live in vizzori.** plow already depends on vizzori, and review needs the same spec
   context. Adapters exist for loam, OpenSpec, Kiro, Spec Kit and an issue template.
 - **What an adapter does:** list the changes ready for work; split a change into units (id, text,
   acceptance criteria, order, whether it can run in parallel, a hint about files); give the context
@@ -34,7 +34,7 @@ themselves and let an agent write the code; some want a person to take one unit 
   and each names who does it: a tool, an agent, a person, or nobody. A person brings the artifact
   through the provide step, and it passes the same checks as an agent's. Every artifact carries its
   provenance: agent, person or tool.
-- **A checkbox is not proof.** A unit is done when verify and plumb have passed, not when a
+- **A checkbox is not proof.** A unit is done when verify and vizzori have passed, not when a
   `tasks.md` box is ticked; the agent could tick it itself. A unit is keyed by change, number and a
   hash of its text, so a regenerated plan makes the task stale instead of silently renumbering it.
 
@@ -42,7 +42,7 @@ themselves and let an agent write the code; some want a person to take one unit 
 
 - loam's extras are an upgrade, not a precondition: changes across services, calls checked against
   contracts, and the strict gate after merge.
-- plow reads tasks from loam through plumb's loam adapter, never directly
+- plow reads tasks from loam through vizzori's loam adapter, never directly
   ([0014](0014-dependency-direction.md)).
 - Each spec tool's version is pinned, as loam's is, and each adapter is tested against fixtures from
   real repositories.

@@ -5,9 +5,9 @@ Date: 2026-12-11
 
 ## Context
 
-Four products in four repositories release on their own schedules. plow calls plumb as a library
+Four products in four repositories release on their own schedules. plow calls vizzori as a library
 and over its application programming interface (API), calls sluice over the Hypertext Transfer Protocol (HTTP), and reads loam
-through plumb's adapter. Any pair of versions can disagree about a schema, a status code or a
+through vizzori's adapter. Any pair of versions can disagree about a schema, a status code or a
 meaning, and the disagreement shows up only when they run together.
 
 There is no shared contracts package ([0014](0014-dependency-direction.md)), so nothing at build

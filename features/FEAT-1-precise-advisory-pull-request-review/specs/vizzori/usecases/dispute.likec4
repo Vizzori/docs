@@ -1,0 +1,34 @@
+// vizzori — a maintainer disputes a finding with an argument; vizzori checks once more.
+
+specification {
+  tag req-DIALOG-REVERIFY
+}
+
+views {
+  dynamic view uc_dispute {
+    #req-DIALOG-REVERIFY
+    title 'Flows / A disputed finding is checked once more'
+
+    integrator -> svc_vizzori.intake.http 'postFeedback: the value is validated in the caller, here it is'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the validated event'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port 'records the event before anything else'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.outcomes.port 'hands over the reply'
+    svc_vizzori.outcomes.port -> svc_vizzori.outcomes.recorder 'the reply'
+    svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.classifier 'what does the reply mean?'
+    svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.modelClient 'false positive, with an argument'
+    svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.reviewClient 'verify once more, with the reply as added context'
+    svc_vizzori.outcomes.reviewClient -> svc_vizzori.review.port 'the one re-verification of the finding; a second one is refused'
+    svc_vizzori.review.port -> svc_vizzori.review.verifier 'the finding and the reply'
+    svc_vizzori.review.verifier -> svc_vizzori.review.archiveClient 'the caller the reply names'
+    svc_vizzori.review.archiveClient -> svc_vizzori.archive.port 'reads that file of the snapshot by digest'
+    svc_vizzori.review.verifier -> svc_vizzori.review.modelClient 'refute or confirm, given the argument'
+    svc_vizzori.review.verifier -> svc_vizzori.review.repo 'follow-up: withdrawn, with a short explanation'
+    integrator -> svc_vizzori.intake.http 'getChange: the follow-up to show in the thread'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the query'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.review.port 'reads the findings and follow-ups of the change'
+    svc_vizzori.review.port -> svc_vizzori.review.repo 'findings and follow-ups'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.outcomes.port 'reads the outcomes of the change'
+    svc_vizzori.outcomes.port -> svc_vizzori.outcomes.repo 'outcomes and the closure'
+    integrator <- svc_vizzori.intake.http 'getChange: findings with their outcome and follow-ups, joined by finding identity'
+  }
+}

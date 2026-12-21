@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
-  title: plumb
+  title: vizzori
   version: "1.0.0"
   description: |
-    The contract of the plumb review core. An integrator sends complete review packages and
+    The contract of the vizzori review core. An integrator sends complete review packages and
     feedback, and reads results; a maintainer registers rules and decides on rule candidates.
-    plumb fetches nothing a message does not contain, publishes nothing, and follows no link.
+    vizzori fetches nothing a message does not contain, publishes nothing, and follows no link.
 
 servers:
   - url: http://localhost:7300
@@ -452,7 +452,7 @@ components:
     Wait:
       name: wait
       in: query
-      description: Seconds to hold the request open until the job leaves queued or running; plumb never calls an integrator back.
+      description: Seconds to hold the request open until the job leaves queued or running; vizzori never calls an integrator back.
       schema:
         type: integer
         minimum: 0
@@ -498,7 +498,7 @@ components:
       required: [schema, change]
       properties:
         schema:
-          const: plumb.review/v1
+          const: vizzori.review/v1
         change:
           $ref: "#/components/schemas/Change"
         context:
@@ -628,7 +628,7 @@ components:
                 type: string
         facets:
           type: object
-          description: Optional structured extensions, keyed by name; plumb ignores names it does not know.
+          description: Optional structured extensions, keyed by name; vizzori ignores names it does not know.
           additionalProperties: true
 
     Author:
@@ -640,7 +640,7 @@ components:
         role:
           type: string
           enum: [maintainer, member, outside, bot]
-          description: Asserted by the integrator; plumb learns only from maintainers and members.
+          description: Asserted by the integrator; vizzori learns only from maintainers and members.
 
     JobAccepted:
       type: object
@@ -695,7 +695,7 @@ components:
         earlierFindings:
           type: array
           description: |
-            What became of each finding plumb returned for an earlier revision of the change, apart
+            What became of each finding vizzori returned for an earlier revision of the change, apart
             from dismissed and withdrawn ones (REVIEW-FIX-CHECK); empty or absent when there is none.
           items:
             $ref: "#/components/schemas/FixAnswer"
@@ -749,7 +749,7 @@ components:
           enum: [none, suggested, recommended, started]
         confidence:
           type: number
-          description: How strongly the signals call for a deeper look (DEPTH-BANDS); a higher number means deeper, not that plumb is surer of its findings.
+          description: How strongly the signals call for a deeper look (DEPTH-BANDS); a higher number means deeper, not that vizzori is surer of its findings.
           minimum: 0
           maximum: 1
         reasons:
@@ -963,7 +963,7 @@ components:
       required: [schema, snapshot, scope]
       properties:
         schema:
-          const: plumb.audit/v1
+          const: vizzori.audit/v1
         snapshot:
           $ref: "#/components/schemas/SnapshotRef"
         revision:
@@ -1272,9 +1272,9 @@ components:
       description: >-
         Names a provider family, a model and a connection profile. The model is one that sluice, the
         family's model gateway, offers the project's team. A profile is defined only in the deployment
-        configuration of plumb's Model access, as one of the request formats sluice passes through and a
+        configuration of vizzori's Model access, as one of the request formats sluice passes through and a
         reference to the client certificate sluice's trusted edge accepts; the contract never carries a
-        credential, and plumb holds no model provider key.
+        credential, and vizzori holds no model provider key.
       properties:
         provider:
           type: string

@@ -1,4 +1,4 @@
-// plow: a task from an OpenSpec change, in a team that keeps no loam. plumb's
+// plow: a task from an OpenSpec change, in a team that keeps no loam. vizzori's
 // OpenSpec adapter reads the change's units in process, at the pinned SHA; the
 // task is the same task a loam feature would give.
 
@@ -13,8 +13,8 @@ views {
     svc_plow.core -> svc_plow.config 'resolve the config and choose the profile at that SHA'
     svc_plow.config -> codeHost 'reads the company, namespace, repository and profile layers from protected branches at that SHA'
     svc_plow.core <- svc_plow.config 'the config SHA and the profile'
-    svc_plow.core -> svc_plumb 'reads the change units through plumb OpenSpec adapter, in process, at the base SHA'
-    svc_plow.core <- svc_plumb 'the units with their text and acceptance criteria, checked against the adapter schema'
+    svc_plow.core -> svc_vizzori 'reads the change units through vizzori OpenSpec adapter, in process, at the base SHA'
+    svc_plow.core <- svc_vizzori 'the units with their text and acceptance criteria, checked against the adapter schema'
     svc_plow.core -> svc_plow.journal 'records the task with its units keyed by change, number and text hash, the base SHA, the config SHA and the profile'
     svc_plow.client <- svc_plow.core 'intakeTask: 201, the pinned task'
   }

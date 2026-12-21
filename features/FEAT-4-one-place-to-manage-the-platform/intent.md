@@ -43,7 +43,7 @@ What this feature does:
 What it leaves alone:
 
 - the inbox, tasks, budgets and health, which are FEAT-3's;
-- sluice and plumb: sluice already takes an OIDC token of the issuer its deployment names (FEAT-2).
+- sluice and vizzori: sluice already takes an OIDC token of the issuer its deployment names (FEAT-2).
 
 Out of scope:
 
@@ -89,7 +89,7 @@ Each row states the default that is built if nobody answers it.
 | OQ-2 | May a company use group names where its provider cannot send stable ids? | PLOW-SIGN-IN, PLOW-ACCESS-GRANTS | family owner | no, as FEAT-3 already says: whoever can create a group with the right name would get its role |
 | OQ-3 | Does the broker serve Active Directory directly? | PLOW-SIGN-IN-DIRECTORY | plow owner | not in this change: its group id, `objectGUID`, is binary and nobody has tested it through Dex. Such a company uses a provider that speaks OIDC |
 | OQ-4 | How are hundreds of people tied to their code host accounts? FEAT-0's OQ-44 keeps the mapping in the company layer, by hand. | PLOW-SIGN-IN, PLOW-ONBOARDING | plow owner | as OQ-44 says. An attribute of the directory that holds the code host's stable id, sent as a claim, would remove the manual work and is the likely next step |
-| OQ-5 | How does plow learn which versions of sluice and plumb run? Neither has an operation that says so. | PLOW-INSTALLATION | sluice owner, plumb owner | it does not: they show the version the version set names, with the state `unknown`, until each product gets such a read in a feature of its own |
+| OQ-5 | How does plow learn which versions of sluice and vizzori run? Neither has an operation that says so. | PLOW-INSTALLATION | sluice owner, vizzori owner | it does not: they show the version the version set names, with the state `unknown`, until each product gets such a read in a feature of its own |
 | OQ-6 | Does one console serve several installations, as one Rancher serves several clusters? | `getInstallation` | family owner | no: one console for each installation. Nothing here prevents it later, because the console holds no right in any of them |
 | OQ-7 | How long may a token and a session live? | PLOW-SIGN-IN, PLOW-ARCH-CONSOLE-NO-RIGHT | plow owner | a token 15 minutes, a session 12 hours. The token's life is how long a lost group still works |
 | OQ-8 | How does a person get a token for the steps command-line interface (CLI)? | PLOW-SIGN-IN | plow owner | a `plow login` command with the OAuth 2.0 device authorization grant, as FEAT-2 has for `sluice login`; it comes with the CLI's own feature |

@@ -1,4 +1,4 @@
-// sluice: a trusted caller (plumb, or plow validator) sends a request through the trusted edge.
+// sluice: a trusted caller (vizzori, or plow validator) sends a request through the trusted edge.
 // The body reaches the provider unchanged, in its own format, and is paid like any other, by the
 // team the Sluice-Team header names.
 

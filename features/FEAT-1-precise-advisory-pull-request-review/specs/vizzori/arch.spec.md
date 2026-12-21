@@ -2,17 +2,17 @@
 owner: ybotok
 ---
 
-# plumb — architecture
+# vizzori — architecture
 
 ## Purpose
 
-plumb's review service is one daemon made of seven bounded contexts, and these are the obligations
+vizzori's review service is one daemon made of seven bounded contexts, and these are the obligations
 that keep them apart. Intake is the contract edge: it authenticates, validates, has the archive record what it
 accepted and hands the work to its owner, and it keeps nothing. Archive owns the immutable record
 of everything accepted, file blobs included. Review owns findings, the Rule registry owns rules and
 configuration, Outcomes owns what happened to each finding, Tuning owns what is learned from
 outcomes and is started only by its own scheduler, and Model access owns the only way out of
-plumb, which leads only to sluice, the family's model gateway. plumb holds no model provider key.
+vizzori, which leads only to sluice, the family's model gateway. vizzori holds no model provider key.
 
 Each context owns its store — its own database schema, reachable only through its own repository's
 database role. A context is entered only through its port and left only through its own client for
@@ -25,7 +25,7 @@ alone switches anything.
 ### Requirement: Intake is the only way in, and it decides nothing
 Requirement-ID: ARCH-CONTRACT-BOUNDARY
 
-Nothing reaches plumb except through the published contract, and the edge that serves it holds
+Nothing reaches vizzori except through the published contract, and the edge that serves it holds
 no state and no rule.
 
 - Intake SHALL authenticate every call — integration operations with the project's integration key, maintainer operations with its maintainer key, rule packs with an organization key — and SHALL scope every command to the calling project.
@@ -34,7 +34,7 @@ no state and no rule.
 - Intake SHALL relay an owning context's refusal unchanged, and SHALL answer the state of a change by joining what Review and Outcomes return for it by finding identity.
 - Keys SHALL be kept only as hashes, in the daemon's deployment secrets, with up to two active keys per role and project, so that a key can be rotated without downtime.
 
-Covers: svc_plumb.intake, svc_plumb.intake.http, svc_plumb.intake.dispatcher, integrator -> svc_plumb.intake.http, maintainer -> svc_plumb.intake.http, svc_plumb.intake.http -> svc_plumb.intake.dispatcher
+Covers: svc_vizzori.intake, svc_vizzori.intake.http, svc_vizzori.intake.dispatcher, integrator -> svc_vizzori.intake.http, maintainer -> svc_vizzori.intake.http, svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher
 
 #### Scenario: One project's key cannot read another project's review
 - **Given** a review stored for project A
@@ -56,10 +56,10 @@ There is no shared database: what a context knows, it keeps, and others have to 
 - Another context SHALL get that data only by asking the owner's port.
 - Each context's store SHALL be a database schema of its own, read and written through a database role that only that context's repository holds; snapshot file blobs SHALL live in object storage that only the Archive repository can reach.
 
-Covers: svc_plumb.archive.store, svc_plumb.archive.blobs, svc_plumb.review.store, svc_plumb.rules.store, svc_plumb.outcomes.store, svc_plumb.tuning.store, svc_plumb.gateway.store, svc_plumb.archive.repo, svc_plumb.review.repo, svc_plumb.rules.repo, svc_plumb.outcomes.repo, svc_plumb.tuning.repo, svc_plumb.gateway.repo, svc_plumb.archive.repo -> svc_plumb.archive.store, svc_plumb.archive.repo -> svc_plumb.archive.blobs, svc_plumb.review.repo -> svc_plumb.review.store, svc_plumb.rules.repo -> svc_plumb.rules.store, svc_plumb.outcomes.repo -> svc_plumb.outcomes.store, svc_plumb.tuning.repo -> svc_plumb.tuning.store, svc_plumb.gateway.repo -> svc_plumb.gateway.store
+Covers: svc_vizzori.archive.store, svc_vizzori.archive.blobs, svc_vizzori.review.store, svc_vizzori.rules.store, svc_vizzori.outcomes.store, svc_vizzori.tuning.store, svc_vizzori.gateway.store, svc_vizzori.archive.repo, svc_vizzori.review.repo, svc_vizzori.rules.repo, svc_vizzori.outcomes.repo, svc_vizzori.tuning.repo, svc_vizzori.gateway.repo, svc_vizzori.archive.repo -> svc_vizzori.archive.store, svc_vizzori.archive.repo -> svc_vizzori.archive.blobs, svc_vizzori.review.repo -> svc_vizzori.review.store, svc_vizzori.rules.repo -> svc_vizzori.rules.store, svc_vizzori.outcomes.repo -> svc_vizzori.outcomes.store, svc_vizzori.tuning.repo -> svc_vizzori.tuning.store, svc_vizzori.gateway.repo -> svc_vizzori.gateway.store
 
 #### Scenario: A component reading another context's store fails the boundary check
-- **Given** the C4 model of plumb
+- **Given** the C4 model of vizzori
 - **When** a component of Tuning is drawn reading the finding ledger directly
 - **Then** the boundary check fails and names the ownership rule and that relationship
 
@@ -78,24 +78,24 @@ Every crossing between contexts is visible, named and one-way.
 - Context dependencies SHALL point one way: intake to archive, review, outcomes and rules; tuning to outcomes, archive, review, rules and model access; outcomes to archive, review, rules and model access; review to archive, rules and model access.
 - Tuning SHALL be started only by its own scheduler; no other context calls it.
 
-Covers: svc_plumb.archive.port, svc_plumb.review.port, svc_plumb.rules.port, svc_plumb.outcomes.port, svc_plumb.review.rulesClient, svc_plumb.review.archiveClient, svc_plumb.outcomes.archiveClient, svc_plumb.outcomes.reviewClient, svc_plumb.outcomes.rulesClient, svc_plumb.tuning.outcomesClient, svc_plumb.tuning.archiveClient, svc_plumb.tuning.reviewClient, svc_plumb.tuning.rulesClient, svc_plumb.intake.dispatcher -> svc_plumb.archive.port, svc_plumb.intake.dispatcher -> svc_plumb.review.port, svc_plumb.intake.dispatcher -> svc_plumb.outcomes.port, svc_plumb.intake.dispatcher -> svc_plumb.rules.port, svc_plumb.review.rulesClient -> svc_plumb.rules.port, svc_plumb.review.archiveClient -> svc_plumb.archive.port, svc_plumb.outcomes.archiveClient -> svc_plumb.archive.port, svc_plumb.outcomes.reviewClient -> svc_plumb.review.port, svc_plumb.outcomes.rulesClient -> svc_plumb.rules.port, svc_plumb.tuning.outcomesClient -> svc_plumb.outcomes.port, svc_plumb.tuning.archiveClient -> svc_plumb.archive.port, svc_plumb.tuning.reviewClient -> svc_plumb.review.port, svc_plumb.tuning.rulesClient -> svc_plumb.rules.port
+Covers: svc_vizzori.archive.port, svc_vizzori.review.port, svc_vizzori.rules.port, svc_vizzori.outcomes.port, svc_vizzori.review.rulesClient, svc_vizzori.review.archiveClient, svc_vizzori.outcomes.archiveClient, svc_vizzori.outcomes.reviewClient, svc_vizzori.outcomes.rulesClient, svc_vizzori.tuning.outcomesClient, svc_vizzori.tuning.archiveClient, svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.rulesClient, svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port, svc_vizzori.intake.dispatcher -> svc_vizzori.review.port, svc_vizzori.intake.dispatcher -> svc_vizzori.outcomes.port, svc_vizzori.intake.dispatcher -> svc_vizzori.rules.port, svc_vizzori.review.rulesClient -> svc_vizzori.rules.port, svc_vizzori.review.archiveClient -> svc_vizzori.archive.port, svc_vizzori.outcomes.archiveClient -> svc_vizzori.archive.port, svc_vizzori.outcomes.reviewClient -> svc_vizzori.review.port, svc_vizzori.outcomes.rulesClient -> svc_vizzori.rules.port, svc_vizzori.tuning.outcomesClient -> svc_vizzori.outcomes.port, svc_vizzori.tuning.archiveClient -> svc_vizzori.archive.port, svc_vizzori.tuning.reviewClient -> svc_vizzori.review.port, svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port
 
 #### Scenario: A call into another context's internals fails the boundary check
-- **Given** the C4 model of plumb
+- **Given** the C4 model of vizzori
 - **When** a component of the rule registry is drawn calling the gate of the review engine
 - **Then** the boundary check fails, naming the port rule and the dependency cycle between review and rules
 
 ### Requirement: The archive keeps every accepted message as it came
 Requirement-ID: ARCH-IMMUTABLE-RECORDS
 
-Exact replays and honest audits both depend on knowing precisely what plumb was given.
+Exact replays and honest audits both depend on knowing precisely what vizzori was given.
 
 - The dispatcher SHALL have every accepted request, snapshot and feedback event recorded in the archive, as an immutable, content-addressed record, before any context starts work on it.
 - The archive SHALL never change a record. A refusal by the owning context SHALL be appended as a record of its own, and replays and outcome derivation SHALL skip refused records.
 - The archive SHALL store each file blob once by its digest, SHALL keep requests, snapshot manifests and feedback events for good, and SHALL remove a blob only when no request pinned for a replay sample references it and it is older than the retention period, appending a removal record.
 - Every result SHALL name the records it was computed from.
 
-Covers: svc_plumb.archive, svc_plumb.archive.port -> svc_plumb.archive.repo
+Covers: svc_vizzori.archive, svc_vizzori.archive.port -> svc_vizzori.archive.repo
 
 #### Scenario: A result names the record of its request
 - **Given** a review request that intake accepted and the archive port recorded
@@ -111,7 +111,7 @@ What the engine returns depends on nothing it was not given.
 - The review engine SHALL write nothing but its results — review results, audit results and follow-ups — and only through its ledger repository.
 - A replay job SHALL return its result to the caller, SHALL start no audit and SHALL write nothing.
 
-Covers: svc_plumb.review, svc_plumb.review.triage, svc_plumb.review.anchor, svc_plumb.review.port -> svc_plumb.review.triage, svc_plumb.review.port -> svc_plumb.review.repo, svc_plumb.review.anchor -> svc_plumb.review.repo
+Covers: svc_vizzori.review, svc_vizzori.review.triage, svc_vizzori.review.anchor, svc_vizzori.review.port -> svc_vizzori.review.triage, svc_vizzori.review.port -> svc_vizzori.review.repo, svc_vizzori.review.anchor -> svc_vizzori.review.repo
 
 #### Scenario: The same inputs give the same result
 - **Given** one request, one configuration version, the recorded model responses and the findings returned for the change before its revision
@@ -122,12 +122,12 @@ Covers: svc_plumb.review, svc_plumb.review.triage, svc_plumb.review.anchor, svc_
 ### Requirement: Code is read, never run
 Requirement-ID: ARCH-NO-EXECUTION
 
-Running a repository's own tools is how hosted reviewers have been taken over; plumb does not do it.
+Running a repository's own tools is how hosted reviewers have been taken over; vizzori does not do it.
 
-- plumb SHALL NOT execute code, build scripts, tests, linters or tool configuration from a request or a snapshot.
+- vizzori SHALL NOT execute code, build scripts, tests, linters or tool configuration from a request or a snapshot.
 - The review engine SHALL read snapshot files only through its archive client, as text.
 
-Covers: svc_plumb.review.reviewers, svc_plumb.review.auditor, svc_plumb.review.reviewers -> svc_plumb.review.archiveClient, svc_plumb.review.verifier -> svc_plumb.review.archiveClient, svc_plumb.review.auditor -> svc_plumb.review.archiveClient
+Covers: svc_vizzori.review.reviewers, svc_vizzori.review.auditor, svc_vizzori.review.reviewers -> svc_vizzori.review.archiveClient, svc_vizzori.review.verifier -> svc_vizzori.review.archiveClient, svc_vizzori.review.auditor -> svc_vizzori.review.archiveClient
 
 #### Scenario: A linter configuration in a snapshot is not run
 - **Given** a snapshot that contains a linter configuration file which loads code from the repository
@@ -143,7 +143,7 @@ An audit can take long; a review result never waits for one.
 - The auditor SHALL hand its area to the same reviewers and verification as a review, without a diff.
 - The auditor SHALL run one audit for all escalations of the same area within the coalescing window, finding an earlier one through the ledger repository.
 
-Covers: svc_plumb.review.port -> svc_plumb.review.auditor, svc_plumb.review.triage -> svc_plumb.review.auditor, svc_plumb.review.auditor -> svc_plumb.review.reviewers, svc_plumb.review.auditor -> svc_plumb.review.repo
+Covers: svc_vizzori.review.port -> svc_vizzori.review.auditor, svc_vizzori.review.triage -> svc_vizzori.review.auditor, svc_vizzori.review.auditor -> svc_vizzori.review.reviewers, svc_vizzori.review.auditor -> svc_vizzori.review.repo
 
 #### Scenario: Triage starts an audit without holding the review
 - **Given** a review whose triage reaches the audit threshold
@@ -156,14 +156,14 @@ Requirement-ID: ARCH-SINGLE-EGRESS
 No component reaches a model except through its own context's model client and Model access, and
 Model access reaches models only through sluice, which holds the model provider keys.
 
-- Beyond plumb's own stores, only Model access's sluice client SHALL open network connections, and only to sluice's trusted edge.
+- Beyond vizzori's own stores, only Model access's sluice client SHALL open network connections, and only to sluice's trusted edge.
 - Every other context SHALL reach a model only through its own model client and Model access's port.
 - Every model request SHALL carry its job id, its step, the provider family, model and connection profile that the effective parameters name for that step, the job's limits and whether it is a replay; Model access SHALL refuse a request that lacks any of them, SHALL fail fast on an unknown profile or a request format sluice does not pass through, and SHALL never fall back to a default silently.
 - A connection profile SHALL be defined only in Model access's deployment configuration, as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, which the sluice client resolves at call time.
 - The deployment configuration SHALL name, for each project and connection profile, the sluice team whose budget pays for those model requests, and the sluice client SHALL name that team in the `Sluice-Team` header; nothing in a request SHALL name another team.
-- plumb SHALL hold no model provider key. The client certificate SHALL be held only by the sluice client, and SHALL NOT appear in a log, an error, a result or a string rendering.
+- vizzori SHALL hold no model provider key. The client certificate SHALL be held only by the sluice client, and SHALL NOT appear in a log, an error, a result or a string rendering.
 
-Covers: svc_plumb.gateway, svc_plumb.gateway.port, svc_plumb.gateway.router, svc_plumb.gateway.sluiceClient, svc_plumb.review.modelClient, svc_plumb.outcomes.modelClient, svc_plumb.tuning.modelClient, svc_plumb.gateway.port -> svc_plumb.gateway.router, svc_plumb.gateway.router -> svc_plumb.gateway.sluiceClient, svc_plumb.gateway.sluiceClient -> svc_sluice, svc_plumb.review.modelClient -> svc_plumb.gateway.port, svc_plumb.outcomes.modelClient -> svc_plumb.gateway.port, svc_plumb.tuning.modelClient -> svc_plumb.gateway.port, svc_plumb.review.triage -> svc_plumb.review.modelClient, svc_plumb.review.contextReader -> svc_plumb.review.modelClient, svc_plumb.review.reviewers -> svc_plumb.review.modelClient, svc_plumb.review.verifier -> svc_plumb.review.modelClient, svc_plumb.outcomes.classifier -> svc_plumb.outcomes.modelClient, svc_plumb.tuning.miner -> svc_plumb.tuning.modelClient, svc_plumb.tuning.critic -> svc_plumb.tuning.modelClient
+Covers: svc_vizzori.gateway, svc_vizzori.gateway.port, svc_vizzori.gateway.router, svc_vizzori.gateway.sluiceClient, svc_vizzori.review.modelClient, svc_vizzori.outcomes.modelClient, svc_vizzori.tuning.modelClient, svc_vizzori.gateway.port -> svc_vizzori.gateway.router, svc_vizzori.gateway.router -> svc_vizzori.gateway.sluiceClient, svc_vizzori.gateway.sluiceClient -> svc_sluice, svc_vizzori.review.modelClient -> svc_vizzori.gateway.port, svc_vizzori.outcomes.modelClient -> svc_vizzori.gateway.port, svc_vizzori.tuning.modelClient -> svc_vizzori.gateway.port, svc_vizzori.review.triage -> svc_vizzori.review.modelClient, svc_vizzori.review.contextReader -> svc_vizzori.review.modelClient, svc_vizzori.review.reviewers -> svc_vizzori.review.modelClient, svc_vizzori.review.verifier -> svc_vizzori.review.modelClient, svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.modelClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.modelClient, svc_vizzori.tuning.critic -> svc_vizzori.tuning.modelClient
 
 #### Scenario: A request without a connection profile is refused
 - **Given** a model request from the review engine's model client that names its step, provider family and model but no connection profile
@@ -180,7 +180,7 @@ Covers: svc_plumb.gateway, svc_plumb.gateway.port, svc_plumb.gateway.router, svc
 #### Scenario: A model request reaches only sluice, and carries no provider key
 - **Given** a project and a connection profile for which the deployment configuration names the sluice team that pays
 - **When** the sluice client sends one of the project's model requests under that profile
-- **Then** the only connection plumb opens is to sluice's trusted edge, with the edge's client certificate
+- **Then** the only connection vizzori opens is to sluice's trusted edge, with the edge's client certificate
 - **And** the request names that team in the `Sluice-Team` header and carries no model provider key
 
 ### Requirement: Limits are enforced and every call recorded in Model access
@@ -192,7 +192,7 @@ Spend and determinism are decided in one place.
 - Model access SHALL record every request, response, token count and cost in its call log, and every refusal sluice answered.
 - During a replay under the active configuration, Model access SHALL answer from the recorded response instead of calling sluice.
 
-Covers: svc_plumb.gateway.budget, svc_plumb.gateway.port -> svc_plumb.gateway.budget, svc_plumb.gateway.port -> svc_plumb.gateway.repo, svc_plumb.gateway.budget -> svc_plumb.gateway.repo
+Covers: svc_vizzori.gateway.budget, svc_vizzori.gateway.port -> svc_vizzori.gateway.budget, svc_vizzori.gateway.port -> svc_vizzori.gateway.repo, svc_vizzori.gateway.budget -> svc_vizzori.gateway.repo
 
 #### Scenario: A spent review sends nothing more to sluice
 - **Given** a review whose spend has reached its limit
@@ -209,7 +209,7 @@ A transient failure does not fail a review, and a refusal does not burn its budg
 - On any other answer, among them 422 `budget_exceeded`, 401 `key_invalid` and 400 `request_refused`, the sluice client SHALL fail at once with a typed error naming sluice's code and the cause. A budget sluice refused SHALL never be retried.
 - The call log SHALL record every attempt.
 
-Covers: svc_plumb.gateway.sluiceClient, svc_plumb.gateway.sluiceClient -> svc_sluice
+Covers: svc_vizzori.gateway.sluiceClient, svc_vizzori.gateway.sluiceClient -> svc_sluice
 
 #### Scenario: A rate limit is retried after the delay sluice asks for
 - **Given** sluice answers the first attempt with 429 `rate_limited` and a `Retry-After` of 2 seconds, and the second with a response
@@ -236,7 +236,7 @@ Every candidate takes the same path, so no shortcut can skip verification.
 - The review engine SHALL take every candidate through triage, context reading, proposal, verification, the gate and placement, in that order.
 - No candidate SHALL reach the gate without a verification result.
 
-Covers: svc_plumb.review.contextReader, svc_plumb.review.verifier, svc_plumb.review.triage -> svc_plumb.review.contextReader, svc_plumb.review.contextReader -> svc_plumb.review.reviewers, svc_plumb.review.reviewers -> svc_plumb.review.verifier, svc_plumb.review.verifier -> svc_plumb.review.gate, svc_plumb.review.gate -> svc_plumb.review.anchor
+Covers: svc_vizzori.review.contextReader, svc_vizzori.review.verifier, svc_vizzori.review.triage -> svc_vizzori.review.contextReader, svc_vizzori.review.contextReader -> svc_vizzori.review.reviewers, svc_vizzori.review.reviewers -> svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.gate, svc_vizzori.review.gate -> svc_vizzori.review.anchor
 
 #### Scenario: An unverified candidate never reaches the result
 - **Given** a candidate whose verification request failed
@@ -249,10 +249,10 @@ Requirement-ID: ARCH-FINDING-IDENTITY
 
 Never repeating a finding depends on knowing that two findings are the same one.
 
-- plumb SHALL give every finding an identity derived from its file, the normalized code it concerns, its category and its claim, so that the identity survives line shifts caused by unrelated edits.
+- vizzori SHALL give every finding an identity derived from its file, the normalized code it concerns, its category and its claim, so that the identity survives line shifts caused by unrelated edits.
 - The finding ledger SHALL be the only record the gate consults, through the ledger repository, to decide whether a finding was already returned for the change before this revision.
 
-Covers: svc_plumb.review.gate, svc_plumb.review.gate -> svc_plumb.review.repo
+Covers: svc_vizzori.review.gate, svc_vizzori.review.gate -> svc_vizzori.review.repo
 
 #### Scenario: A shifted line does not create a duplicate
 - **Given** a finding returned for line 40 of a file
@@ -272,7 +272,7 @@ Which rule applied to which file, and every switch of a rule or a configuration,
 - A rule candidate SHALL be registered in the registry before its replay, and the resolver SHALL answer a replay with the active rules plus that candidate.
 - Outcomes and Tuning SHALL read the parameters and explicit rules they need only through their rules clients.
 
-Covers: svc_plumb.rules, svc_plumb.rules.resolver, svc_plumb.rules.lifecycle, svc_plumb.rules.port -> svc_plumb.rules.resolver, svc_plumb.rules.port -> svc_plumb.rules.lifecycle, svc_plumb.rules.resolver -> svc_plumb.rules.repo, svc_plumb.rules.lifecycle -> svc_plumb.rules.repo, svc_plumb.review.triage -> svc_plumb.review.rulesClient, svc_plumb.review.reviewers -> svc_plumb.review.rulesClient, svc_plumb.review.gate -> svc_plumb.review.rulesClient, svc_plumb.outcomes.classifier -> svc_plumb.outcomes.rulesClient, svc_plumb.tuning.miner -> svc_plumb.tuning.rulesClient, svc_plumb.tuning.critic -> svc_plumb.tuning.rulesClient
+Covers: svc_vizzori.rules, svc_vizzori.rules.resolver, svc_vizzori.rules.lifecycle, svc_vizzori.rules.port -> svc_vizzori.rules.resolver, svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle, svc_vizzori.rules.resolver -> svc_vizzori.rules.repo, svc_vizzori.rules.lifecycle -> svc_vizzori.rules.repo, svc_vizzori.review.triage -> svc_vizzori.review.rulesClient, svc_vizzori.review.reviewers -> svc_vizzori.review.rulesClient, svc_vizzori.review.gate -> svc_vizzori.review.rulesClient, svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.rulesClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.rulesClient, svc_vizzori.tuning.critic -> svc_vizzori.tuning.rulesClient
 
 #### Scenario: A result records the versions it used
 - **Given** a project that extends rule pack `base` version 2 under configuration version 5
@@ -289,27 +289,27 @@ Requirement-ID: ARCH-PROJECT-ISOLATION
 
 One project's code and conventions never shape another project's review.
 
-- plumb SHALL NOT combine records of two projects in one model request, one rule or one statistic.
+- vizzori SHALL NOT combine records of two projects in one model request, one rule or one statistic.
 - Published rule packs SHALL be the only data that projects share.
 - Every record SHALL carry its organization and its project.
 - The rule miner SHALL compare a finding only with findings of the same project, and Model access SHALL reuse a recorded response only for a request of the same project.
 
-Covers: plumb, svc_plumb.tuning.miner, svc_plumb.tuning.store, svc_plumb.outcomes.store, svc_plumb.gateway.store
+Covers: vizzori, svc_vizzori.tuning.miner, svc_vizzori.tuning.store, svc_vizzori.outcomes.store, svc_vizzori.gateway.store
 
 #### Scenario: A rule learned in one project stays there
 - **Given** a rule learned in project B that withholds requests for value objects
-- **When** plumb reviews a change in project A, which declares value objects
+- **When** vizzori reviews a change in project A, which declares value objects
 - **Then** the rule is not applied
 
 ### Requirement: Outcomes come from facts; reply classes are recorded as derived
 Requirement-ID: ARCH-OUTCOMES-FROM-FACTS
 
-What plumb learns from is what people did, which a model cannot invent.
+What vizzori learns from is what people did, which a model cannot invent.
 
 - The outcome recorder SHALL derive touched and unanswered from revisions and closures, confirmed addressed from the review engine's findings for the final revision, and dismissed from the replies and thread states of maintainers and members.
 - A reply's class SHALL be recorded as derived by the reply classifier, together with the reply text, so that it can be derived again.
 
-Covers: svc_plumb.outcomes, svc_plumb.outcomes.port, svc_plumb.outcomes.recorder, svc_plumb.outcomes.classifier, svc_plumb.outcomes.port -> svc_plumb.outcomes.recorder, svc_plumb.outcomes.port -> svc_plumb.outcomes.repo, svc_plumb.outcomes.recorder -> svc_plumb.outcomes.classifier, svc_plumb.outcomes.recorder -> svc_plumb.outcomes.archiveClient, svc_plumb.outcomes.recorder -> svc_plumb.outcomes.reviewClient, svc_plumb.outcomes.recorder -> svc_plumb.outcomes.repo
+Covers: svc_vizzori.outcomes, svc_vizzori.outcomes.port, svc_vizzori.outcomes.recorder, svc_vizzori.outcomes.classifier, svc_vizzori.outcomes.port -> svc_vizzori.outcomes.recorder, svc_vizzori.outcomes.port -> svc_vizzori.outcomes.repo, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.classifier, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.archiveClient, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.reviewClient, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.repo
 
 #### Scenario: An outcome carries its evidence
 - **Given** a finding whose lines changed in revision D
@@ -326,7 +326,7 @@ The check runs where verification already runs, so it needs no new way into the 
 - The answers SHALL be written with the review result, by the anchor, and by nothing else; a replay writes none.
 - The fix check SHALL count against the limits of its review job, and SHALL NOT count as the one re-verification the review port accepts for a finding (ARCH-REVERIFY-ONCE).
 
-Covers: svc_plumb.review.verifier, svc_plumb.review.verifier -> svc_plumb.review.repo, svc_plumb.review.verifier -> svc_plumb.review.gate, svc_plumb.review.anchor -> svc_plumb.review.repo
+Covers: svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.repo, svc_vizzori.review.verifier -> svc_vizzori.review.gate, svc_vizzori.review.anchor -> svc_vizzori.review.repo
 
 #### Scenario: A revision with no new candidate still gets its answers
 - **Given** a change with one open finding, and a later revision that changes its code and gives the reviewers nothing to propose
@@ -343,7 +343,7 @@ A reply with an argument gets one more verification, through the review port, an
 - The review port SHALL accept one re-verification per finding and refuse every further one, whoever asks.
 - The verifier SHALL write the outcome of that verification through the ledger repository as a follow-up on the finding, and nothing else for it.
 
-Covers: svc_plumb.outcomes.classifier -> svc_plumb.outcomes.reviewClient, svc_plumb.review.port -> svc_plumb.review.verifier, svc_plumb.review.verifier -> svc_plumb.review.repo
+Covers: svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.reviewClient, svc_vizzori.review.port -> svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.repo
 
 #### Scenario: A second dispute of the same finding is not verified again
 - **Given** a finding the verifier already checked once more after a maintainer's dispute
@@ -361,7 +361,7 @@ Every learned rule takes the same path from evidence to effect.
 - The scheduler SHALL start rule mining, the shadow-mode tally, rule revisits and depth calibration; nothing else starts them.
 - On each sweep the promoter SHALL collect reported missed defects from Outcomes and ask the registry to send every rule they match back to shadow mode; Outcomes never calls Tuning.
 
-Covers: svc_plumb.tuning, svc_plumb.tuning.scheduler, svc_plumb.tuning.miner, svc_plumb.tuning.critic, svc_plumb.tuning.scheduler -> svc_plumb.tuning.miner, svc_plumb.tuning.scheduler -> svc_plumb.tuning.promoter, svc_plumb.tuning.miner -> svc_plumb.tuning.outcomesClient, svc_plumb.tuning.miner -> svc_plumb.tuning.repo, svc_plumb.tuning.miner -> svc_plumb.tuning.critic, svc_plumb.tuning.critic -> svc_plumb.tuning.replayer
+Covers: svc_vizzori.tuning, svc_vizzori.tuning.scheduler, svc_vizzori.tuning.miner, svc_vizzori.tuning.critic, svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.miner, svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.promoter, svc_vizzori.tuning.miner -> svc_vizzori.tuning.outcomesClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.repo, svc_vizzori.tuning.miner -> svc_vizzori.tuning.critic, svc_vizzori.tuning.critic -> svc_vizzori.tuning.replayer
 
 #### Scenario: A candidate the critic rejects is never replayed
 - **Given** a candidate the rule miner formed from dismissals it read through its outcomes client
@@ -371,14 +371,14 @@ Covers: svc_plumb.tuning, svc_plumb.tuning.scheduler, svc_plumb.tuning.miner, sv
 ### Requirement: Replays never reach a change, and the registry makes every switch
 Requirement-ID: ARCH-REPLAY-ISOLATION
 
-plumb experiments on its history, and every switch it makes can be traced and undone.
+vizzori experiments on its history, and every switch it makes can be traced and undone.
 
 - Replays SHALL run on archived requests through the review port, and their results SHALL never appear in a change's state or start an audit.
 - The replayer SHALL pin its sample in the archive for as long as the sample is in use, and unpin it after.
 - The promoter SHALL only ask the rule registry, through its rules client, for a rule state or configuration switch that names the replay result it rests on; the registry records and makes the switch.
 - The promoter SHALL ask for no activation until the shadow-mode tally, read from the review engine through its review client, covers the configured number of reviews.
 
-Covers: svc_plumb.tuning.replayer, svc_plumb.tuning.promoter, svc_plumb.tuning.replayer -> svc_plumb.tuning.archiveClient, svc_plumb.tuning.replayer -> svc_plumb.tuning.reviewClient, svc_plumb.tuning.replayer -> svc_plumb.tuning.repo, svc_plumb.tuning.replayer -> svc_plumb.tuning.promoter, svc_plumb.tuning.promoter -> svc_plumb.tuning.rulesClient, svc_plumb.tuning.promoter -> svc_plumb.tuning.repo, svc_plumb.tuning.promoter -> svc_plumb.tuning.reviewClient, svc_plumb.tuning.promoter -> svc_plumb.tuning.outcomesClient
+Covers: svc_vizzori.tuning.replayer, svc_vizzori.tuning.promoter, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.archiveClient, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.repo, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.promoter, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.rulesClient, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.repo, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.outcomesClient
 
 #### Scenario: A replay shows up nowhere but in its own result
 - **Given** the replayer reads 200 archived requests through its archive client and asks for replays under a candidate configuration through its review client

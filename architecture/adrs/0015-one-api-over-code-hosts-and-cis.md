@@ -255,7 +255,7 @@ core, the rig and the suite run with no vendor.
   key stops, so it is worth no more to a thief than a CI's token in the same place.
 - The proof ties a verify result to a run and a patch digest, not to the truth. The patch's code
   runs in the same job as its tests and could fake their outcome. What guards that is the
-  test-weakening check, the tests kept from attempts, and plumb's review.
+  test-weakening check, the tests kept from attempts, and vizzori's review.
 - sluice makes no second check of the job that gets a key. Each thing such a check would find is a
   refusal test of plow's conformance suite: a run from a fork, an unprotected ref, a runner outside
   the pool, another job, a second execution and a changed CI definition.

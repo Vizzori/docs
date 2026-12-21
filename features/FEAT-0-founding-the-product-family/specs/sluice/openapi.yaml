@@ -10,7 +10,7 @@ info:
     without converting it. sluice reads only the top-level fields it has to check and the
     addresses the content names; everything else in the body passes through unchanged, and so does the provider's answer. Two edges
     serve the data plane: the attempt edge, in the network of attempt virtual machines (VMs),
-    and the trusted edge, for plumb and plow's validator. The caller never holds a provider
+    and the trusted edge, for vizzori and plow's validator. The caller never holds a provider
     key: the edge adds the key that pays for the request.
 
     The admin plane manages teams, registers attempts and issues attempt tickets for them,
@@ -40,7 +40,7 @@ servers:
     description: |
       The data plane, served by both edges. The attempt edge is reachable only from the network
       of attempt VMs, takes the attempt's ticket and adds the attempt key itself. The trusted edge
-      is reachable only from plow's core, plumb's review service and the trusted repository, with a
+      is reachable only from plow's core, vizzori's review service and the trusted repository, with a
       mutual Transport Layer Security (mTLS) client certificate. Neither edge serves an admin path.
     variables:
       edge:
@@ -465,7 +465,7 @@ components:
     trustedClient:
       type: mutualTLS
       description: |
-        The trusted edge's callers: plow's core, plumb's review service and the trusted repository, each with a client
+        The trusted edge's callers: plow's core, vizzori's review service and the trusted repository, each with a client
         certificate. The trusted edge exchanges the certificate for a short-lived caller key of
         the team the `Sluice-Team` header names, when sluice's deployment configuration lets that
         certificate name that team, with a budget of its own reserved from that

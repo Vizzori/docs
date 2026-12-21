@@ -5,8 +5,8 @@
 // plow's validator has checked the patch and a verdict bound to the patch's
 // digest is signed. See architecture/adrs/0009-validate-before-push.md.
 //
-// The hop to plumb is a library call with no operation. plow also calls two of
-// plumb's operations, so loam reports this hop as contested rather than
+// The hop to vizzori is a library call with no operation. plow also calls two of
+// vizzori's operations, so loam reports this hop as contested rather than
 // unlinked: a step title can name an operation, but not the absence of one
 // (features/FEAT-0-founding-the-product-family/adrs/0002).
 //
@@ -18,14 +18,14 @@ views {
   dynamic view flow_validate_and_apply {
     #obl-verdict-before-push
     title 'Family flows / 2 · Validate, then apply'
-    description 'The validator downloads the patch, runs plumb model-free checks and the model patch check, and signs a verdict bound to the patch digest; only then does the bot-applier push'
+    description 'The validator downloads the patch, runs vizzori model-free checks and the model patch check, and signs a verdict bound to the patch digest; only then does the bot-applier push'
 
     teamCi -> svc_plow 'requestStepRun: asks plow to validate the attempt'
     svc_plow -> ci 'the core starts the step run in the trusted repository, through its launcher identity for step runs'
     ci -> svc_plow 'claimRun: the step run proves itself and gets its step ticket'
     ci -> svc_plow 'validateAttempt: the step run, with its step ticket and its run proof again'
     svc_plow -> ci 'downloads the attempt patch and report run artifact'
-    svc_plow -> svc_plumb 'runs plumb model-free checks on the patch, in process, as a library'
+    svc_plow -> svc_vizzori 'runs vizzori model-free checks on the patch, in process, as a library'
     svc_plow -> svc_sluice 'createMessage: the model patch check, through the trusted edge; it can only add a refusal'
     teamCi -> svc_plow 'requestStepRun: asks plow to push the patch; refused without a signed verdict for the same digest'
     svc_plow -> ci 'the core starts the step run in the trusted repository, through its launcher identity for step runs'

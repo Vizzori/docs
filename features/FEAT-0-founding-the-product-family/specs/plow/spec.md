@@ -12,7 +12,7 @@ merge when the team allows it. The agent only proposes a patch; everything else 
 Each task is pinned at intake to a base commit hash (SHA) on a protected branch, and everything
 that judges it is read at that SHA.
 
-A task comes from loam, OpenSpec, Kiro, Spec Kit or an issue written from plow's template. plumb's
+A task comes from loam, OpenSpec, Kiro, Spec Kit or an issue written from plow's template. vizzori's
 [spec-source adapters](../../glossary/spec-source-adapter.md) read it. loam gives the most, but plow
 never needs it. A person can do any stage instead of an agent.
 
@@ -39,11 +39,11 @@ person answers.
 
 Each [attempt](../../glossary/attempt.md) runs one agent in a fresh, disposable virtual machine
 (VM) that holds no model key and no write right. The patch and the report leave the VM as a run
-artifact. The validate step runs plumb's [model-free checks](../../glossary/model-free-checks.md)
+artifact. The validate step runs vizzori's [model-free checks](../../glossary/model-free-checks.md)
 and a model check of the patch, refuses a patch that touches a
 [protected path](../../glossary/protected-path.md), and returns a [verdict](../../glossary/verdict.md)
 signed and bound to the patch digest. Only the [bot-applier](../../glossary/bot-applier.md) writes
-to target repositories, and only a patch with a valid verdict reaches it. plumb reviews every pull
+to target repositories, and only a patch with a valid verdict reaches it. vizzori reviews every pull
 request with a cheap model, which is [review level](../../glossary/review-level.md) 0; plow decides
 when a deeper level runs, as an attempt of the kind review, which reads and leaves no patch. A person approves, and by default a person also
 merges.
@@ -55,7 +55,7 @@ the CI signs no token that proves a run, plow merge is off and a person merges, 
 gives a run no way to prove itself, plow starts none. See
 [the one API decision](../../../../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md).
 
-plow's [rig](../../glossary/rig.md) runs plow with loam, plumb and sluice and tags a
+plow's [rig](../../glossary/rig.md) runs plow with loam, vizzori and sluice and tags a
 [version set](../../glossary/version-set.md) when their contract tests pass: one version of each
 product, known to work together. Each product still releases on its own.
 
@@ -68,7 +68,7 @@ Operations: intakeTask
 Every later step judges a task by what its source said when it was taken.
 
 - plow SHALL take a task from four facts: the source kind, the change in that source, the target repository, and a SHA on a [protected branch](../../glossary/protected-branch.md) of that repository, as the code host port's `protectedHead` shows it by git ancestry (PLOW-PORT-CODE-HOST).
-- plow SHALL read the change's units through plumb's spec-source adapter for that kind, and SHALL refuse a change whose adapter output does not match the adapter's schema, rather than take it as a task with no units.
+- plow SHALL read the change's units through vizzori's spec-source adapter for that kind, and SHALL refuse a change whose adapter output does not match the adapter's schema, rather than take it as a task with no units.
 - plow SHALL run each spec tool only at the version the [version set](../../glossary/version-set.md) pins, and SHALL refuse a change whose adapter output names another version of the tool, as it refuses output that does not match the schema.
 - plow SHALL pin the task to that base SHA, to the SHA of its config and to the profile the config resolver chose, and SHALL keep all three for the life of the task.
 - plow SHALL set the task's deadline from the profile at intake, when the profile sets one.
@@ -461,7 +461,7 @@ Every patch is checked outside the VM before anything can be pushed.
 
 - plow SHALL take an attempt's patch and report only from the run artifact of the attempt's own run, the first execution of the run the core started for it, by the reference `startRun` returned, as the CI port's `fetchArtifact` attributes it (PLOW-PORT-CI), and never from the caller. An attempt a person provided (PLOW-PROVIDE) has no run: plow SHALL take its patch only as the core recorded it at provideArtifact and froze it by its hash, the content given or the pull request named, and never from the caller of validateAttempt.
 - plow SHALL take this step only from the validate step run the core itself started for this attempt, with its run proof and the step ticket the core issued to that run, on every CI (PLOW-STEP-RUNS, PLOW-RUN-PROOF).
-- plow SHALL run plumb's model-free checks on the patch: the patch schema, `git apply --check` at the base SHA, binaries, symbolic links and size limits, protected paths, hidden Unicode characters, secrets and personal data, and test weakening.
+- plow SHALL run vizzori's model-free checks on the patch: the patch schema, `git apply --check` at the base SHA, binaries, symbolic links and size limits, protected paths, hidden Unicode characters, secrets and personal data, and test weakening.
 - plow SHALL scan the patched tree before push with static application security testing (SAST), a secret search that decodes base64 and hex, and software composition analysis (SCA), and SHALL refuse the patch on a finding.
 - plow SHALL run these scanners on a copy of the tree without the files that steer them, such as `.gitleaksignore`.
 - plow SHALL then run the model patch check through sluice's trusted edge. A missing or invalid model verdict SHALL be a refusal, and a clean model verdict SHALL never override a refusal by a model-free check.
@@ -525,8 +525,8 @@ A unit is done when its tests pass where the agent could not reach them, not whe
 - The core SHALL read the result itself, through the CI port's `readRun` and `fetchArtifact`, from the first execution of that run, and SHALL record it when getAttempt, requestStepRun, reconcileMerge or the sweep sees that the run has ended. A run that never claimed its inputs, or that ended with no result the core can read, SHALL count as a run without a result: it SHALL change nothing in the attempt's verification, and a new request SHALL start a new run (PLOW-STEP-RUNS). After two verify runs of an attempt in a row ended without a result, the core SHALL start no further one: the task SHALL wait for a person with the kind `infrastructure`, and their `/plow retry` SHALL allow one more run. The runs of a recheck SHALL NOT count here (PLOW-RECHECK). Once a person has brought a corrected version of all the attempt's units (PLOW-PROVIDE), the attempt SHALL get no further verify run, and its runs SHALL start no new wait.
 - The part that runs the patch's code SHALL be able to obtain no workload identity token that plow accepts, whatever audience it asks for. It SHALL hold no ticket, no private key of the run's proof and no CI variable or secret of the repository it runs in, the client certificate for sluice's trusted edge included. Every credential the CI still puts into it, such as its job token or one with which a job can ask for a workload identity token, SHALL be gone, whether from a variable, a file, a git configuration or a local proxy, before the patch's code runs. It SHALL have no network path to plow's core, to sluice, to the code host or to the CI's API, and it SHALL try each of them before it runs the patch's code and SHALL fail when one answers. Where the CI's runner process must reach the CI's server during the job, the job SHALL start a separate machine for the patch's code and stay outside it.
 - The settings of the trusted repository that could undo this, such as who may change its CI definition, which job can get a token and on which runner a job runs, SHALL be part of its hardening check (PLOW-PORT-CI). The core SHALL start no verify run while that check fails or cannot be done, and SHALL record no result while the check, at the commit the run ran, fails or cannot be done. Which rights of a credential the CI puts into a job no setting can turn off, and whether removing it and closing the network path is enough, is OQ-48 in [FEAT-0's intent](../../intent.md).
-- The run's proof ties a result to a run and to a patch digest, not to the truth. The patch's code runs in the same job as its tests, so it could fake their outcome. What guards against that is the test-weakening check (PLOW-VALIDATE), the tests the config keeps from attempts, and plumb's review (PLOW-REVIEW).
-- plow SHALL count a unit as done only when verify passed and plumb reviewed the change; a checkbox the agent set in a task list SHALL NOT count.
+- The run's proof ties a result to a run and to a patch digest, not to the truth. The patch's code runs in the same job as its tests, so it could fake their outcome. What guards against that is the test-weakening check (PLOW-VALIDATE), the tests the config keeps from attempts, and vizzori's review (PLOW-REVIEW).
+- plow SHALL count a unit as done only when verify passed and vizzori reviewed the change; a checkbox the agent set in a task list SHALL NOT count.
 - Until verify passes, the pull request SHALL stay a draft. The draft SHALL be a signal to people and never the control: what holds an unverified head back is that plow merges no head whose verify did not pass, and that the reconciler counts a person's merge of a pull request whose verify failed or never ran as a mismatch (PLOW-CAPABILITIES, PLOW-RECONCILE).
 - When a repository has no runnable tests, plow SHALL record that verify needs a person, and SHALL count the unit done only when a person records the verification. Only then SHALL plow take recordVerification, and only from a person (the `personToken` scheme): for an attempt whose verification is needs_person, for its patch digest, with the outcome passed or failed, and only from a person with at least `write` permission in the repository who is not a requester of the task (PLOW-PROVIDE). The journal SHALL name that person, and their record SHALL answer the task's wait.
 - The verify step SHALL NOT be turned off for an agent's code.
@@ -608,64 +608,64 @@ A unit is done when its tests pass where the agent could not reach them, not whe
 - **Then** plow refuses each call with the status and code its row names
 - **And** the attempt's verification is unchanged
 
-### Requirement: The review step asks plumb and records its verdict
+### Requirement: The review step asks vizzori and records its verdict
 Requirement-ID: PLOW-REVIEW
 Operations: reviewChange
 
-plumb judges the change; plow decides how much more review the change needs.
+vizzori judges the change; plow decides how much more review the change needs.
 
-- plow SHALL submit the pull request at its head SHA to plumb with the spec context the adapter gives, and SHALL record plumb's verdict and its "uncertain" flag.
-- plumb's verdict SHALL be a `completed` result of plumb's `getReview`, with its findings and its depth decision. plow SHALL set the "uncertain" flag when that depth decision calls for a deeper look: its `level` is `extended`, or its `audit` is anything but `none`. A completed result without a depth decision SHALL count as uncertain too.
-- plow SHALL NOT judge by the depth decision's `confidence`: plumb has already applied its own thresholds to it, and a high number says that the change needs a deeper look, not that plumb is sure of its review. plow SHALL set no depth of its own in the review request, so that the depth decision it reads is plumb's.
-- plow SHALL read plumb's verdict only from plumb's API, never from a status check or a comment on the pull request.
-- plow SHALL decide the review level by its own rules: plumb's "uncertain" flag SHALL only raise the level, a missing verdict SHALL raise it, and nothing in the diff SHALL lower it.
-- When plumb gives no verdict within the configured time after the CI checks of the pull request's head turn green, plow SHALL record no verdict.
-- When plumb is silent on many pull requests, plow SHALL raise the level for no more than the configured number of them per team per day, SHALL hold the rest with the reason "plumb unavailable", and SHALL submit them again when plumb answers.
+- plow SHALL submit the pull request at its head SHA to vizzori with the spec context the adapter gives, and SHALL record vizzori's verdict and its "uncertain" flag.
+- vizzori's verdict SHALL be a `completed` result of vizzori's `getReview`, with its findings and its depth decision. plow SHALL set the "uncertain" flag when that depth decision calls for a deeper look: its `level` is `extended`, or its `audit` is anything but `none`. A completed result without a depth decision SHALL count as uncertain too.
+- plow SHALL NOT judge by the depth decision's `confidence`: vizzori has already applied its own thresholds to it, and a high number says that the change needs a deeper look, not that vizzori is sure of its review. plow SHALL set no depth of its own in the review request, so that the depth decision it reads is vizzori's.
+- plow SHALL read vizzori's verdict only from vizzori's API, never from a status check or a comment on the pull request.
+- plow SHALL decide the review level by its own rules: vizzori's "uncertain" flag SHALL only raise the level, a missing verdict SHALL raise it, and nothing in the diff SHALL lower it.
+- When vizzori gives no verdict within the configured time after the CI checks of the pull request's head turn green, plow SHALL record no verdict.
+- When vizzori is silent on many pull requests, plow SHALL raise the level for no more than the configured number of them per team per day, SHALL hold the rest with the reason "vizzori unavailable", and SHALL submit them again when vizzori answers.
 - A deep review SHALL be an attempt of the kind review (PLOW-ATTEMPT), which plow starts at the head SHA and names in the review. While the task waits for a person, plow SHALL start no deep review for it other than the deep review of merged code that PLOW-RECONCILE has run (PLOW-WAITING): the review records the level it decided, and the deep review that level calls for starts when a person's answer opens the task again, if the review limits and the review budget still allow it. plow SHALL run at most one deep review per head SHA and at most two per pull request; a third and later deep review SHALL run only on `/plow review deep` from a person with write permission who did not request the task, recorded in the journal.
 - A deep review that the review step or a command starts SHALL be charged to a review budget of its own per pull request, apart from the task budget, and SHALL NOT start when what is left of it is less than one review. Such a deep review that failed, found no money, passed its deadline or would be the third on the pull request SHALL make the task wait for a person with the kind `review`, unless the review ran only as a sample. A deep review the reconcile step has run is charged to the team's budget, is outside the pull request's limit, and leaves the task at the kind `reconcile_mismatch` (PLOW-RECONCILE, PLOW-ATTEMPT-STATES). A person answers with `/plow budget +N`, which adds to the review budget, `/plow retry`, which also starts a review the team's daily ceiling held back once the next day begins, `/plow review skip` or `/plow review deep`.
-- When plumb's completed result holds findings, the bot-applier SHALL write each of them on the pull request once, as a review thread of its own, cleaned as PLOW-APPLY cleans the agent's text, and the journal SHALL tie the thread to the finding's id. A finding plumb could not place on a line SHALL get a thread on the pull request as a whole. A finding the host gives no thread for SHALL be written as a comment, and no thread can then close it (PLOW-MERGE).
-- plumb keeps the findings of a pull request itself, and its result for a later head says for each earlier finding whether it is `fixed`, `still_present`, `unclear` or `not_checked` (REVIEW-FIX-CHECK in [plumb's requirements](../../../FEAT-1-precise-advisory-pull-request-review/specs/plumb/spec.md)). When that answer is new, the bot-applier SHALL write it with its explanation into the finding's thread, cleaned in the same way and once per head, so that the person who looks at the fix sees what it was for and whether it works. Such a reply SHALL NOT count as a change of the thread's text, and the bot-applier SHALL never resolve a thread.
+- When vizzori's completed result holds findings, the bot-applier SHALL write each of them on the pull request once, as a review thread of its own, cleaned as PLOW-APPLY cleans the agent's text, and the journal SHALL tie the thread to the finding's id. A finding vizzori could not place on a line SHALL get a thread on the pull request as a whole. A finding the host gives no thread for SHALL be written as a comment, and no thread can then close it (PLOW-MERGE).
+- vizzori keeps the findings of a pull request itself, and its result for a later head says for each earlier finding whether it is `fixed`, `still_present`, `unclear` or `not_checked` (REVIEW-FIX-CHECK in [vizzori's requirements](../../../FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)). When that answer is new, the bot-applier SHALL write it with its explanation into the finding's thread, cleaned in the same way and once per head, so that the person who looks at the fix sees what it was for and whether it works. Such a reply SHALL NOT count as a change of the thread's text, and the bot-applier SHALL never resolve a thread.
 - Denied actions and probes SHALL NOT stop a review attempt, because text in the pull request could cause them on purpose; they are recorded with the attempt.
 - plow SHALL take a review attempt's report only from its own run artifact, checked against the report schema, as for any attempt (PLOW-ATTEMPT-STATES). When a deep review that the review step or a command started ends with its report, the bot-applier SHALL write its findings on the pull request as review threads, cleaned as PLOW-APPLY cleans the agent's text; the findings of one the reconcile step has run go into its issue (PLOW-RECONCILE).
 - Reviewing the same head SHA again SHALL return the same review.
 
-#### Scenario: plumb's verdict is recorded
+#### Scenario: vizzori's verdict is recorded
 - **Given** a task whose pull request has green CI checks at its head SHA
-- **When** the driver calls reviewChange and plumb answers with a verdict and no "uncertain" flag
-- **Then** plow answers 200 with the review completed, plumb's verdict and the level 0
+- **When** the driver calls reviewChange and vizzori answers with a verdict and no "uncertain" flag
+- **Then** plow answers 200 with the review completed, vizzori's verdict and the level 0
 
 #### Scenario: The uncertain flag raises the level
-- **Given** a pull request that plumb reviewed with the "uncertain" flag set
+- **Given** a pull request that vizzori reviewed with the "uncertain" flag set
 - **When** the driver calls reviewChange for that head SHA
 - **Then** the review's level is above 0
-- **And** the reasons name plumb's flag
+- **And** the reasons name vizzori's flag
 
-#### Scenario: plumb's findings become review threads
-- **Given** a pull request for which plumb's completed result holds two findings, one of them not placed on a line
+#### Scenario: vizzori's findings become review threads
+- **Given** a pull request for which vizzori's completed result holds two findings, one of them not placed on a line
 - **When** the driver calls reviewChange for that head SHA, twice
 - **Then** the bot-applier has written two review threads, one on the finding's line and one on the pull request as a whole
 - **And** the journal names the finding of each thread, and the second call writes nothing new
 
-#### Scenario: plumb's answer on a fix appears in the thread
+#### Scenario: vizzori's answer on a fix appears in the thread
 - **Given** a pull request with one review thread of a finding, and a new head that fixes it
-- **When** plumb's completed result for that head answers `fixed` for the finding, and the driver calls reviewChange
+- **When** vizzori's completed result for that head answers `fixed` for the finding, and the driver calls reviewChange
 - **Then** the bot-applier writes the answer and its explanation into that thread
 - **And** the thread is still unresolved
 
 #### Scenario: A suggested deeper review sets the flag
-- **Given** a pull request for which plumb's completed result has the depth level `normal` and the audit `suggested`
+- **Given** a pull request for which vizzori's completed result has the depth level `normal` and the audit `suggested`
 - **When** the driver calls reviewChange for that head SHA
 - **Then** plow records the "uncertain" flag as set and a review level above 0
 
-#### Scenario: A status check is not plumb's verdict
-- **Given** a pull request whose plumb status check a developer set to passed through the code host's API
-- **And** plumb has not answered for that head SHA
+#### Scenario: A status check is not vizzori's verdict
+- **Given** a pull request whose vizzori status check a developer set to passed through the code host's API
+- **And** vizzori has not answered for that head SHA
 - **When** the driver calls reviewChange
 - **Then** plow answers 202 with the review pending
 
 #### Scenario: No verdict in time raises the level
 - **Given** a pull request whose CI checks turned green longer ago than the configured review time
-- **And** plumb has given no verdict for its head SHA
+- **And** vizzori has given no verdict for its head SHA
 - **When** the driver calls reviewChange
 - **Then** plow answers 200 with the status no_verdict and a level above 0
 
@@ -699,7 +699,7 @@ plumb judges the change; plow decides how much more review the change needs.
   | the head SHA is not the pull request's current head | 409 | precondition_failed |
 
 - **Then** plow refuses each call with the status and code its row names
-- **And** nothing is submitted to plumb
+- **And** nothing is submitted to vizzori
 
 ### Requirement: Only a patch with a valid verdict is pushed
 Requirement-ID: PLOW-APPLY
@@ -761,14 +761,14 @@ A person merges by default; a team may hand merging to plow, under stricter cond
 - plow SHALL take mergeTask only from the merge step run the core itself started, with its run proof and the step ticket the core issued to that run (PLOW-STEP-RUNS, PLOW-RUN-PROOF). A merge step run is for one applied attempt, the one whose commit is the pull request's head. A driver asks for it through requestStepRun, which refuses at once, with the status and the code mergeTask would give, while a merge condition does not hold.
 - plow merge SHALL also need three capabilities for the repository: the run proof `signed` (`run_proof`), a merge the code host refuses when the head moved (`merge_at_head`), and approvals the code host enforces (`approvals_enforced`). Every run plow started for the attempt, the merge run included, SHALL have been proved as `signed`, as the journal records it and never as the CI could prove it today (PLOW-RUN-PROOF). A run that never proved itself, so that plow gave it nothing and took nothing from it, such as one whose start was lost, SHALL NOT count as one of these runs. Without any of them plow merge SHALL be off and a person merges; a team that turned it on SHALL get the refusal `capability_missing`, naming the capability (PLOW-CAPABILITIES).
 - When plow merge is in shadow mode, plow SHALL only record whether it would merge, beside the person's decision.
-- plow SHALL merge only when all of these hold: the task has a test or a check command; verify passed; plumb's verdict meets the profile's level, as the next rule says; plow merge is not paused for the team (PLOW-RECONCILE); every changed file is on the profile's allowed paths; the change is within the size cap; the review the pull request's head needs is completed or was skipped, and every review thread is in order, both as PLOW-RECONCILE judges them after a merge; the pull request's base branch, as `readPullRequest` reports it, is still the one the bot-applier opened it against; and the head of that branch, read through the code host port's `readBranchHead` just before the merge, is the base SHA the patch was last checked and tested on, the verdict's or that of a recheck that passed, because a merge on another one is a mismatch (PLOW-RECONCILE). When the base branch moved, plow merges only after a recheck on its new head passed (PLOW-RECHECK), and otherwise a person merges.
-- plumb's verdict SHALL meet the profile's level only when all of these hold: plumb completed its review of the pull request's head; its "uncertain" flag is not set for that head; and no finding plumb returned for the pull request is more severe than the profile allows. The profile names the highest severity it allows, `low`, `medium`, `high` or `critical`, within the company's bounds; by default it allows none, so any finding leaves the merge to a person.
-- plow SHALL count for this every finding of every review of the pull request the journal holds, on its earlier heads too and those plumb could not place on a line, because plumb returns a finding once and never repeats it for a later head: a new commit SHALL NOT clear a finding, and plow SHALL never take a finding as fixed because a later review does not name it.
-- A finding SHALL stop counting only when it is closed, by a person or, where the config allows it, by plumb's answer on the fix. A person closes it who has at least `write` permission and is neither a requester of the task nor a bot: by resolving its review thread, whose text is unchanged, as the code host port's `readThread` reads it just before the merge, or with `/plow wontfix`. A thread that was opened again, or whose resolver the host cannot name, closes nothing (PLOW-CAPABILITIES).
-- plumb's answer SHALL close a finding only when plumb's completed review of the pull request's current head answers `fixed` for it, and the finding is no more severe than the config lets plumb close. Any other answer closes nothing, and neither does a `fixed` that only the result for an earlier head holds.
-- How severe a finding plumb may close SHALL be a setting of its own: none, `low`, `medium`, `high` or `critical`, and by default none, so that only a person closes a finding. A team sets it in its namespace layer, a project in its repository layer, and a profile may set its own; the most specific layer that sets it wins. The company MAY bound it as it bounds other settings, and while it sets no bound, each team decides for itself (PLOW-CONFIG-EXPLAIN). plow SHALL read it at the task's config SHA, so that no patch changes the setting it is judged by.
-- The journal SHALL name for each closed finding the person, or plumb's review, that closed it. A finding plumb closed SHALL change no other condition: the merge still needs a person's approval of that head.
-- The threads of plumb's findings SHALL be judged by this rule alone, so that a finding the profile allows may stay open; the rule that every review thread is in order covers the threads of deep reviews and of people.
+- plow SHALL merge only when all of these hold: the task has a test or a check command; verify passed; vizzori's verdict meets the profile's level, as the next rule says; plow merge is not paused for the team (PLOW-RECONCILE); every changed file is on the profile's allowed paths; the change is within the size cap; the review the pull request's head needs is completed or was skipped, and every review thread is in order, both as PLOW-RECONCILE judges them after a merge; the pull request's base branch, as `readPullRequest` reports it, is still the one the bot-applier opened it against; and the head of that branch, read through the code host port's `readBranchHead` just before the merge, is the base SHA the patch was last checked and tested on, the verdict's or that of a recheck that passed, because a merge on another one is a mismatch (PLOW-RECONCILE). When the base branch moved, plow merges only after a recheck on its new head passed (PLOW-RECHECK), and otherwise a person merges.
+- vizzori's verdict SHALL meet the profile's level only when all of these hold: vizzori completed its review of the pull request's head; its "uncertain" flag is not set for that head; and no finding vizzori returned for the pull request is more severe than the profile allows. The profile names the highest severity it allows, `low`, `medium`, `high` or `critical`, within the company's bounds; by default it allows none, so any finding leaves the merge to a person.
+- plow SHALL count for this every finding of every review of the pull request the journal holds, on its earlier heads too and those vizzori could not place on a line, because vizzori returns a finding once and never repeats it for a later head: a new commit SHALL NOT clear a finding, and plow SHALL never take a finding as fixed because a later review does not name it.
+- A finding SHALL stop counting only when it is closed, by a person or, where the config allows it, by vizzori's answer on the fix. A person closes it who has at least `write` permission and is neither a requester of the task nor a bot: by resolving its review thread, whose text is unchanged, as the code host port's `readThread` reads it just before the merge, or with `/plow wontfix`. A thread that was opened again, or whose resolver the host cannot name, closes nothing (PLOW-CAPABILITIES).
+- vizzori's answer SHALL close a finding only when vizzori's completed review of the pull request's current head answers `fixed` for it, and the finding is no more severe than the config lets vizzori close. Any other answer closes nothing, and neither does a `fixed` that only the result for an earlier head holds.
+- How severe a finding vizzori may close SHALL be a setting of its own: none, `low`, `medium`, `high` or `critical`, and by default none, so that only a person closes a finding. A team sets it in its namespace layer, a project in its repository layer, and a profile may set its own; the most specific layer that sets it wins. The company MAY bound it as it bounds other settings, and while it sets no bound, each team decides for itself (PLOW-CONFIG-EXPLAIN). plow SHALL read it at the task's config SHA, so that no patch changes the setting it is judged by.
+- The journal SHALL name for each closed finding the person, or vizzori's review, that closed it. A finding vizzori closed SHALL change no other condition: the merge still needs a person's approval of that head.
+- The threads of vizzori's findings SHALL be judged by this rule alone, so that a finding the profile allows may stay open; the rule that every review thread is in order covers the threads of deep reviews and of people.
 - plow SHALL NOT merge when a person pushed to the head branch, or when none of the people who asked for the task may merge to the base branch themselves, as the code host port's `readPermission` tells, an answer the adapter cannot give counting as no, and a person who only provided an artifact of the task not counting here: the bot never does what the person who asked could not ([the single writer decision](../../../../architecture/adrs/0012-single-writer.md)).
 - Before merging, plow SHALL read the repository's approval policy through the code host port's `readApprovalPolicy`, and the pull request's approvals with who gave each through the code host port's `readPullRequest`, and SHALL refuse when it cannot read them, when approvals are missing, or when a requester of the task, a bot or a service approved.
 - plow's own floor of approvals SHALL hold whatever the host enforces: at least the approvals the approval policy requires, and never fewer than one, each from a person who is neither a requester of the task, which a person who provided an artifact of it counts as (PLOW-PROVIDE), nor a bot, who holds at least `write` permission in the repository as `readPermission` reads it, and whose approval the code host reports as given at the expected head; an approval whose approver's permission or head the adapter cannot read SHALL count as none.
@@ -794,31 +794,31 @@ A person merges by default; a team may hand merging to plow, under stricter cond
 
 #### Scenario: A finding leaves the merge to a person
 - **Given** a profile with plow merge on that names no allowed severity, and a pull request that meets every other merge condition
-- **And** plumb returned one finding of severity `low` for an earlier head of it, whose review thread nobody resolved, and none for its current head
+- **And** vizzori returned one finding of severity `low` for an earlier head of it, whose review thread nobody resolved, and none for its current head
 - **When** the driver asks for the merge step run
 - **Then** plow answers 409 with the code precondition_failed, naming the finding, and starts no step run
 - **And** the pull request stays for a person to merge
 
 #### Scenario: A person who checked the fix closes the finding
-- **Given** a profile with plow merge on that names no allowed severity, and a pull request that meets every other merge condition, for which plumb returned one finding on an earlier head
+- **Given** a profile with plow merge on that names no allowed severity, and a pull request that meets every other merge condition, for which vizzori returned one finding on an earlier head
 - **When** the task's requester resolves the finding's thread and the driver asks for the merge step run
 - **Then** plow answers 409 with the code precondition_failed, naming the finding
 - **And** when the thread is open again, and a person with write permission who did not request the task resolves it, the driver's next request starts the merge step run
 
-#### Scenario: By default plumb's answer alone closes nothing
-- **Given** a config with plow merge on that does not set which findings plumb may close, and a pull request that meets every other merge condition, with one open finding of severity `low`
-- **When** plumb's review of the head answers `fixed` for it and the driver asks for the merge step run
+#### Scenario: By default vizzori's answer alone closes nothing
+- **Given** a config with plow merge on that does not set which findings vizzori may close, and a pull request that meets every other merge condition, with one open finding of severity `low`
+- **When** vizzori's review of the head answers `fixed` for it and the driver asks for the merge step run
 - **Then** plow answers 409 with the code precondition_failed, naming the finding
 
-#### Scenario: A project lets plumb close findings up to medium
-- **Given** a repository layer that lets plumb close findings up to `medium`, in a team whose namespace layer sets none, and a company that sets no bound
-- **And** a pull request that meets every other merge condition, with one finding of severity `medium` and one of severity `high`, each answered `fixed` in plumb's review of the head
+#### Scenario: A project lets vizzori close findings up to medium
+- **Given** a repository layer that lets vizzori close findings up to `medium`, in a team whose namespace layer sets none, and a company that sets no bound
+- **And** a pull request that meets every other merge condition, with one finding of severity `medium` and one of severity `high`, each answered `fixed` in vizzori's review of the head
 - **When** the driver asks for the merge step run
 - **Then** plow answers 409 with the code precondition_failed, naming only the `high` finding
 - **And** once a person with write permission who did not request the task resolves that finding's thread, the driver's next request starts the merge step run
 
 #### Scenario: A profile that allows low findings lets plow merge
-- **Given** a profile with plow merge on that allows findings up to `low`, and a pull request that meets every other merge condition, for which plumb returned one finding of severity `low` whose review thread is still open
+- **Given** a profile with plow merge on that allows findings up to `low`, and a pull request that meets every other merge condition, for which vizzori returned one finding of severity `low` whose review thread is still open
 - **When** the driver asks for the merge step run, and that run calls mergeTask
 - **Then** plow answers 200 with the outcome merged
 
@@ -843,7 +843,7 @@ A person merges by default; a team may hand merging to plow, under stricter cond
   | a changed file is outside the allowed paths | 409 | precondition_failed |
   | the head of the base branch is neither the verdict's base SHA nor that of a recheck that passed, or cannot be read | 409 | precondition_failed |
   | the pull request's base branch is no longer the one the bot-applier opened it against, or cannot be read | 409 | precondition_failed |
-  | plumb did not complete its review of the head, its "uncertain" flag is set, an open finding is more severe than the profile allows, or any of these cannot be read | 409 | precondition_failed |
+  | vizzori did not complete its review of the head, its "uncertain" flag is set, an open finding is more severe than the profile allows, or any of these cannot be read | 409 | precondition_failed |
   | plow merge is paused for the team after a mismatch | 409 | precondition_failed |
   | the review the head needs is not completed and was not skipped, or a review thread is not in order | 409 | precondition_failed |
   | the approvals of the pull request cannot be read | 409 | precondition_failed |
@@ -862,7 +862,7 @@ In a busy repository the base branch moves while a pull request waits for its ap
 shows that the patch still holds on the newer base, without touching the pull request. See
 [the recheck decision](../../adrs/0013-recheck-on-the-moved-base.md).
 
-- A recheck SHALL be a second validate and a second verify, on the current head of the base branch, of the unchanged patch of the attempt whose commit is the pull request's head. Where that head also holds commits the bot-applier made from earlier attempts of the task, such as its tests, both halves SHALL take the patches of those attempts first, in the order they were pushed, so that what is tested is everything the merge brings in. A recheck SHALL write no commit: the agent branch, the pull request's head, its approvals, its review threads and plumb's review of that head SHALL stay as they are.
+- A recheck SHALL be a second validate and a second verify, on the current head of the base branch, of the unchanged patch of the attempt whose commit is the pull request's head. Where that head also holds commits the bot-applier made from earlier attempts of the task, such as its tests, both halves SHALL take the patches of those attempts first, in the order they were pushed, so that what is tested is everything the merge brings in. A recheck SHALL write no commit: the agent branch, the pull request's head, its approvals, its review threads and vizzori's review of that head SHALL stay as they are.
 - Only a driver SHALL start a recheck, by asking requestStepRun for the step `validate` and, once that passed, for the step `verify`; the sweep SHALL start none. plow SHALL take such a request as a recheck only when all of these hold: the profile has plow merge on or in shadow mode; the pull request is open and its head is the attempt's commit; a verify run passed for the attempt; and the head of the base branch, as the code host port's `readBranchHead` gives it, is neither the base SHA of the attempt's verdict nor that of a recheck that passed or failed. Any other request SHALL be answered as PLOW-STEP-RUNS says for a step that has a result.
 - The core itself SHALL read the new base SHA, and SHALL take it only when `protectedHead` shows that it is on the protected base branch; no caller names it.
 - plow SHALL start no recheck while another condition of PLOW-MERGE does not hold, such as a missing approval or an open finding, or while the team's daily ceiling does not cover its model patch check, which is charged as that of the first validation. It SHALL refuse the request with 409 and the code precondition_failed, naming what is missing, and such a refusal SHALL NOT make the task wait.
@@ -945,7 +945,7 @@ Status checks and threads can be bypassed on a code host, so plow checks every m
   A person with at least `write` permission who is not a requester accepts the change by merging it, so their merge needs no approval here. Whether it should is still open in OQ-52 in [FEAT-0's intent](../../intent.md).
 - The config's company layer MAY name teams whose requesters may merge their own task's pull request with no approval, such as a team of one person; by default it names none. No other layer SHALL name one, so that no team gives itself this exception (PLOW-CONFIG-EXPLAIN), and plow SHALL read it from the company layer as it stands when it reconciles the merge. plow SHALL record such a merge, in the journal and in the reconciliation, as accepted by its own requester.
 - In a team the company named so, a requester MAY also resolve a review thread of their own task's pull request, which then counts as resolved here, and drop a finding with `/plow wontfix` (PLOW-COMMANDS); the journal SHALL name them as a requester of the task each time. The exception SHALL reach nothing else: a requester still may not skip a review, ask for a third or later deep review or record a verification, and an approval by a requester is still a mismatch. The conditions of PLOW-MERGE SHALL be judged as for any team, so that there a thread or a finding a requester closed still counts as open.
-- The review thread of a finding of plumb's own review SHALL count only for plow merge (PLOW-MERGE). A person who merges over an open one makes no mismatch by that, because plumb's review is advisory; the threads this requirement judges are those of deep reviews and of people. Whether a severe finding should hold a person's merge too is OQ-55 in [FEAT-0's intent](../../intent.md).
+- The review thread of a finding of vizzori's own review SHALL count only for plow merge (PLOW-MERGE). A person who merges over an open one makes no mismatch by that, because vizzori's review is advisory; the threads this requirement judges are those of deep reviews and of people. Whether a severe finding should hold a person's merge too is OQ-55 in [FEAT-0's intent](../../intent.md).
 - A mismatch of the review SHALL NOT open a revert pull request; a person decides whether the merge is reverted. A mismatch of the review is a merge whose review was needed, by the same rule as on its head, without a completed review of that SHA or of the same diff (where the review level called for a deep review, a review is completed only once that deep review has ended with its report) and without `/plow review skip` from a person with write permission who did not request the task; a review thread that is not in order, which a thread whose resolver the code host cannot name always is (PLOW-CAPABILITIES); or a merge made before plow's review decision. For it, plow SHALL alert the security owner, and SHALL have a deep review of the merged code run if none ran, outside the pull request's limit of deep reviews and charged to the team's budget, and the next day when the team's daily ceiling holds it back; its findings SHALL go into the issue.
 - A merge of a task's pull request whose verify failed or never ran, and whose verification no person recorded, SHALL be a mismatch of verify. It SHALL open no revert pull request: the issue names it, and a person decides.
 - A pull request that a person named at provideArtifact for the tests or the code stage SHALL count here as a pull request of that task, beside the one the bot-applier opened. plow SHALL compare a merge of it with the task's requesters, its review, its hold after a probe and the verify of the attempt it was provided for, and SHALL never take it as a merge that belongs to no task.
@@ -1611,7 +1611,7 @@ Hosts differ exactly where plow's guarantees sit, so a gap shows as a refusal th
   | `merge_at_head` | the code host adapter | the host refuses a merge when the head moved, as PLOW-PORT-CODE-HOST has `mergeAtHead` prove it | plow merge is off; a person merges, and the reconciler still checks the merge |
   | `approvals_enforced` | the code host adapter | the host blocks a merge that lacks the approvals its policy requires, as read for each repository | plow merge is off for that repository |
   | `label_history` | the code host adapter | pull requests carry labels, and the host records who set or cleared each one | label input is off: markers show as a pinned comment and a status, no label is taken as input, and `/plow` comments take its place |
-  | `thread_resolver` | the code host adapter | the host says who resolved a thread | a thread whose resolver the host cannot name counts as not in order, a reconcile mismatch; the thread of one of plumb's findings closes nothing there, so that the finding is closed only by a person's `/plow wontfix` or, where the config allows it, by plumb's answer on the fix (PLOW-MERGE); an adapter's own feature may add a command for it |
+  | `thread_resolver` | the code host adapter | the host says who resolved a thread | a thread whose resolver the host cannot name counts as not in order, a reconcile mismatch; the thread of one of vizzori's findings closes nothing there, so that the finding is closed only by a person's `/plow wontfix` or, where the config allows it, by vizzori's answer on the fix (PLOW-MERGE); an adapter's own feature may add a command for it |
   | `markup_sanitizer` | the code host adapter, and the tracker adapter for what it writes to its tracker | a written list of the host's active markup, which the sanitizer neutralizes | the adapter writes templated text only, never text an agent wrote |
   | `tracker` | the installation's config (an adapter is configured for the tracker port, PLOW-PORTS) | an issue tracker is configured (PLOW-PORT-TRACKER) | the issue spec source is off, and mismatches go into a pull request comment with a marker |
   | `delivery_auth` | the event intake of the adapter whose host sends the delivery | the host authenticates its webhook deliveries | the daemon takes no webhook from the host, and the sweep runs alone |
@@ -1868,7 +1868,7 @@ A driver must know what a task waits for, and a person must know what they can c
 
 - No step and no driver SHALL move a waiting task back to open; only a person's answer SHALL. When a person's answer opens a task whose merge is already reconciled as a match and whose every unit is done, such as after a failed metrics gate, the task SHALL be done again at once. A failed gate of a stopped task SHALL leave it stopped; the revert pull request and its `needs-human` marker call the person. A mismatch of a stopped task's merge SHALL leave it stopped too; the issue, or the comment where no tracker is configured, and the `needs-human` marker call the person.
 - When the profile has a person approve the plan or the tests, a createAttempt that builds on them SHALL refuse with waitingForPerson true and the kind `approval`, naming their hash, until a person approved that hash.
-- A unit SHALL be done only when verify passed and plumb reviewed the change; for a loam source, the unit also leaves `loam tasks` once its pull request is merged.
+- A unit SHALL be done only when verify passed and vizzori reviewed the change; for a loam source, the unit also leaves `loam tasks` once its pull request is merged.
 - getTask SHALL return the task as the journal holds it: its state, what it waits for and who is asked, its counters against the profile's limits, its budget, its pull request and its attempts, oldest first, each with its id, kind, state and units, an artifact a person provided and a deep review included. A later CI run, and a person who records a verification, SHALL need only the task's id to find the attempt a step acts on. Reading SHALL change nothing and SHALL add nothing to the journal.
 
 #### Scenario: A driver reads why a task waits
@@ -1890,7 +1890,7 @@ A driver must know what a task waits for, and a person must know what they can c
 - **And** the task stays stopped
 
 #### Scenario: A merge that matches makes the task done
-- **Given** a task whose units all passed verify and plumb's review, and whose pull request a person merged
+- **Given** a task whose units all passed verify and vizzori's review, and whose pull request a person merged
 - **When** the merge is reconciled as a match
 - **Then** the task is done
 

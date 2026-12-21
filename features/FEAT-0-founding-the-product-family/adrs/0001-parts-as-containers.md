@@ -11,7 +11,7 @@ reconciler. A natural drawing nests them as components inside one "core" contain
 client, the agent image and the metrics gate.
 
 Some of those parts talk to other products and to the [code host](../glossary/code-host.md) and
-the [CI system](../glossary/ci-system.md): the validator to plumb, sluice and the CI system, the
+the [CI system](../glossary/ci-system.md): the validator to vizzori, sluice and the CI system, the
 bot-applier to the code host, the config resolver to sluice and the code host. Three measured loam
 behaviours (0.2.0-alpha.22) decide how such edges can be drawn:
 

@@ -1,0 +1,47 @@
+// vizzori — one revision of a change, from the package to the result.
+
+specification {
+  tag req-REVIEW-VERIFIED
+}
+
+views {
+  dynamic view uc_review {
+    #req-REVIEW-VERIFIED
+    title 'Flows / Review of one revision'
+
+    integrator -> svc_vizzori.intake.http 'putSnapshot: the manifest of the revision; the answer lists the files the archive lacks'
+    integrator -> svc_vizzori.intake.http 'uploadBlob: each missing file, once'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the manifest and the files'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port 'stores each file once by digest, then the manifest'
+    integrator -> svc_vizzori.intake.http 'submitReview: diff, changed files, snapshot digest and context'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the validated command'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port 'records the request before anything else'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.review.port 'starts the review job with the request'
+    svc_vizzori.review.port -> svc_vizzori.review.triage 'the review job'
+    svc_vizzori.review.triage -> svc_vizzori.review.rulesClient 'escalation parameters of the project'
+    svc_vizzori.review.rulesClient -> svc_vizzori.rules.port 'effective rules and parameters of the files, with their versions'
+    svc_vizzori.review.triage -> svc_vizzori.review.modelClient 'three independent triage votes'
+    svc_vizzori.review.modelClient -> svc_vizzori.gateway.port 'step triage, with provider, model and connection profile'
+    svc_vizzori.review.triage -> svc_vizzori.review.contextReader 'depth normal, confidence 0.21, with reasons'
+    svc_vizzori.review.contextReader -> svc_vizzori.review.modelClient 'expectations from the context text, with quotes'
+    svc_vizzori.review.contextReader -> svc_vizzori.review.reviewers 'the change with its expectations'
+    svc_vizzori.review.reviewers -> svc_vizzori.review.rulesClient 'rules and conventions of each file'
+    svc_vizzori.review.reviewers -> svc_vizzori.review.modelClient 'candidates per category, each with a failure scenario'
+    svc_vizzori.review.reviewers -> svc_vizzori.review.verifier 'candidate findings'
+    svc_vizzori.review.verifier -> svc_vizzori.review.archiveClient 'the code each candidate depends on'
+    svc_vizzori.review.archiveClient -> svc_vizzori.archive.port 'reads those files of the snapshot by digest'
+    svc_vizzori.review.verifier -> svc_vizzori.review.modelClient 'an attempt to refute each candidate against the code'
+    svc_vizzori.review.verifier -> svc_vizzori.review.repo 'the open findings of earlier revisions: whose code did this revision change?'
+    svc_vizzori.review.verifier -> svc_vizzori.review.modelClient 'can the failure of each of those still happen in the new code?'
+    svc_vizzori.review.verifier -> svc_vizzori.review.gate 'confirmed findings only, and an answer for each earlier finding'
+    svc_vizzori.review.gate -> svc_vizzori.review.repo 'already returned for the change before this revision?'
+    svc_vizzori.review.gate -> svc_vizzori.review.rulesClient 'learned rules and the finding limit'
+    svc_vizzori.review.gate -> svc_vizzori.review.anchor 'the ranked findings within the limit'
+    svc_vizzori.review.anchor -> svc_vizzori.review.repo 'writes the review result, unplaced findings listed apart'
+    integrator -> svc_vizzori.intake.http 'getReview: the result'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the query'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.review.port 'reads the result'
+    svc_vizzori.review.port -> svc_vizzori.review.repo 'reads the result'
+    integrator <- svc_vizzori.intake.http 'getReview: findings, which earlier ones are fixed, depth decision, expectations and cost'
+  }
+}

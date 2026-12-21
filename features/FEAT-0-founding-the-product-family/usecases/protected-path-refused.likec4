@@ -15,7 +15,7 @@ views {
     ci -> svc_plow 'claimRun: the step run proves itself and gets its step ticket'
     ci -> svc_plow 'validateAttempt: the step run, with its step ticket and its run proof again'
     svc_plow -> ci 'downloads the attempt patch and report run artifact'
-    svc_plow -> svc_plumb 'runs plumb model-free checks in process; the protected-path check refuses the patch'
+    svc_plow -> svc_vizzori 'runs vizzori model-free checks in process; the protected-path check refuses the patch'
     ci <- svc_plow 'validateAttempt: refused with protected_path; the task waits for a person'
   }
 }

@@ -7,7 +7,7 @@
 // The ids, the parts, every edge, its kind and its operation are frozen: the
 // requirements and contracts under specs/ join to them by exact id. Titles,
 // descriptions, comments and views are prose and may be polished. Why parts
-// are containers, why some calls carry no operation, and why plumb is tagged
+// are containers, why some calls carry no operation, and why vizzori is tagged
 // by two features: adrs/0001, adrs/0002 and adrs/0003 beside this file. The
 // one platform element was split on purpose into the code host (codeHost) and
 // the CI system (ci), each reached through its own port: architecture/adrs/0015.
@@ -69,14 +69,14 @@ model {
   }
   svc_loam = softwareSystem 'loam'
 
-  // plumb is introduced by FEAT-1, which designs its interior. It is tagged
-  // here too, at the product level only, so this feature can draw plumb's
+  // vizzori is introduced by FEAT-1, which designs its interior. It is tagged
+  // here too, at the product level only, so this feature can draw vizzori's
   // place in the family while FEAT-1 is still in flight: whichever feature
   // archives first places the element, and the other finds it there.
-  svc_plumb = softwareSystem 'plumb' {
+  svc_vizzori = softwareSystem 'vizzori' {
     #FEAT-0
     description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
-    metadata { service 'plumb' }
+    metadata { service 'vizzori' }
   }
 
   // ── Outside the family ───────────────────────────────────────────────────
@@ -114,7 +114,7 @@ model {
   // ── sluice: the model gateway ────────────────────────────────────────────
   // This feature designs sluice's interior. FEAT-1 tags sluice too, at the
   // product level only and with this description word for word, so it can draw
-  // plumb's one way out to models while this feature is still in flight:
+  // vizzori's one way out to models while this feature is still in flight:
   // whichever feature archives first places the element, and the other finds it
   // there (FEAT-1's adrs/0001).
   svc_sluice = softwareSystem 'sluice' {
@@ -128,7 +128,7 @@ model {
     }
     trustedEdge = container 'Trusted edge' {
       #FEAT-0
-      description "The same proxy for trusted callers: plumb and plow's validator. Reachable only from plow's core, plumb's review service and the trusted repository, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
+      description "The same proxy for trusted callers: vizzori and plow's validator. Reachable only from plow's core, vizzori's review service and the trusted repository, each with a mutual TLS (mTLS) client certificate, and never from an attempt VM. Reserves budget like any other entry"
     }
     broker = container 'Key broker' {
       #FEAT-0
@@ -183,7 +183,7 @@ model {
   svc_plow -[calls]-> svc_sluice.core 'Manages teams, registers attempts, asks for their attempt tickets, reads attempt spend and revokes keys, on the admin listener' {
     #FEAT-0
   }
-  svc_plumb -[calls]-> svc_sluice.trustedEdge 'Sends review prompts here' {
+  svc_vizzori -[calls]-> svc_sluice.trustedEdge 'Sends review prompts here' {
     #FEAT-0
   }
 
@@ -211,7 +211,7 @@ model {
     }
     validator = container 'Validator' {
       #FEAT-0 #obl-verdict-before-push #obl-protected-paths
-      description "Sealed core. Runs plumb's model-free checks on the patch, then the model patch check through sluice's trusted edge, and has the verdict signed. Nothing is pushed before it"
+      description "Sealed core. Runs vizzori's model-free checks on the patch, then the model patch check through sluice's trusted edge, and has the verdict signed. Nothing is pushed before it"
     }
     signer = container 'Verdict signer' {
       #FEAT-0
@@ -344,7 +344,7 @@ model {
   svc_plow.image -[calls]-> mirror 'Installs dependencies in the preparation phase, without credentials' {
     #FEAT-0
   }
-  svc_plow.validator -[calls]-> svc_plumb "Runs plumb's model-free checks on the patch, in process, as a library" {
+  svc_plow.validator -[calls]-> svc_vizzori "Runs vizzori's model-free checks on the patch, in process, as a library" {
     #FEAT-0 #obl-verdict-before-push #obl-protected-paths
   }
   svc_plow.validator -[calls]-> svc_sluice 'Sends the model patch check through the trusted edge' {
@@ -353,10 +353,10 @@ model {
   svc_plow.validator -[calls]-> ci 'Downloads the attempt patch and report run artifact' {
     #FEAT-0
   }
-  svc_plow.core -[calls]-> svc_plumb "Submits the pull request for review and reads the verdict and flag; reads a change's units through plumb's spec-source adapters, in process" {
+  svc_plow.core -[calls]-> svc_vizzori "Submits the pull request for review and reads the verdict and flag; reads a change's units through vizzori's spec-source adapters, in process" {
     #FEAT-0
   }
-  svc_plow.core -[calls]-> svc_loam "Reads the next units of a feature as tasks at the base SHA, through plumb's loam adapter" {
+  svc_plow.core -[calls]-> svc_loam "Reads the next units of a feature as tasks at the base SHA, through vizzori's loam adapter" {
     #FEAT-0 #obl-read-from-base
   }
   svc_plow.core -[calls]-> svc_sluice 'Registers each attempt with its key budget, which sluice reserves in full, and asks for its attempt ticket once its run has proved itself; reads what the attempt spent, and revokes its key when its job ends, the task stops or its attempts repository fails the hardening check' {
@@ -469,25 +469,25 @@ model {
     #FEAT-0
     metadata { op 'getAttemptSpend' }
   }
-  svc_plumb -[calls]-> svc_sluice 'createMessage' {
+  svc_vizzori -[calls]-> svc_sluice 'createMessage' {
     #FEAT-0
     metadata { op 'createMessage' }
   }
-  svc_plow -[calls]-> svc_plumb 'submitReview' {
+  svc_plow -[calls]-> svc_vizzori 'submitReview' {
     #FEAT-0
     metadata { op 'submitReview' }
   }
-  svc_plow -[calls]-> svc_plumb 'getReview' {
+  svc_plow -[calls]-> svc_vizzori 'getReview' {
     #FEAT-0
     metadata { op 'getReview' }
   }
-  svc_plow -[calls]-> svc_plumb "Runs plumb's model-free checks and spec-source adapters in process, as a library" {
+  svc_plow -[calls]-> svc_vizzori "Runs vizzori's model-free checks and spec-source adapters in process, as a library" {
     #FEAT-0
   }
-  svc_plumb -[calls]-> svc_loam 'Its loam adapter runs loam read-only, as a process' {
+  svc_vizzori -[calls]-> svc_loam 'Its loam adapter runs loam read-only, as a process' {
     #FEAT-0
   }
-  svc_plow -[calls]-> svc_loam "Reads tasks through plumb's loam adapter" {
+  svc_plow -[calls]-> svc_loam "Reads tasks through vizzori's loam adapter" {
     #FEAT-0
   }
   svc_plow -[calls]-> codeHost 'Bot-applier writes: branches, pull requests, comments, markers; the only write path into target repositories' {
@@ -586,7 +586,7 @@ model {
 views {
   view feat_0 {
     title 'FEAT-0 / 1 · The product family'
-    description 'Who calls whom across loam, plumb, sluice and plow, and the systems outside the family they reach. Each line merges every call between two boxes; the flows in usecases/ walk them one at a time'
+    description 'Who calls whom across loam, vizzori, sluice and plow, and the systems outside the family they reach. Each line merges every call between two boxes; the flows in usecases/ walk them one at a time'
     include *
   }
   view feat_0_sluice of svc_sluice {
@@ -603,6 +603,6 @@ views {
     title "FEAT-0 / 4 · What plow's sealed core reaches"
     description 'Only the sealed core holds rights: the verdict signing key, the bot token and the journal. This view draws its parts and every system they read or write; the client, the agent image and the metrics gate are left out because they only ask'
     include svc_plow.core, svc_plow.journal, svc_plow.config, svc_plow.inputs, svc_plow.validator, svc_plow.signer, svc_plow.applier, svc_plow.reconciler
-    include codeHost, ci, secrets, svc_sluice, svc_plumb, svc_loam
+    include codeHost, ci, secrets, svc_sluice, svc_vizzori, svc_loam
   }
 }

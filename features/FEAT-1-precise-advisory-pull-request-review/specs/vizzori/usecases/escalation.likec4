@@ -1,0 +1,34 @@
+// vizzori — a change confident enough to escalate starts an area audit that never holds the review.
+
+specification {
+  tag req-AUDIT-ON-ESCALATION
+}
+
+views {
+  dynamic view uc_escalation {
+    #req-AUDIT-ON-ESCALATION
+    title 'Flows / Escalation starts an area audit'
+
+    integrator -> svc_vizzori.intake.http 'submitReview: a change that adds a migration, with a snapshot'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the validated command'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port 'records the request before anything else'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.review.port 'starts the review job with the request'
+    svc_vizzori.review.port -> svc_vizzori.review.triage 'the review job'
+    svc_vizzori.review.triage -> svc_vizzori.review.rulesClient 'escalation thresholds and the coalescing window'
+    svc_vizzori.review.triage -> svc_vizzori.review.modelClient 'three independent triage votes'
+    svc_vizzori.review.triage -> svc_vizzori.review.auditor 'confidence 0.86, at or above 0.8: audit the affected area'
+    svc_vizzori.review.triage -> svc_vizzori.review.contextReader 'the extended review goes on without waiting'
+    svc_vizzori.review.auditor -> svc_vizzori.review.repo 'no audit of this area within the coalescing window; records the audit job'
+    svc_vizzori.review.auditor -> svc_vizzori.review.archiveClient 'the files of the area'
+    svc_vizzori.review.archiveClient -> svc_vizzori.archive.port 'reads them from the snapshot by digest'
+    svc_vizzori.review.auditor -> svc_vizzori.review.reviewers 'the affected area — components from the context, or callers to depth 2 — without a diff'
+    svc_vizzori.review.reviewers -> svc_vizzori.review.verifier 'candidate findings in the area'
+    svc_vizzori.review.verifier -> svc_vizzori.review.gate 'confirmed findings'
+    svc_vizzori.review.gate -> svc_vizzori.review.anchor 'ranked findings'
+    svc_vizzori.review.anchor -> svc_vizzori.review.repo 'writes the audit result, apart from the review result'
+    integrator -> svc_vizzori.intake.http 'getAudit: the audit result'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the query'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.review.port 'reads the audit result'
+    svc_vizzori.review.port -> svc_vizzori.review.repo 'reads the audit result'
+  }
+}

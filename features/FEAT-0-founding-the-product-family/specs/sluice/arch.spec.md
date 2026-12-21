@@ -8,7 +8,7 @@ owner: ybotok
 
 sluice is one code base run as several processes, and these are the obligations that keep the
 money and the keys where they belong. The two edges are egress proxies: the attempt edge, in the
-network of attempt virtual machines (VMs), and the trusted edge, for plumb and plow's validator.
+network of attempt virtual machines (VMs), and the trusted edge, for vizzori and plow's validator.
 They parse the three request formats, check each request and add a key, and they hold no provider
 key. The key broker, on the core's side, issues keys only to the two edges, and an attempt's key
 only for the [attempt ticket](../../glossary/attempt-ticket.md) of an attempt plow has registered.
@@ -214,22 +214,22 @@ Covers: svc_sluice.core, svc_sluice.store, sluice -> sluice
 - **And** the money stays reserved until the request is settled or swept
 - **And** the request log never shows less than was metered
 
-### Requirement: The trusted edge serves only plumb's review service and plow's validator, and reserves like any other
+### Requirement: The trusted edge serves only vizzori's review service and plow's validator, and reserves like any other
 Requirement-ID: SLUICE-ARCH-TRUSTED-EDGE
 
 The trusted edge lets a trusted caller use a model without an attempt, and lets nobody else in.
 
-- The trusted edge SHALL accept connections only with a client certificate issued to plow's core, to plumb's review service or to the trusted repository, over mTLS.
-- The trusted edge SHALL be unreachable from the network of attempt VMs and from the runners of teams' CI. plumb's command-line interface (CLI) run in a team's CI is not a trusted caller and never reaches it; how it gets a key is OQ-6 in [FEAT-0's intent](../../intent.md).
-- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. plumb's review service puts in that header the team its own deployment configuration sets for the project and connection profile.
-- sluice's deployment configuration SHALL name, for each client certificate the trusted edge accepts, the teams that certificate may name, whoever holds it: plow's core, plumb's review service or the trusted repository. A certificate with no such list may name no team. The list SHALL change only in the deployment configuration, never through the admin API, so that neither a stolen caller certificate nor the admin client can widen it.
+- The trusted edge SHALL accept connections only with a client certificate issued to plow's core, to vizzori's review service or to the trusted repository, over mTLS.
+- The trusted edge SHALL be unreachable from the network of attempt VMs and from the runners of teams' CI. vizzori's command-line interface (CLI) run in a team's CI is not a trusted caller and never reaches it; how it gets a key is OQ-6 in [FEAT-0's intent](../../intent.md).
+- The trusted edge SHALL run the same request checks as the attempt edge and SHALL add a short-lived caller key from the key broker, for the team named in the `Sluice-Team` header. vizzori's review service puts in that header the team its own deployment configuration sets for the project and connection profile.
+- sluice's deployment configuration SHALL name, for each client certificate the trusted edge accepts, the teams that certificate may name, whoever holds it: plow's core, vizzori's review service or the trusted repository. A certificate with no such list may name no team. The list SHALL change only in the deployment configuration, never through the admin API, so that neither a stolen caller certificate nor the admin client can widen it.
 - The trusted edge SHALL refuse a request without the `Sluice-Team` header with 400 `request_refused`, and one naming a team sluice does not hold, or a team the caller's certificate may not name, with 404 `team_unknown`, before anything is reserved. The two cases SHALL give the caller the same answer, so that a certificate learns nothing about other teams; the request log SHALL say which it was and which certificate asked.
 - Every request through the trusted edge SHALL be reserved, metered, logged and refused exactly as through the attempt edge: no caller is exempt from the budget.
 
-Covers: svc_sluice.trustedEdge, plumb -> sluice, plow -> sluice
+Covers: svc_sluice.trustedEdge, vizzori -> sluice, plow -> sluice
 
 #### Scenario: A review prompt is paid by the team
-- **Given** plumb's review service, called by plow's core, with the client certificate issued to it
+- **Given** vizzori's review service, called by plow's core, with the client certificate issued to it
 - **When** it sends a Messages request through the trusted edge for the team `team-a`
 - **Then** the request is reserved and metered against the budget of `team-a`
 - **And** the request log names the trusted edge's caller key
@@ -252,7 +252,7 @@ Covers: svc_sluice.trustedEdge, plumb -> sluice, plow -> sluice
 - **Then** the connection does not open
 
 #### Scenario: A caller without the certificate is turned away
-- **Given** plumb's CLI in a CI job on a runner of a team's CI, without a client certificate the trusted edge accepts
+- **Given** vizzori's CLI in a CI job on a runner of a team's CI, without a client certificate the trusted edge accepts
 - **When** it connects to the trusted edge
 - **Then** the connection is refused before any request is read
 

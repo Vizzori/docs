@@ -429,7 +429,7 @@ paths:
       description: |
         The validator takes the patch and the report from the attempt's own run artifact, through
         the CI port, or, for an attempt a person provided (provenance `human`), from the artifact
-        the core froze by its hash at provideArtifact, runs plumb's model-free checks, and then the
+        the core froze by its hash at provideArtifact, runs vizzori's model-free checks, and then the
         model patch check through sluice's trusted edge. When every check passes, the verdict
         signer signs a verdict bound to the patch digest and the base SHA. Validating the same
         patch again on the same base SHA returns the same verdict. In a recheck the same checks run
@@ -716,11 +716,11 @@ paths:
     post:
       operationId: reviewChange
       tags: [Review and merge]
-      summary: Ask plumb to review the pull request and record the verdict
+      summary: Ask vizzori to review the pull request and record the verdict
       description: |
-        The core submits the pull request at its head SHA to plumb (`submitReview`) with the spec
-        context the adapter gives, and reads plumb's verdict and its "uncertain" flag from plumb's
-        API (`getReview`), never from a status check or a comment. The core, not plumb, decides
+        The core submits the pull request at its head SHA to vizzori (`submitReview`) with the spec
+        context the adapter gives, and reads vizzori's verdict and its "uncertain" flag from vizzori's
+        API (`getReview`), never from a status check or a comment. The core, not vizzori, decides
         the review level. When that level calls for a deep review that the review limits and the
         pull request's review budget allow, the core starts an attempt of the kind review at the
         head SHA. It checks the team's daily ceiling, registers the attempt with the gateway by
@@ -740,7 +740,7 @@ paths:
               $ref: "#/components/schemas/ReviewRequest"
       responses:
         "202":
-          description: The review was submitted and plumb has not answered yet
+          description: The review was submitted and vizzori has not answered yet
           content:
             application/json:
               schema:
@@ -873,7 +873,7 @@ paths:
         "409":
           description: |
             `precondition_failed`: a merge condition does not hold or cannot be read. Examples: no
-            test or check command, verify not passed, no completed plumb review of the head, plumb's
+            test or check command, verify not passed, no completed vizzori review of the head, vizzori's
             "uncertain" flag, an open finding of any head of the pull request more severe than
             the profile allows, plow merge paused for the team after a mismatch, a review the head needs not
             completed, a review thread not in order, a pull request whose base branch was changed, a base branch that moved since
@@ -2049,19 +2049,19 @@ components:
           type: string
         headSha:
           type: string
-        plumbReview:
+        vizzoriReview:
           type: string
-          description: The id plumb's `submitReview` returned
+          description: The id vizzori's `submitReview` returned
         status:
           type: string
           enum: [pending, completed, no_verdict, held]
-          description: "`held` means plumb is unavailable and the review waits until it answers"
+          description: "`held` means vizzori is unavailable and the review waits until it answers"
         verdict:
           type: string
-          description: plumb's verdict, as `getReview` returned it
+          description: vizzori's verdict, as `getReview` returned it
         uncertain:
           type: boolean
-          description: "True when plumb's depth decision calls for a deeper look: its level is `extended`, its audit is anything but `none`, or it is missing (PLOW-REVIEW)"
+          description: "True when vizzori's depth decision calls for a deeper look: its level is `extended`, its audit is anything but `none`, or it is missing (PLOW-REVIEW)"
         level:
           type: integer
           minimum: 0

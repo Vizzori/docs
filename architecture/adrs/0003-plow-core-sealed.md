@@ -23,7 +23,7 @@ plow's core is a [sealed core](../../features/FEAT-0-founding-the-product-family
   directory and for every file outside it that changes the core: CODEOWNERS itself, the lock file
   and root pnpm files, the import-check config, the core's Dockerfile and its release workflow. A
   pull request there is approved by a maintainer who is not its author.
-- **An import allowlist as a required check.** The core imports only its own packages, plumb, and
+- **An import allowlist as a required check.** The core imports only its own packages, vizzori, and
   external dependencies pinned in the lock file. It imports nothing from the client, the agent
   image or the harness adapters. CI fails on any other import, and branch protection requires that
   check.

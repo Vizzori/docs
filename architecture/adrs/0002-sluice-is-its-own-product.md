@@ -9,7 +9,7 @@ Two parts of the family hold rights that matter outside it. The model gateway ho
 provider's key and decides how much money each caller may spend. plow's core holds the key that
 signs verdicts and the bot token that writes to code repositories.
 
-The gateway has users who never install plow. plumb calls it to review a change, and a team can
+The gateway has users who never install plow. vizzori calls it to review a change, and a team can
 call it from any continuous integration (CI) job that needs a model. plow's core has no such users:
 every driver, including a team's own CI script, talks to it through plow's steps protocol.
 
@@ -22,7 +22,7 @@ corner of a larger one.
 - sluice is a separate product with its own repository from the first day. It depends on nothing
   else in the family.
 - plow's core holds no model provider key. Every model call from plow, from an attempt or from the
-  validator goes through sluice, and so does plumb's: FEAT-1 gives plumb no provider key and no
+  validator goes through sluice, and so does vizzori's: FEAT-1 gives vizzori no provider key and no
   way to a model but sluice (its Q18, which answers FEAT-0's open question OQ-1).
 - plow's core stays inside plow's repository and is sealed there
   ([0003](0003-plow-core-sealed.md)), because it has no users without plow.
@@ -37,7 +37,7 @@ corner of a larger one.
 
 ## Consequences
 
-- sluice can be installed, audited and released on its own, and used by plumb or any CI job with
+- sluice can be installed, audited and released on its own, and used by vizzori or any CI job with
   no plow at all. A product that serves such jobs checks each job itself and asks sluice for its
   ticket as an admin client (OQ-6 and OQ-23 in
   [FEAT-0's intent](../../features/FEAT-0-founding-the-product-family/intent.md)).

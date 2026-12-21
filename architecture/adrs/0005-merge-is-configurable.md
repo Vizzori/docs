@@ -22,11 +22,11 @@ control it is supposed to sit behind.
   the match.
 - **Stricter conditions than opening a pull request.** plow merges only with a test check or a
   check command (never without one), only files from an allowlist of paths, only within a size cap,
-  and only when plumb completed its review of the head, is not uncertain, and has no open finding
+  and only when vizzori completed its review of the head, is not uncertain, and has no open finding
   more severe than the profile allows, which by default is none. A finding is open until a person
   who did not request the task closes it; a later commit alone never does. A team or a project may
-  also let plumb close findings up to a severity it sets, when plumb's review of the head finds them
-  fixed; by default it lets plumb close none. When the base
+  also let vizzori close findings up to a severity it sets, when vizzori's review of the head finds them
+  fixed; by default it lets vizzori close none. When the base
   branch moved since the patch was checked and tested, plow checks and tests it again on the new base
   before it merges (PLOW-RECHECK).
 - **Through the code host's merge at an expected head, with the verdict's commit hash (SHA).** The

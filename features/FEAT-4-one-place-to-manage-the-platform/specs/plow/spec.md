@@ -222,7 +222,7 @@ Operations: getInstallation
 
 An administrator sees the platform as it is, not as somebody remembers installing it.
 
-- getInstallation SHALL answer a platform administrator with the version set the installation was deployed from, and for each part (plow's core, daemon and console, sluice, plumb) the version that set names, the version the part itself reported, and the state `match`, `mismatch` or `unknown`.
+- getInstallation SHALL answer a platform administrator with the version set the installation was deployed from, and for each part (plow's core, daemon and console, sluice, vizzori) the version that set names, the version the part itself reported, and the state `match`, `mismatch` or `unknown`.
 - A part that reported no version SHALL show as `unknown`, never as `match`.
 - It SHALL answer the sign-in issuer, and when the core last fetched its keys.
 - It SHALL answer the SHA of the company layer in force, whether the installation has a config writer, every change that waits for a second confirmation (PLOW-CONFIG-SENSITIVE), and every team the gateway refused, with its reason (PLOW-BUDGET-TREE).

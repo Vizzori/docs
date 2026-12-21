@@ -1,20 +1,20 @@
-// FEAT-1 — architecture delta: plumb's review service.
+// FEAT-1 — architecture delta: vizzori's review service.
 //
-// Imported from the plumb repository (https://github.com/Vizzori/plumb,
+// Imported from the vizzori repository (https://github.com/Vizzori/vizzori,
 // loam-docs/features/) into the family docs repo, then brought in line with the
-// product family that FEAT-0 founds. plumb ships this review service and, from
-// later plumb features, a library and a command-line tool (CLI) with the
+// product family that FEAT-0 founds. vizzori ships this review service and, from
+// later vizzori features, a library and a command-line tool (CLI) with the
 // model-free checks and the spec-source adapters. Every model request of the
-// review service goes through sluice, the family's model gateway, and plumb holds
+// review service goes through sluice, the family's model gateway, and vizzori holds
 // no model provider key. The decisions are in intent.md (Q14, Q18 to Q23).
 //
 // Everything tagged #FEAT-1 is exactly what `loam archive` folds into
 // architecture/landscape.likec4. Everything else here is context for the diagram.
-// svc_sluice is tagged here too, at the product level only, so that plumb's way
+// svc_sluice is tagged here too, at the product level only, so that vizzori's way
 // out can be drawn while FEAT-0, which designs sluice, is still in flight: see
 // adrs/0001 beside this file.
 //
-// The shape: plumb's review service is one daemon made of bounded contexts. Each
+// The shape: vizzori's review service is one daemon made of bounded contexts. Each
 // context owns its store, is entered only through its port, and leaves only
 // through its own adapter for each dependency. Intake is the contract edge and
 // stores nothing. Models are reached only through Model access. Context
@@ -56,7 +56,7 @@ specification {
 model {
   integrator = softwareSystem 'Integrator' {
     #FEAT-1 #external
-    description 'Whatever connects plumb to a code host and to the team context — plow, a CI job, a bot, a platform app. Gathers the code and the requirements, sends complete review packages and feedback, and shows the results. Not part of plumb'
+    description 'Whatever connects vizzori to a code host and to the team context — plow, a CI job, a bot, a platform app. Gathers the code and the requirements, sends complete review packages and feedback, and shows the results. Not part of vizzori'
   }
 
   maintainer = person 'Maintainer' {
@@ -74,12 +74,12 @@ model {
     metadata { service 'sluice' }
   }
 
-  // plumb carries FEAT-0's description of it, word for word, for the same
+  // vizzori carries FEAT-0's description of it, word for word, for the same
   // reason: both features tag it (FEAT-0's adrs/0003).
-  svc_plumb = softwareSystem 'plumb' {
+  svc_vizzori = softwareSystem 'vizzori' {
     #FEAT-1
     description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
-    metadata { service 'plumb' }
+    metadata { service 'vizzori' }
 
     // ── Intake: the contract edge. Stores nothing, decides nothing. ──────────────
     intake = container 'Intake' {
@@ -99,7 +99,7 @@ model {
     // ── Archive: owns the immutable record of everything accepted. ──────────────
     archive = container 'Archive' {
       #FEAT-1
-      description 'Owns the record of everything plumb accepted — requests, snapshot manifests, file blobs and feedback events — kept exactly as it came and addressed by content digest'
+      description 'Owns the record of everything vizzori accepted — requests, snapshot manifests, file blobs and feedback events — kept exactly as it came and addressed by content digest'
 
       port = component 'Archive port' {
         #FEAT-1
@@ -306,7 +306,7 @@ model {
     // ── Model access: owns the only way out, which leads only to sluice. ────────
     gateway = container 'Model access' {
       #FEAT-1
-      description "Owns the only way out of plumb, which leads only to sluice: resolves each request's connection profile, enforces the job limits before sending, and records every call. Holds no model provider key"
+      description "Owns the only way out of vizzori, which leads only to sluice: resolves each request's connection profile, enforces the job limits before sending, and records every call. Holds no model provider key"
 
       port = component 'Model port' {
         #FEAT-1
@@ -322,7 +322,7 @@ model {
       }
       sluiceClient = component 'sluice client' {
         #FEAT-1
-        description "The only code that opens a connection out of plumb, and only to sluice's trusted edge: sends the request in its profile's format with the edge's client certificate and the team the deployment names for the project and profile. Retries rate_limited after its Retry-After, and a server error with backoff, within the job limits; never retries budget_exceeded or any other refusal"
+        description "The only code that opens a connection out of vizzori, and only to sluice's trusted edge: sends the request in its profile's format with the edge's client certificate and the team the deployment names for the project and profile. Retries rate_limited after its Retry-After, and a server error with backoff, within the job limits; never retries budget_exceeded or any other refusal"
       }
       repo = component 'Call log repository' {
         #FEAT-1
@@ -336,390 +336,390 @@ model {
   }
 
   // ── The contract: what the integrator calls. ────────────────────────────────
-  integrator -[calls]-> svc_plumb.intake.http 'Registers the snapshot manifest of a revision and learns which files are missing' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Registers the snapshot manifest of a revision and learns which files are missing' {
     #FEAT-1
     metadata { op 'putSnapshot' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Uploads each missing file once' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Uploads each missing file once' {
     #FEAT-1
     metadata { op 'uploadBlob' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Submits a review request' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Submits a review request' {
     #FEAT-1
     metadata { op 'submitReview' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Fetches a review result, waiting up to a minute for it' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Fetches a review result, waiting up to a minute for it' {
     #FEAT-1
     metadata { op 'getReview' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Fetches the state of a change' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Fetches the state of a change' {
     #FEAT-1
     metadata { op 'getChange' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Sends feedback, closures and missed defects' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Sends feedback, closures and missed defects' {
     #FEAT-1
     metadata { op 'postFeedback' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Submits an audit request' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Submits an audit request' {
     #FEAT-1
     metadata { op 'submitAudit' }
   }
-  integrator -[calls]-> svc_plumb.intake.http 'Fetches an audit result, waiting up to a minute for it' {
+  integrator -[calls]-> svc_vizzori.intake.http 'Fetches an audit result, waiting up to a minute for it' {
     #FEAT-1
     metadata { op 'getAudit' }
   }
 
   // ── The contract: what a maintainer calls. ──────────────────────────────────
-  maintainer -[calls]-> svc_plumb.intake.http 'Publishes a rule pack version' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Publishes a rule pack version' {
     #FEAT-1
     metadata { op 'putRulePack' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Registers the project configuration' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Registers the project configuration' {
     #FEAT-1
     metadata { op 'putProjectConfig' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Lists rules and rule candidates' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Lists rules and rule candidates' {
     #FEAT-1
     metadata { op 'listRules' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Accepts or rejects a rule candidate' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Accepts or rejects a rule candidate' {
     #FEAT-1
     metadata { op 'decideRule' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Lists configuration versions' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Lists configuration versions' {
     #FEAT-1
     metadata { op 'listConfigurations' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Returns to an earlier configuration' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Returns to an earlier configuration' {
     #FEAT-1
     metadata { op 'activateConfiguration' }
   }
-  maintainer -[calls]-> svc_plumb.intake.http 'Reads the usefulness report' {
+  maintainer -[calls]-> svc_vizzori.intake.http 'Reads the usefulness report' {
     #FEAT-1
     metadata { op 'getReport' }
   }
 
   // ── Intake ───────────────────────────────────────────────────────────────────
-  svc_plumb.intake.http -[calls]-> svc_plumb.intake.dispatcher 'Hands over each validated command' {
+  svc_vizzori.intake.http -[calls]-> svc_vizzori.intake.dispatcher 'Hands over each validated command' {
     #FEAT-1
   }
-  svc_plumb.intake.dispatcher -[calls]-> svc_plumb.archive.port 'Has each accepted message recorded before anything else — snapshot manifests and file blobs included — and a refusal recorded when the owning context refuses it' {
+  svc_vizzori.intake.dispatcher -[calls]-> svc_vizzori.archive.port 'Has each accepted message recorded before anything else — snapshot manifests and file blobs included — and a refusal recorded when the owning context refuses it' {
     #FEAT-1
   }
-  svc_plumb.intake.dispatcher -[calls]-> svc_plumb.review.port 'Starts review and audit jobs with their request; reads results, findings and follow-ups' {
+  svc_vizzori.intake.dispatcher -[calls]-> svc_vizzori.review.port 'Starts review and audit jobs with their request; reads results, findings and follow-ups' {
     #FEAT-1
   }
-  svc_plumb.intake.dispatcher -[calls]-> svc_plumb.outcomes.port 'Hands over feedback events; reads the usefulness report and the outcomes of a change' {
+  svc_vizzori.intake.dispatcher -[calls]-> svc_vizzori.outcomes.port 'Hands over feedback events; reads the usefulness report and the outcomes of a change' {
     #FEAT-1
   }
-  svc_plumb.intake.dispatcher -[calls]-> svc_plumb.rules.port 'Registers packs and configurations; lists and decides rules; switches configuration versions; relays the registry refusals' {
+  svc_vizzori.intake.dispatcher -[calls]-> svc_vizzori.rules.port 'Registers packs and configurations; lists and decides rules; switches configuration versions; relays the registry refusals' {
     #FEAT-1
   }
 
   // ── Archive ──────────────────────────────────────────────────────────────────
-  svc_plumb.archive.port -[calls]-> svc_plumb.archive.repo 'Appends and reads records, stores file blobs, pins and unpins replay requests' {
+  svc_vizzori.archive.port -[calls]-> svc_vizzori.archive.repo 'Appends and reads records, stores file blobs, pins and unpins replay requests' {
     #FEAT-1
   }
-  svc_plumb.archive.repo -[readsWrites]-> svc_plumb.archive.store 'Appends records keyed by content digest and reads them by digest or change; never rewrites a record' {
+  svc_vizzori.archive.repo -[readsWrites]-> svc_vizzori.archive.store 'Appends records keyed by content digest and reads them by digest or change; never rewrites a record' {
     #FEAT-1
   }
-  svc_plumb.archive.repo -[readsWrites]-> svc_plumb.archive.blobs 'Writes a file blob once under its digest and reads it back; removes only unpinned blobs past retention' {
+  svc_vizzori.archive.repo -[readsWrites]-> svc_vizzori.archive.blobs 'Writes a file blob once under its digest and reads it back; removes only unpinned blobs past retention' {
     #FEAT-1
   }
 
   // ── Review: inside ───────────────────────────────────────────────────────────
-  svc_plumb.review.port -[calls]-> svc_plumb.review.triage 'Starts a review job, or a replay job that names its candidate' {
+  svc_vizzori.review.port -[calls]-> svc_vizzori.review.triage 'Starts a review job, or a replay job that names its candidate' {
     #FEAT-1
   }
-  svc_plumb.review.port -[calls]-> svc_plumb.review.auditor 'Starts an audit job' {
+  svc_vizzori.review.port -[calls]-> svc_vizzori.review.auditor 'Starts an audit job' {
     #FEAT-1
   }
-  svc_plumb.review.port -[calls]-> svc_plumb.review.verifier 'Starts the one re-verification of a disputed finding; refuses a second one' {
+  svc_vizzori.review.port -[calls]-> svc_vizzori.review.verifier 'Starts the one re-verification of a disputed finding; refuses a second one' {
     #FEAT-1
   }
-  svc_plumb.review.port -[calls]-> svc_plumb.review.repo 'Reads results, findings and follow-ups for a query' {
+  svc_vizzori.review.port -[calls]-> svc_vizzori.review.repo 'Reads results, findings and follow-ups for a query' {
     #FEAT-1
   }
-  svc_plumb.review.triage -[calls]-> svc_plumb.review.contextReader 'Hands over the request with its depth decision' {
+  svc_vizzori.review.triage -[calls]-> svc_vizzori.review.contextReader 'Hands over the request with its depth decision' {
     #FEAT-1
   }
-  svc_plumb.review.contextReader -[calls]-> svc_plumb.review.reviewers 'Hands over the change with its expectations' {
+  svc_vizzori.review.contextReader -[calls]-> svc_vizzori.review.reviewers 'Hands over the change with its expectations' {
     #FEAT-1
   }
-  svc_plumb.review.reviewers -[calls]-> svc_plumb.review.verifier 'Hands over candidate findings' {
+  svc_vizzori.review.reviewers -[calls]-> svc_vizzori.review.verifier 'Hands over candidate findings' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.gate 'Hands over confirmed findings, and whether each earlier finding is fixed' {
+  svc_vizzori.review.verifier -[calls]-> svc_vizzori.review.gate 'Hands over confirmed findings, and whether each earlier finding is fixed' {
     #FEAT-1
   }
-  svc_plumb.review.gate -[calls]-> svc_plumb.review.anchor 'Hands over the ranked findings to place' {
+  svc_vizzori.review.gate -[calls]-> svc_vizzori.review.anchor 'Hands over the ranked findings to place' {
     #FEAT-1
   }
-  svc_plumb.review.triage -[calls]-> svc_plumb.review.auditor 'Starts an area audit when escalation reaches the audit threshold — never during a replay' {
+  svc_vizzori.review.triage -[calls]-> svc_vizzori.review.auditor 'Starts an area audit when escalation reaches the audit threshold — never during a replay' {
     #FEAT-1
   }
-  svc_plumb.review.auditor -[calls]-> svc_plumb.review.reviewers 'Hands over an area to review without a diff' {
+  svc_vizzori.review.auditor -[calls]-> svc_vizzori.review.reviewers 'Hands over an area to review without a diff' {
     #FEAT-1
   }
-  svc_plumb.review.gate -[calls]-> svc_plumb.review.repo 'Asks which findings were already returned for the change before this revision' {
+  svc_vizzori.review.gate -[calls]-> svc_vizzori.review.repo 'Asks which findings were already returned for the change before this revision' {
     #FEAT-1
   }
-  svc_plumb.review.anchor -[calls]-> svc_plumb.review.repo 'Writes the review or audit result — never during a replay' {
+  svc_vizzori.review.anchor -[calls]-> svc_vizzori.review.repo 'Writes the review or audit result — never during a replay' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.repo 'Reads the open findings of earlier revisions with their last answers; writes the follow-up on a disputed finding' {
+  svc_vizzori.review.verifier -[calls]-> svc_vizzori.review.repo 'Reads the open findings of earlier revisions with their last answers; writes the follow-up on a disputed finding' {
     #FEAT-1
   }
-  svc_plumb.review.repo -[readsWrites]-> svc_plumb.review.store 'Writes results, finding identities and follow-ups per change and revision; reads them back by change' {
+  svc_vizzori.review.repo -[readsWrites]-> svc_vizzori.review.store 'Writes results, finding identities and follow-ups per change and revision; reads them back by change' {
     #FEAT-1
   }
-  svc_plumb.review.triage -[calls]-> svc_plumb.review.rulesClient 'Asks for the job effective parameters: limits, the model of each step and the escalation thresholds' {
+  svc_vizzori.review.triage -[calls]-> svc_vizzori.review.rulesClient 'Asks for the job effective parameters: limits, the model of each step and the escalation thresholds' {
     #FEAT-1
   }
-  svc_plumb.review.reviewers -[calls]-> svc_plumb.review.rulesClient 'Asks for the effective rules and conventions of each file' {
+  svc_vizzori.review.reviewers -[calls]-> svc_vizzori.review.rulesClient 'Asks for the effective rules and conventions of each file' {
     #FEAT-1
   }
-  svc_plumb.review.gate -[calls]-> svc_plumb.review.rulesClient 'Asks for the active and shadow learned rules and the finding limit' {
+  svc_vizzori.review.gate -[calls]-> svc_vizzori.review.rulesClient 'Asks for the active and shadow learned rules and the finding limit' {
     #FEAT-1
   }
-  svc_plumb.review.triage -[calls]-> svc_plumb.review.modelClient 'Asks for independent triage votes' {
+  svc_vizzori.review.triage -[calls]-> svc_vizzori.review.modelClient 'Asks for independent triage votes' {
     #FEAT-1
   }
-  svc_plumb.review.contextReader -[calls]-> svc_plumb.review.modelClient 'Asks for expectations from context text' {
+  svc_vizzori.review.contextReader -[calls]-> svc_vizzori.review.modelClient 'Asks for expectations from context text' {
     #FEAT-1
   }
-  svc_plumb.review.reviewers -[calls]-> svc_plumb.review.modelClient 'Asks for candidate findings per category' {
+  svc_vizzori.review.reviewers -[calls]-> svc_vizzori.review.modelClient 'Asks for candidate findings per category' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.modelClient 'Asks for an attempt to refute each candidate, and whether the failure of an earlier finding can still happen' {
+  svc_vizzori.review.verifier -[calls]-> svc_vizzori.review.modelClient 'Asks for an attempt to refute each candidate, and whether the failure of an earlier finding can still happen' {
     #FEAT-1
   }
 
   // ── Review: the only ways out ────────────────────────────────────────────────
-  svc_plumb.review.rulesClient -[calls]-> svc_plumb.rules.port 'Asks for effective rules and parameters, with their versions' {
+  svc_vizzori.review.rulesClient -[calls]-> svc_vizzori.rules.port 'Asks for effective rules and parameters, with their versions' {
     #FEAT-1
   }
-  svc_plumb.review.modelClient -[calls]-> svc_plumb.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
+  svc_vizzori.review.modelClient -[calls]-> svc_vizzori.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
     #FEAT-1
   }
 
-  svc_plumb.review.auditor -[calls]-> svc_plumb.review.repo 'Looks for an audit of the same area within the coalescing window; records the audit job' {
+  svc_vizzori.review.auditor -[calls]-> svc_vizzori.review.repo 'Looks for an audit of the same area within the coalescing window; records the audit job' {
     #FEAT-1
   }
-  svc_plumb.review.auditor -[calls]-> svc_plumb.review.archiveClient 'Asks for the files of the area in the snapshot' {
+  svc_vizzori.review.auditor -[calls]-> svc_vizzori.review.archiveClient 'Asks for the files of the area in the snapshot' {
     #FEAT-1
   }
-  svc_plumb.review.reviewers -[calls]-> svc_plumb.review.archiveClient 'Asks for files of the snapshot beyond the diff in an extended review' {
+  svc_vizzori.review.reviewers -[calls]-> svc_vizzori.review.archiveClient 'Asks for files of the snapshot beyond the diff in an extended review' {
     #FEAT-1
   }
-  svc_plumb.review.verifier -[calls]-> svc_plumb.review.archiveClient 'Asks for the code a candidate depends on, and the code of an earlier finding that changed' {
+  svc_vizzori.review.verifier -[calls]-> svc_vizzori.review.archiveClient 'Asks for the code a candidate depends on, and the code of an earlier finding that changed' {
     #FEAT-1
   }
-  svc_plumb.review.archiveClient -[calls]-> svc_plumb.archive.port 'Reads snapshot files by digest' {
+  svc_vizzori.review.archiveClient -[calls]-> svc_vizzori.archive.port 'Reads snapshot files by digest' {
     #FEAT-1
   }
 
   // ── Rules ────────────────────────────────────────────────────────────────────
-  svc_plumb.rules.port -[calls]-> svc_plumb.rules.resolver 'Asks for the effective rules and parameters of a file set, or of a replay with its candidate' {
+  svc_vizzori.rules.port -[calls]-> svc_vizzori.rules.resolver 'Asks for the effective rules and parameters of a file set, or of a replay with its candidate' {
     #FEAT-1
   }
-  svc_plumb.rules.port -[calls]-> svc_plumb.rules.lifecycle 'Registers, moves or switches rules and configurations, or refuses with the reason' {
+  svc_vizzori.rules.port -[calls]-> svc_vizzori.rules.lifecycle 'Registers, moves or switches rules and configurations, or refuses with the reason' {
     #FEAT-1
   }
-  svc_plumb.rules.resolver -[calls]-> svc_plumb.rules.repo 'Reads the layers and the active configuration' {
+  svc_vizzori.rules.resolver -[calls]-> svc_vizzori.rules.repo 'Reads the layers and the active configuration' {
     #FEAT-1
   }
-  svc_plumb.rules.lifecycle -[calls]-> svc_plumb.rules.repo 'Writes rule states and configuration versions' {
+  svc_vizzori.rules.lifecycle -[calls]-> svc_vizzori.rules.repo 'Writes rule states and configuration versions' {
     #FEAT-1
   }
-  svc_plumb.rules.repo -[readsWrites]-> svc_plumb.rules.store 'Writes rule states and configuration versions as new versions; reads the layers by project and version' {
+  svc_vizzori.rules.repo -[readsWrites]-> svc_vizzori.rules.store 'Writes rule states and configuration versions as new versions; reads the layers by project and version' {
     #FEAT-1
   }
 
   // ── Outcomes: inside ─────────────────────────────────────────────────────────
-  svc_plumb.outcomes.port -[calls]-> svc_plumb.outcomes.recorder 'Hands over feedback events' {
+  svc_vizzori.outcomes.port -[calls]-> svc_vizzori.outcomes.recorder 'Hands over feedback events' {
     #FEAT-1
   }
-  svc_plumb.outcomes.port -[calls]-> svc_plumb.outcomes.repo 'Reads the report, the outcomes of a change, and the dismissals, misses and depth outcomes asked for' {
+  svc_vizzori.outcomes.port -[calls]-> svc_vizzori.outcomes.repo 'Reads the report, the outcomes of a change, and the dismissals, misses and depth outcomes asked for' {
     #FEAT-1
   }
-  svc_plumb.outcomes.recorder -[calls]-> svc_plumb.outcomes.classifier 'Hands over replies to classify' {
+  svc_vizzori.outcomes.recorder -[calls]-> svc_vizzori.outcomes.classifier 'Hands over replies to classify' {
     #FEAT-1
   }
-  svc_plumb.outcomes.recorder -[calls]-> svc_plumb.outcomes.archiveClient 'Asks for the later revisions of the change' {
+  svc_vizzori.outcomes.recorder -[calls]-> svc_vizzori.outcomes.archiveClient 'Asks for the later revisions of the change' {
     #FEAT-1
   }
-  svc_plumb.outcomes.recorder -[calls]-> svc_plumb.outcomes.reviewClient 'Asks for the findings returned for the change and for its final revision; an event about an unknown finding is refused' {
+  svc_vizzori.outcomes.recorder -[calls]-> svc_vizzori.outcomes.reviewClient 'Asks for the findings returned for the change and for its final revision; an event about an unknown finding is refused' {
     #FEAT-1
   }
-  svc_plumb.outcomes.recorder -[calls]-> svc_plumb.outcomes.repo 'Writes outcomes with the facts they came from, and reported missed defects' {
+  svc_vizzori.outcomes.recorder -[calls]-> svc_vizzori.outcomes.repo 'Writes outcomes with the facts they came from, and reported missed defects' {
     #FEAT-1
   }
-  svc_plumb.outcomes.classifier -[calls]-> svc_plumb.outcomes.modelClient 'Asks for the class of a reply' {
+  svc_vizzori.outcomes.classifier -[calls]-> svc_vizzori.outcomes.modelClient 'Asks for the class of a reply' {
     #FEAT-1
   }
-  svc_plumb.outcomes.classifier -[calls]-> svc_plumb.outcomes.reviewClient 'Asks for one more verification of a disputed finding' {
+  svc_vizzori.outcomes.classifier -[calls]-> svc_vizzori.outcomes.reviewClient 'Asks for one more verification of a disputed finding' {
     #FEAT-1
   }
-  svc_plumb.outcomes.classifier -[calls]-> svc_plumb.outcomes.rulesClient 'Asks for the model configured for reply classification' {
+  svc_vizzori.outcomes.classifier -[calls]-> svc_vizzori.outcomes.rulesClient 'Asks for the model configured for reply classification' {
     #FEAT-1
   }
-  svc_plumb.outcomes.repo -[readsWrites]-> svc_plumb.outcomes.store 'Writes outcomes, reply classes and missed defects by project and change; reads them by window' {
+  svc_vizzori.outcomes.repo -[readsWrites]-> svc_vizzori.outcomes.store 'Writes outcomes, reply classes and missed defects by project and change; reads them by window' {
     #FEAT-1
   }
 
   // ── Outcomes: the only ways out ──────────────────────────────────────────────
-  svc_plumb.outcomes.archiveClient -[calls]-> svc_plumb.archive.port 'Reads the later revisions of a change' {
+  svc_vizzori.outcomes.archiveClient -[calls]-> svc_vizzori.archive.port 'Reads the later revisions of a change' {
     #FEAT-1
   }
-  svc_plumb.outcomes.reviewClient -[calls]-> svc_plumb.review.port 'Reads findings; asks for the one re-verification of a dispute' {
+  svc_vizzori.outcomes.reviewClient -[calls]-> svc_vizzori.review.port 'Reads findings; asks for the one re-verification of a dispute' {
     #FEAT-1
   }
-  svc_plumb.outcomes.rulesClient -[calls]-> svc_plumb.rules.port 'Reads the classification model of the project' {
+  svc_vizzori.outcomes.rulesClient -[calls]-> svc_vizzori.rules.port 'Reads the classification model of the project' {
     #FEAT-1
   }
-  svc_plumb.outcomes.modelClient -[calls]-> svc_plumb.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
+  svc_vizzori.outcomes.modelClient -[calls]-> svc_vizzori.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
     #FEAT-1
   }
 
   // ── Tuning: inside ───────────────────────────────────────────────────────────
-  svc_plumb.tuning.scheduler -[calls]-> svc_plumb.tuning.miner 'Starts rule mining on its schedule' {
+  svc_vizzori.tuning.scheduler -[calls]-> svc_vizzori.tuning.miner 'Starts rule mining on its schedule' {
     #FEAT-1
   }
-  svc_plumb.tuning.scheduler -[calls]-> svc_plumb.tuning.promoter 'Starts the shadow-mode tally, rule revisits, the missed-defect sweep and depth calibration on their schedule' {
+  svc_vizzori.tuning.scheduler -[calls]-> svc_vizzori.tuning.promoter 'Starts the shadow-mode tally, rule revisits, the missed-defect sweep and depth calibration on their schedule' {
     #FEAT-1
   }
-  svc_plumb.tuning.miner -[calls]-> svc_plumb.tuning.outcomesClient 'Asks for the dismissals in the window, with the findings they answered' {
+  svc_vizzori.tuning.miner -[calls]-> svc_vizzori.tuning.outcomesClient 'Asks for the dismissals in the window, with the findings they answered' {
     #FEAT-1
   }
-  svc_plumb.tuning.miner -[calls]-> svc_plumb.tuning.rulesClient 'Asks for the rule-mining thresholds of the project' {
+  svc_vizzori.tuning.miner -[calls]-> svc_vizzori.tuning.rulesClient 'Asks for the rule-mining thresholds of the project' {
     #FEAT-1
   }
-  svc_plumb.tuning.miner -[calls]-> svc_plumb.tuning.modelClient 'Asks for embeddings of claims inside a cluster' {
+  svc_vizzori.tuning.miner -[calls]-> svc_vizzori.tuning.modelClient 'Asks for embeddings of claims inside a cluster' {
     #FEAT-1
   }
-  svc_plumb.tuning.miner -[calls]-> svc_plumb.tuning.repo 'Writes the evidence of each candidate' {
+  svc_vizzori.tuning.miner -[calls]-> svc_vizzori.tuning.repo 'Writes the evidence of each candidate' {
     #FEAT-1
   }
-  svc_plumb.tuning.miner -[calls]-> svc_plumb.tuning.critic 'Hands over rule candidates' {
+  svc_vizzori.tuning.miner -[calls]-> svc_vizzori.tuning.critic 'Hands over rule candidates' {
     #FEAT-1
   }
-  svc_plumb.tuning.critic -[calls]-> svc_plumb.tuning.modelClient 'Asks whether a candidate is broader than its evidence' {
+  svc_vizzori.tuning.critic -[calls]-> svc_vizzori.tuning.modelClient 'Asks whether a candidate is broader than its evidence' {
     #FEAT-1
   }
-  svc_plumb.tuning.critic -[calls]-> svc_plumb.tuning.rulesClient 'Asks for explicit rules and protected categories; registers an accepted candidate before its replay' {
+  svc_vizzori.tuning.critic -[calls]-> svc_vizzori.tuning.rulesClient 'Asks for explicit rules and protected categories; registers an accepted candidate before its replay' {
     #FEAT-1
   }
-  svc_plumb.tuning.critic -[calls]-> svc_plumb.tuning.replayer 'Asks for a replay of a candidate it accepted' {
+  svc_vizzori.tuning.critic -[calls]-> svc_vizzori.tuning.replayer 'Asks for a replay of a candidate it accepted' {
     #FEAT-1
   }
-  svc_plumb.tuning.replayer -[calls]-> svc_plumb.tuning.archiveClient 'Asks for archived requests for the sample and pins them' {
+  svc_vizzori.tuning.replayer -[calls]-> svc_vizzori.tuning.archiveClient 'Asks for archived requests for the sample and pins them' {
     #FEAT-1
   }
-  svc_plumb.tuning.replayer -[calls]-> svc_plumb.tuning.reviewClient 'Asks for replays under a candidate' {
+  svc_vizzori.tuning.replayer -[calls]-> svc_vizzori.tuning.reviewClient 'Asks for replays under a candidate' {
     #FEAT-1
   }
-  svc_plumb.tuning.replayer -[calls]-> svc_plumb.tuning.repo 'Writes the sample and the replay results' {
+  svc_vizzori.tuning.replayer -[calls]-> svc_vizzori.tuning.repo 'Writes the sample and the replay results' {
     #FEAT-1
   }
-  svc_plumb.tuning.replayer -[calls]-> svc_plumb.tuning.promoter 'Hands over replay results' {
+  svc_vizzori.tuning.replayer -[calls]-> svc_vizzori.tuning.promoter 'Hands over replay results' {
     #FEAT-1
   }
-  svc_plumb.tuning.promoter -[calls]-> svc_plumb.tuning.reviewClient 'Asks what shadow rules would have withheld' {
+  svc_vizzori.tuning.promoter -[calls]-> svc_vizzori.tuning.reviewClient 'Asks what shadow rules would have withheld' {
     #FEAT-1
   }
-  svc_plumb.tuning.promoter -[calls]-> svc_plumb.tuning.outcomesClient 'Asks for reported missed defects and depth outcomes since the last sweep' {
+  svc_vizzori.tuning.promoter -[calls]-> svc_vizzori.tuning.outcomesClient 'Asks for reported missed defects and depth outcomes since the last sweep' {
     #FEAT-1
   }
-  svc_plumb.tuning.promoter -[calls]-> svc_plumb.tuning.rulesClient 'Asks for shadow mode, activation, a revisit or a configuration switch, naming the evidence' {
+  svc_vizzori.tuning.promoter -[calls]-> svc_vizzori.tuning.rulesClient 'Asks for shadow mode, activation, a revisit or a configuration switch, naming the evidence' {
     #FEAT-1
   }
-  svc_plumb.tuning.promoter -[calls]-> svc_plumb.tuning.repo 'Records each decision, tally and calibration' {
+  svc_vizzori.tuning.promoter -[calls]-> svc_vizzori.tuning.repo 'Records each decision, tally and calibration' {
     #FEAT-1
   }
-  svc_plumb.tuning.repo -[readsWrites]-> svc_plumb.tuning.store 'Writes candidate evidence, samples, results, tallies and decisions; reads them by candidate and project' {
+  svc_vizzori.tuning.repo -[readsWrites]-> svc_vizzori.tuning.store 'Writes candidate evidence, samples, results, tallies and decisions; reads them by candidate and project' {
     #FEAT-1
   }
 
   // ── Tuning: the only ways out ────────────────────────────────────────────────
-  svc_plumb.tuning.outcomesClient -[calls]-> svc_plumb.outcomes.port 'Reads dismissals, missed defects and depth outcomes' {
+  svc_vizzori.tuning.outcomesClient -[calls]-> svc_vizzori.outcomes.port 'Reads dismissals, missed defects and depth outcomes' {
     #FEAT-1
   }
-  svc_plumb.tuning.archiveClient -[calls]-> svc_plumb.archive.port 'Reads archived requests; pins and unpins the replay sample' {
+  svc_vizzori.tuning.archiveClient -[calls]-> svc_vizzori.archive.port 'Reads archived requests; pins and unpins the replay sample' {
     #FEAT-1
   }
-  svc_plumb.tuning.reviewClient -[calls]-> svc_plumb.review.port 'Asks for replays; reads shadow notes' {
+  svc_vizzori.tuning.reviewClient -[calls]-> svc_vizzori.review.port 'Asks for replays; reads shadow notes' {
     #FEAT-1
   }
-  svc_plumb.tuning.rulesClient -[calls]-> svc_plumb.rules.port 'Reads parameters and rules; registers candidates; asks for rule state and configuration switches' {
+  svc_vizzori.tuning.rulesClient -[calls]-> svc_vizzori.rules.port 'Reads parameters and rules; registers candidates; asks for rule state and configuration switches' {
     #FEAT-1
   }
-  svc_plumb.tuning.modelClient -[calls]-> svc_plumb.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
+  svc_vizzori.tuning.modelClient -[calls]-> svc_vizzori.gateway.port 'Sends each model request with its job id, step, provider, model, connection profile, limits and replay flag' {
     #FEAT-1
   }
 
   // ── Model access ─────────────────────────────────────────────────────────────
-  svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.budget 'Checks the job limits against its spend so far before a request leaves' {
+  svc_vizzori.gateway.port -[calls]-> svc_vizzori.gateway.budget 'Checks the job limits against its spend so far before a request leaves' {
     #FEAT-1
   }
-  svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.router 'Resolves the connection profile the request names' {
+  svc_vizzori.gateway.port -[calls]-> svc_vizzori.gateway.router 'Resolves the connection profile the request names' {
     #FEAT-1
   }
-  svc_plumb.gateway.port -[calls]-> svc_plumb.gateway.repo 'Records each call with its tokens and cost; answers a replay from the recorded response' {
+  svc_vizzori.gateway.port -[calls]-> svc_vizzori.gateway.repo 'Records each call with its tokens and cost; answers a replay from the recorded response' {
     #FEAT-1
   }
-  svc_plumb.gateway.budget -[calls]-> svc_plumb.gateway.repo 'Reads the spend so far of the job' {
+  svc_vizzori.gateway.budget -[calls]-> svc_vizzori.gateway.repo 'Reads the spend so far of the job' {
     #FEAT-1
   }
-  svc_plumb.gateway.router -[calls]-> svc_plumb.gateway.sluiceClient 'Hands over the request in its format, for its model' {
+  svc_vizzori.gateway.router -[calls]-> svc_vizzori.gateway.sluiceClient 'Hands over the request in its format, for its model' {
     #FEAT-1
   }
   // No operation on this edge: the profile picks one of the three request
-  // formats sluice passes through. FEAT-0 draws plumb's product-level edges to
+  // formats sluice passes through. FEAT-0 draws vizzori's product-level edges to
   // sluice, the trusted edge and its createMessage operation among them.
-  svc_plumb.gateway.sluiceClient -[calls]-> svc_sluice "Sends each model request to sluice's trusted edge in its profile's format, naming the team that pays; retries only a rate limit or a server error, within the job limits" {
+  svc_vizzori.gateway.sluiceClient -[calls]-> svc_sluice "Sends each model request to sluice's trusted edge in its profile's format, naming the team that pays; retries only a rate limit or a server error, within the job limits" {
     #FEAT-1
   }
-  svc_plumb.gateway.repo -[readsWrites]-> svc_plumb.gateway.store 'Appends each call with its tokens and cost; reads spend by job and recorded responses by request hash' {
+  svc_vizzori.gateway.repo -[readsWrites]-> svc_vizzori.gateway.store 'Appends each call with its tokens and cost; reads spend by job and recorded responses by request hash' {
     #FEAT-1
   }
 }
 
 views {
   view feat_1 {
-    title 'Architecture / plumb and who talks to it'
+    title 'Architecture / vizzori and who talks to it'
     include *
   }
-  view feat_1_plumb of svc_plumb {
+  view feat_1_vizzori of svc_vizzori {
     title 'Architecture / Bounded contexts'
     include *
-    include svc_plumb.archive.store, svc_plumb.archive.blobs, svc_plumb.review.store, svc_plumb.rules.store, svc_plumb.outcomes.store, svc_plumb.tuning.store, svc_plumb.gateway.store
+    include svc_vizzori.archive.store, svc_vizzori.archive.blobs, svc_vizzori.review.store, svc_vizzori.rules.store, svc_vizzori.outcomes.store, svc_vizzori.tuning.store, svc_vizzori.gateway.store
   }
-  view feat_1_intake of svc_plumb.intake {
+  view feat_1_intake of svc_vizzori.intake {
     title 'Architecture / Intake'
     include *
   }
-  view feat_1_review of svc_plumb.review {
+  view feat_1_review of svc_vizzori.review {
     title 'Architecture / Review engine'
     include *
   }
-  view feat_1_rules of svc_plumb.rules {
+  view feat_1_rules of svc_vizzori.rules {
     title 'Architecture / Rule registry'
     include *
   }
-  view feat_1_outcomes of svc_plumb.outcomes {
+  view feat_1_outcomes of svc_vizzori.outcomes {
     title 'Architecture / Outcomes'
     include *
   }
-  view feat_1_tuning of svc_plumb.tuning {
+  view feat_1_tuning of svc_vizzori.tuning {
     title 'Architecture / Tuning'
     include *
   }
-  view feat_1_gateway of svc_plumb.gateway {
+  view feat_1_gateway of svc_vizzori.gateway {
     title 'Architecture / Model access'
     include *
   }
-  view feat_1_archive of svc_plumb.archive {
+  view feat_1_archive of svc_vizzori.archive {
     title 'Architecture / Archive'
     include *
   }

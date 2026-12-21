@@ -1,0 +1,50 @@
+// vizzori — repeated, similar dismissals become a rule, through a critic, a replay and shadow mode.
+
+specification {
+  tag req-LEARN-RULE-VALIDATION
+}
+
+views {
+  dynamic view uc_rule_learning {
+    #req-LEARN-RULE-VALIDATION
+    title 'Flows / A learned rule earns its place'
+
+    svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.miner 'the nightly rule mining'
+    svc_vizzori.tuning.miner -> svc_vizzori.tuning.rulesClient 'the rule-mining thresholds of the project'
+    svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port 'reads the effective parameters'
+    svc_vizzori.tuning.miner -> svc_vizzori.tuning.outcomesClient 'dismissals in the window, with the findings they answered'
+    svc_vizzori.tuning.outcomesClient -> svc_vizzori.outcomes.port 'reads the dismissals'
+    svc_vizzori.tuning.miner -> svc_vizzori.tuning.modelClient 'embeddings of the claims inside each cluster'
+    svc_vizzori.tuning.modelClient -> svc_vizzori.gateway.port 'step embed, with provider, model, connection profile and limits'
+    svc_vizzori.tuning.miner -> svc_vizzori.tuning.repo 'the evidence of the candidate'
+    svc_vizzori.tuning.miner -> svc_vizzori.tuning.critic 'candidate: withhold value-object requests in src/api/dto/** — 3 dismissals, 2 people'
+    svc_vizzori.tuning.critic -> svc_vizzori.tuning.modelClient 'is the candidate broader than its evidence?'
+    svc_vizzori.tuning.critic -> svc_vizzori.tuning.rulesClient 'explicit rules and protected categories; registers the accepted candidate'
+    svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port 'registers the candidate before its replay'
+    svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle 'candidate: no check added, no protected category, this project only'
+    svc_vizzori.tuning.critic -> svc_vizzori.tuning.replayer 'replay the accepted candidate'
+    svc_vizzori.tuning.replayer -> svc_vizzori.tuning.archiveClient 'a stratified sample of 300 archived requests, every reported miss in it'
+    svc_vizzori.tuning.archiveClient -> svc_vizzori.archive.port 'reads the sample and pins it'
+    svc_vizzori.tuning.replayer -> svc_vizzori.tuning.reviewClient 'replay each request under the candidate'
+    svc_vizzori.tuning.reviewClient -> svc_vizzori.review.port 'replay jobs naming the candidate: results come back, nothing is written'
+    svc_vizzori.tuning.replayer -> svc_vizzori.tuning.repo 'the sample and the replay result'
+    svc_vizzori.tuning.replayer -> svc_vizzori.tuning.promoter 'no high or critical finding lost, no new miss, utility up'
+    svc_vizzori.tuning.promoter -> svc_vizzori.tuning.rulesClient 'shadow mode for 10 reviews, naming the replay result'
+    svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port 'move the rule to shadow mode'
+    svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle 'records the switch'
+    svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.promoter 'the shadow-mode tally, after 10 reviews'
+    svc_vizzori.tuning.promoter -> svc_vizzori.tuning.reviewClient 'what did the shadow rule note it would have withheld?'
+    svc_vizzori.tuning.reviewClient -> svc_vizzori.review.port 'reads the shadow notes of those reviews'
+    svc_vizzori.tuning.promoter -> svc_vizzori.tuning.outcomesClient 'any reported miss the rule matches?'
+    svc_vizzori.tuning.outcomesClient -> svc_vizzori.outcomes.port 'reads missed defects since the last sweep'
+    svc_vizzori.tuning.promoter -> svc_vizzori.tuning.rulesClient 'the tally holds: ready for activation'
+    svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port 'activate the rule'
+    svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle 'it withholds: risk-based approval waits for a maintainer'
+    maintainer -> svc_vizzori.intake.http 'listRules: the rule awaiting a decision, with its provenance'
+    maintainer -> svc_vizzori.intake.http 'decideRule: accept'
+    svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher 'the decision'
+    svc_vizzori.intake.dispatcher -> svc_vizzori.rules.port 'hands over the decision'
+    svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle 'activates the rule'
+    svc_vizzori.rules.lifecycle -> svc_vizzori.rules.repo 'the rule is active, with its provenance'
+  }
+}

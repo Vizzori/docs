@@ -17,14 +17,14 @@ Dependencies point one way:
 |---|---|---|
 | loam | nothing | |
 | sluice | nothing | |
-| plumb | loam, optionally | runs loam as a read-only process and reads its JavaScript Object Notation (JSON) envelope |
-| plumb | sluice, optionally | calls it over the Hypertext Transfer Protocol (HTTP) |
-| plow | plumb | as a library (model-free checks, spec-source adapters) and through its review application programming interface (API) |
+| vizzori | loam, optionally | runs loam as a read-only process and reads its JavaScript Object Notation (JSON) envelope |
+| vizzori | sluice, optionally | calls it over the Hypertext Transfer Protocol (HTTP) |
+| plow | vizzori | as a library (model-free checks, spec-source adapters) and through its review application programming interface (API) |
 | plow | sluice | over HTTP |
-| plow | loam | only through plumb's loam adapter |
+| plow | loam | only through vizzori's loam adapter |
 | docs | nobody | describes all four, imports none |
 
-Each repository publishes the schemas of what it emits: loam its `--json` envelope, plumb its
+Each repository publishes the schemas of what it emits: loam its `--json` envelope, vizzori its
 verdict, sluice its API, plow its brief, report, job, config, workload identity profile and steps
 protocol. There is no shared contracts package.
 
@@ -34,7 +34,7 @@ CI's rules.
 
 ## Consequences
 
-- loam and sluice can be installed and released with no other product present; plumb with loam,
+- loam and sluice can be installed and released with no other product present; vizzori with loam,
   sluice, both or neither.
 - A consumer pins the producer's schema version, and the [version set](0010-version-set.md) proves
   a set of versions works together.

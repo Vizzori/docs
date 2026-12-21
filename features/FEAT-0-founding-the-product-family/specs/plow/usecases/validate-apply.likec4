@@ -1,5 +1,5 @@
 // plow: a patch is validated and signed, and only then pushed by the bot-applier.
-// The validator takes the patch from the attempt's own run artifact, runs plumb's
+// The validator takes the patch from the attempt's own run artifact, runs vizzori's
 // model-free checks and the model patch check, and has the verdict signed. The
 // apply step hands the bot-applier the patch with that verdict and nothing else.
 // The driver asks for each step. A step run the core started in the trusted
@@ -22,7 +22,7 @@ views {
     svc_plow.client -> svc_plow.core 'validateAttempt: the step run, with its step ticket and its run proof again'
     svc_plow.core -> svc_plow.validator 'validate the attempt patch and report'
     svc_plow.validator -> ci 'downloads the patch and report run artifact of the attempt, as the CI port attributes it to the first execution of the run the core started'
-    svc_plow.validator -> svc_plumb 'model-free checks in process: schema, apply at the base SHA, limits, protected paths, hidden Unicode, secrets, test weakening'
+    svc_plow.validator -> svc_vizzori 'model-free checks in process: schema, apply at the base SHA, limits, protected paths, hidden Unicode, secrets, test weakening'
     svc_plow.validator -> svc_plow.signer 'every check passed, the model patch check through sluice trusted edge included: sign the verdict, bound to the patch digest and the base SHA'
     svc_plow.core -> svc_plow.journal 'records the signed verdict'
     svc_plow.client <- svc_plow.core 'validateAttempt: 200, the signed verdict'

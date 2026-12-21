@@ -21,13 +21,13 @@ under another would be judged by rules nobody chose for it.
   at that pinned SHA, through the code host port, which proves now that the branch is protected
   and that the SHA is on it by git ancestry, never by a branch's name. It matches the namespace and
   the repository by the code host's stable ids, never by path.
-- The trusted side reads the spec at the base SHA, never from the attempt's tree. plumb's loam
+- The trusted side reads the spec at the base SHA, never from the attempt's tree. vizzori's loam
   adapter runs loam on a checkout at that SHA.
 - The inputs server serves an attempt only files at the base SHA. The one exception is the code a
   review attempt reviews: the pull request at its head SHA. Everything the review judges that code
   by (the spec, the brief, the rule packs and the config) is still read at the base SHA, and so are
   the files on protected paths that judge the agent or govern review, such as agent instruction
-  files, spec folders, plumb rule files and plow's config files: the review attempt's bundle holds
+  files, spec folders, vizzori rule files and plow's config files: the review attempt's bundle holds
   them as they were at the base SHA, and a change the pull request makes to them reaches the review
   only as data in its brief.
 - Spec folders and plow's config files are protected paths ([0009](0009-validate-before-push.md)),

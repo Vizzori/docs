@@ -11,7 +11,7 @@ takes hours, and in a busy repository other merges move the base branch meanwhil
 do not touch the same lines can still break each other, for example when one removes a function the
 other calls. A merge on a base nobody tested can therefore break the branch.
 
-An approval counts only at the pull request's head it was given at (PLOW-MERGE), and plumb's review
+An approval counts only at the pull request's head it was given at (PLOW-MERGE), and vizzori's review
 and the review threads belong to that head too.
 
 Four answers were possible:
@@ -40,7 +40,7 @@ Four answers were possible:
 
 ## Consequences
 
-- plumb does not review the change again: the diff a person approved is the same. What judges the
+- vizzori does not review the change again: the diff a person approved is the same. What judges the
   change beside the newer code is the test run, so a break no test covers passes, as it does for a
   person's merge.
 - Between a recheck and the merge the base can move once more. mergeTask reads the head of the base

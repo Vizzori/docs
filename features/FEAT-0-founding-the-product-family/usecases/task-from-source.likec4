@@ -5,17 +5,17 @@
 // protected branches at the base commit pinned at intake, never from an
 // attempt's tree. See architecture/adrs/0013-read-from-base.md.
 //
-// The hop to loam runs plumb's loam adapter, a process with no operation: it
+// The hop to loam runs vizzori's loam adapter, a process with no operation: it
 // is unlinked on purpose (features/FEAT-0-founding-the-product-family/adrs/0002).
 
 views {
   dynamic view flow_task_from_source {
     #obl-read-from-base
     title 'Family flows / 4 · A task is read at its base'
-    description 'At intake plow pins the task to a base commit, then reads the config layers and the spec at that commit only; a loam feature is read through plumb loam adapter'
+    description 'At intake plow pins the task to a base commit, then reads the config layers and the spec at that commit only; a loam feature is read through vizzori loam adapter'
 
     teamCi -> svc_plow 'intakeTask: takes a change from its source and pins it to a base commit'
     svc_plow -> codeHost 'reads the issue and the config layers from protected branches at the pinned base commit'
-    svc_plow -> svc_loam 'reads the change units at the base commit, through plumb loam adapter'
+    svc_plow -> svc_loam 'reads the change units at the base commit, through vizzori loam adapter'
   }
 }

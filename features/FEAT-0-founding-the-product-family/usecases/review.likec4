@@ -1,4 +1,4 @@
-// A fleet flow: plow asks plumb to review a pull request and records the
+// A fleet flow: plow asks vizzori to review a pull request and records the
 // verdict.
 //
 // Tagged #obl-fail-closed: a missing review verdict raises the review level
@@ -6,8 +6,8 @@
 // model call, and a step the journal cannot record fails. See
 // architecture/adrs/0011-fail-closed.md.
 //
-// The hop to loam runs plumb's loam adapter inside plow's process, a process
-// call with no operation: it is unlinked on purpose. plumb's review service
+// The hop to loam runs vizzori's loam adapter inside plow's process, a process
+// call with no operation: it is unlinked on purpose. vizzori's review service
 // fetches nothing; the units and scenarios reach it in submitReview. That is
 // how FEAT-1 answered open question OQ-3 in FEAT-0's intent (FEAT-1's Q20):
 // the adapter runs in the integrator's process, here plow's.
@@ -16,14 +16,14 @@ views {
   dynamic view flow_review {
     #obl-fail-closed
     title 'Family flows / 6 · Review fails closed'
-    description 'plow reads the spec through plumb loam adapter in its own process, then submits the pull request with that context to plumb, which asks a model through sluice; plow reads the result from plumb itself, and the bot-applier publishes it'
+    description 'plow reads the spec through vizzori loam adapter in its own process, then submits the pull request with that context to vizzori, which asks a model through sluice; plow reads the result from vizzori itself, and the bot-applier publishes it'
 
     teamCi -> svc_plow 'reviewChange: asks plow to have the pull request reviewed'
-    svc_plow -> svc_loam 'reads the units and scenarios the change claims at the base commit, through plumb loam adapter in its own process'
-    svc_plow -> svc_plumb 'submitReview: the diff, and the units and their scenarios as context, for the project whose registered rules plumb applies; no rules are sent'
-    svc_plumb -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
+    svc_plow -> svc_loam 'reads the units and scenarios the change claims at the base commit, through vizzori loam adapter in its own process'
+    svc_plow -> svc_vizzori 'submitReview: the diff, and the units and their scenarios as context, for the project whose registered rules vizzori applies; no rules are sent'
+    svc_vizzori -> svc_sluice 'createMessage: review prompts through the trusted edge; refused if no budget can be reserved'
     svc_sluice -> llm 'sends the request with the team provider key'
-    svc_plow -> svc_plumb 'getReview: reads the result and its uncertain flag from plumb, never from a status check; no result in time raises the review level instead of passing'
+    svc_plow -> svc_vizzori 'getReview: reads the result and its uncertain flag from vizzori, never from a status check; no result in time raises the review level instead of passing'
     svc_plow -> codeHost 'the bot-applier publishes the review threads, whether each earlier finding is fixed, and the status check'
   }
 }
