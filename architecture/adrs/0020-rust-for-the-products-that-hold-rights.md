@@ -41,7 +41,8 @@ depend on vizzori's library as an ordinary crate.
 - Almost no old vizzori code moves over. Its service, databases, the part that learns rules from
   findings people rejected, rule storage and old path to a model, about 61% of its code, are
   proposed for removal: freeze the old code, then remove it in a separate commit once the
-  ready-made review passes the trial. The owner has not decided this yet. Ideas move over; code
+  ready-made review passes the trial. The trial ran on 2026-12-21, and the owner judged it passed on 2026-12-22.
+  Removing the old code is still question 2 of section 10, the owner's call. Ideas move over; code
   does not ([services we need](../../research/services-we-need.md), sections 2, 7 and 10).
 - sluice is half written in Rust. Its control part passes its own tests, which we have not run
   ourselves, and 74 tests are already written for the missing half. Finishing it is estimated at

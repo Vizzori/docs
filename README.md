@@ -21,14 +21,15 @@ deleted the same day to free the name.
 | Repository | What it is | What it uses |
 |---|---|---|
 | [loam](https://github.com/Vizzori/loam) | A command-line tool (CLI). It keeps a system's design documents in one docs repository and checks that they agree. The documents are C4 architecture models (context, container and component diagrams) written in LikeC4, OpenAPI and AsyncAPI contracts, requirements with Given/When/Then scenarios, obligations, and architecture decision records (ADRs). | Nothing. |
-| [vizzori](https://github.com/Vizzori/vizzori) | The product. It reviews pull requests, asks a named person when a question needs an answer, runs our own coding agents from stage 3, and gives one page for all of it from stage 4. Today its repository holds the old code of a review service. The proposal is to freeze it and remove it in a separate commit once the ready-made review passes the trial (see [Stages](#stages)). The owner has not decided this yet ([research/services-we-need.md](research/services-we-need.md), section 10, question 2). New code goes in as folders, listed in [ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md). | For review, the model provider directly. For agents from stage 3, sluice; another gateway can take its place. loam, only where a team keeps its requirements in loam. |
+| [vizzori](https://github.com/Vizzori/vizzori) | The product. It reviews pull requests, asks a named person when a question needs an answer, runs our own coding agents from stage 3, and gives one page for all of it from stage 4. Today its repository holds the old code of a review service. The proposal is to freeze it and remove it in a separate commit once the ready-made review passes the trial. The trial ran on 2026-12-21, and on 2026-12-22 the owner judged it passed (see [Stages](#stages)), so that condition is met. Removing the code is still the owner's call ([research/services-we-need.md](research/services-we-need.md), section 10, question 2). New code goes in as folders, listed in [ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md). | For review, the model providers its reviewers name, directly. For agents from stage 3, sluice; another gateway can take its place. loam, only where a team keeps its requirements in loam. |
 | [sluice](https://github.com/Vizzori/sluice) | The gateway between our agents and the model provider, from stage 3. It holds the model key the agents use and counts what they spend. It never lets a key into the agent's machine: the agent holds only a pass for one run. Review does not use it. It is written in Rust; about half of it exists, and no request has reached a model through it yet. | Nothing. |
 | [docs](https://github.com/Vizzori/docs) | This repository: the design of the other three. | Nothing. It describes the products and imports none. |
 | [plow](https://github.com/Vizzori/plow), archived | Was to run AI coding agents in a team's own CI. Its core never got past a 116-line stub that could not create a machine. Archived on 2026-12-21; the runner in vizzori takes its place, and the name plow is not used again. Its requirements still sit in FEAT-0. | Archived. |
 
 Four of vizzori's new parts come up again below:
 
-- The review program runs in the code host's CI and exits when it is done.
+- The review program runs in the code host's CI and exits when it is done. It runs the reviewers a
+  team configures, each with its own check and model.
 - The runner creates and removes the agents' machines.
 - The closed part holds the code host's key, checks people's rights and the agents' changes, and
   pushes code.
@@ -36,7 +37,7 @@ Four of vizzori's new parts come up again below:
 
 ## Decisions that hold today
 
-Six rules shape the products now:
+Seven rules shape the products now:
 
 - New code goes into vizzori as folders. We make no new repository of our own
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md), which replaces
@@ -54,17 +55,28 @@ Six rules shape the products now:
   take ideas, not code. loam is untouched.
 - sluice stays its own product, but review does not go through it
   ([ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md), changed). Review reaches the
-  model provider directly, under the provider's own limit. Review and the agents use separate model
-  keys, each with its own monthly limit, so the agents cannot spend what review needs. Giving people
-  their own model keys through sluice is postponed.
+  model providers directly, under each provider's own limit. It holds one model key per key slot. A
+  key slot is one provider key in CI, with its own monthly limit at that provider. By default,
+  stage 1 has one slot, an Anthropic key. Review's keys stay separate from the agents' key, so the
+  agents cannot spend what review needs. Giving people their own model keys through sluice is
+  postponed.
 - There is no shared contracts package. Each repository publishes the schemas of what it issues:
   loam its `--json` output, vizzori its results, sluice its API
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md)).
 - A team does not need loam. Its requirements can be plain files (in loam or any other form), a task
   in a tracker, or nothing.
+- Review is a set of reviewers. Each reviewer checks one thing and has its own task text, tool,
+  model, limits and mode (off, shadow or on). Two are built in: `bugs` looks for defects, and
+  `naming` checks that new names match the team's glossary, its ubiquitous language. A team
+  configures them in one settings file, read from the base branch or from its settings repository,
+  never from the pull request
+  ([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)). Reviewers are
+  the first kind of agent profile: our own agents use the same profile shape from stage 3.
 
-A team that uses vizzori needs no extra repository at first: its review rules are a file on its
-main branch. A settings repository comes only when the team uses GitLab or a second team joins. It
+A team that uses vizzori needs no extra repository at first: its review settings are one file on
+its main branch, `.vizzori/review.yaml`. That file sets which reviewers run, on
+which model, on which paths and with which limits. It also names the team's glossary. A settings
+repository comes only when the team uses GitLab or a second team joins. It
 belongs to the team, not to us, and is made from a template in vizzori, so the repository rule above
 does not count it. On GitLab, CI runs the pipeline file from the pull request author's branch, so an
 author could change how the review runs. That is why on GitLab the review's pipeline file lives in a
@@ -83,26 +95,70 @@ and [research/own-agents.md](research/own-agents.md) says how we run our own age
 The products arrive in five stages. Each stage is useful on its own, and the work can stop after
 any of them ([research/services-we-need.md](research/services-we-need.md), section 4). The last
 column of the table says which programs are always on, so someone has to watch them. The sweep is a
-CI run once an hour that finds pull requests with no review result.
+CI run once an hour. It checks each reviewer that is on, and finds pull requests where one of them
+has no result.
 
-The first step writes no code. This is proposed: the owner has not yet answered question 5 in
-section 10 of [research/services-we-need.md](research/services-we-need.md), or how much money the
-trial gets. Claude Code's `/code-review` runs on 5 to 10 real pull requests, and
-the owner marks which findings were worth fixing. If fewer than a third were, we do not build the
-review program, drop FEAT-1 and choose a new plan.
+The first step wrote no code. On 2026-12-21, Claude Code's `/code-review` at medium effort, on
+Opus 5.5, ran blind on 10 of the owner's own old pull requests from the old, private Vizzori code.
+Seven had a bug the owner fixed later, and three were controls. It ran on the owner's Claude
+subscription, at no extra cost. It gave 47 findings. An agent checked them against the code: 32
+were true, 12 partly true and 3 wrong. 18 of the 47 (38%) were fixed later in the project's
+history. It found 6 of the 7 known bugs, one of them only in part. The one it missed was a
+TypeScript type error. On 2026-12-22 the owner read the findings and decided that the review is
+needed. No formal marks were made: the owner's reading took their place. The one-third rule, that at
+least a third of the findings must be worth fixing, is met either way (38% fixed later, 68% true). So
+FEAT-1 is rewritten for stage 1, not dropped. The trial measured one kind of check only, the one
+that looks for bugs. Its pull requests come from private code, so this repository records only the
+counts.
+
+The same day the owner asked that reviewers differ. One reviewer checks one thing and can have its
+own, stronger model. Checking that names match the team's ubiquitous language is a different
+reviewer. Both must be configurable
+([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md),
+[research/reviewers.md](research/reviewers.md)).
 
 | Stage | What we write | What is ready-made | What someone has to watch |
 |---|---|---|---|
-| 1. Review | The review program: collect, think and publish. Replies when a person disputes a finding. The sweep. | The code host's CI, Claude Code, the model provider | Nothing always on. Once a week, check that the sweep still runs. |
-| 2. A question to a person, and another team | The same review program. A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | Nothing always on, as in stage 1. |
+| 1. Review | The review program: collect, think and publish, with the reviewers a team configures. Two are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. | The code host's CI, Claude Code, the model providers | Nothing always on. Once a week, check that the sweep still runs. |
+| 2. A question to a person, and another team | The same review program. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | Nothing always on, as in stage 1. |
 | 3. Our own agent | sluice, the runner and the closed part, started by hand | Claude Code as the agent, Incus, which creates the agent's virtual machine (VM), and Postgres | Nothing always on yet: they are started by hand and run only during a task. |
 | 4. One place | The page. The runner takes tasks from its queue by itself. The sweep and the reminders move here from CI. | Keycloak, for signing in | Seven programs: sluice, the runner, the closed part and the page, plus Postgres, Keycloak and Incus. |
 | 5. Schedules, a second host and a second team | Schedules, and each team's share of machines and money | A package store: the one place besides sluice that the agent's VM may reach, to download packages | Eight: the same seven and the package store. |
 
 At stage 1, review runs in the code host's CI as three jobs, each with a different key. Collect
-reads the pull request with a read-only key. Think hands it to a ready-made AI tool, such as Claude
-Code, or sends a plain model request, with review's model key. Publish writes the comments with a key
-that can only comment.
+reads the pull request, the review settings and the glossary with a read-only key. It reads the
+settings from the base branch or the settings repository, never from the pull request. Think runs
+each reviewer that is on as its own process. A reviewer hands the pull request to a ready-made AI
+tool, such as Claude Code, or sends a plain model request. Think holds the model key of one key
+slot, and there is one Think job per slot. Publish checks the findings of every reviewer the same
+way and writes one message, with a line per reviewer, using a key that can only comment. Adding a
+reviewer does not change the CI file. With one key slot, it is still three jobs and three keys.
+
+Stage 1 is proposed to come in these pieces:
+
+- 1a: the three jobs with `bugs` only, the sweep, and test pull requests that try to subvert the
+  review, on GitHub.
+- 1b: `naming`, in shadow mode: it runs and records its findings but posts nothing. Inside it, a
+  free word check runs first: it looks in new names for the words a glossary term lists under
+  `Avoid:`. Then a model pass runs on the reviewer's own model. A finding of the model pass is kept
+  only if a program confirms it: the term is in the glossary at the recorded commit, the quote is
+  part of that term's text, and the name is on the cited added line. `naming` is switched on once
+  the owner's marks of its findings pass the one-third rule, over at least 20 marks.
+- 1c: GitLab, with a settings repository made from a template in vizzori.
+- Bitbucket comes later, with the same three jobs. First we check how Bitbucket Pipelines can read
+  the settings from the base branch. Review is not tied to one code host.
+
+These are defaults, chosen without asking the owner, who can change them:
+
+- stage 1 has one key slot, an Anthropic key;
+- `bugs` runs Claude Code on Opus 5.5, the only setup the trial measured;
+- `naming` runs on its own model, alias `cheap`, which is Claude Haiku 5.5 unless a team changes
+  it, and starts in shadow mode;
+- a team may set `bugs` to off. Its pull requests then show the line "bugs: off (team settings)".
+  As always, a pull request that changes the review settings is marked "changed the check". Locks
+  that forbid switching a reviewer off come with the settings repository at stage 2;
+- `naming` is first tried on vizzori's new code, with a glossary file of its own, once that code
+  exists.
 
 Stage 3 comes in three pieces. 3a: a locked-down VM, started by hand, runs one task and gives back a
 patch as a file. 3b: the work survives when the VM stops, so a task can be stopped and resumed. 3c:
@@ -112,7 +168,9 @@ comes at stage 3 or at stage 5 is not decided yet.
 The order depends on who uses it. While the owner works alone: stage 1, then stage 3. Once a second
 person or another team joins: stage 2 next, then the page (stage 4) together with the closed part,
 and the agent waits. Stage 1 already asks one person, for now the owner, one question with a
-deadline. Reminders and who is asked next wait for a second person.
+deadline. Only findings of `bugs` about security, data loss or a breaking change ask that person,
+and the program picks the person, not the model. Reminders and who is asked next wait for a second
+person.
 
 ## What is where
 
@@ -143,7 +201,8 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 ## How to read it
 
 1. If you read Russian, start with the new design, in [research/README.md](research/README.md). Most
-   of what follows still describes the old design.
+   of what follows still describes the old design. How review runs a set of configurable reviewers
+   is in [research/reviewers.md](research/reviewers.md).
 2. Then the map, [architecture/landscape.likec4](architecture/landscape.likec4). Today it holds
    loam, the repository checkout loam reads and writes, and the model provider. The other products
    arrive on the map with the features in flight.
@@ -167,7 +226,7 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 
 | Order | Feature | What it holds today | What happens to it |
 |---|---|---|---|
-| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | vizzori's old review service: seven bounded contexts, its API, its requirements and five flows. In it, review reaches models only through sluice; [ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md) has since dropped that. | It is rewritten for stage 1 after the `/code-review` trial, or dropped if fewer than a third of the trial's findings are worth fixing. |
+| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | vizzori's old review service: seven bounded contexts, its API, its requirements and five flows. In it, review reaches models only through sluice; [ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md) has since dropped that. | The `/code-review` trial ran on 2026-12-21 and the owner judged it passed on 2026-12-22, so it is rewritten for stage 1, not dropped. The rewrite carries the set of reviewers ([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)); what it must change is listed in [research/reviewers.md](research/reviewers.md). |
 | 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and the conformance suite every platform adapter must pass; vizzori's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. | Before any stage-1 code, it loses plow and keeps sluice. Whether the runner and the closed part then join it or get a feature of their own is not decided yet. |
 
 FEAT-1 comes first, because FEAT-0 calls two of vizzori's operations that FEAT-1 defines
@@ -175,7 +234,7 @@ FEAT-1 comes first, because FEAT-0 calls two of vizzori's operations that FEAT-1
 order, and it is the default of open question OQ-8 in FEAT-0's `intent.md`, which the family owner
 decides. Each feature also places the other's product on the map: FEAT-0 places vizzori, and FEAT-1
 places sluice through vizzori's edge to it. Neither feature is archived as it stands: FEAT-0 is
-rewritten first, and FEAT-1 is rewritten or dropped after the trial.
+rewritten first, and FEAT-1 is rewritten for stage 1, with the set of reviewers.
 
 FEAT-1's own decisions answer most of the questions FEAT-0 asked vizzori's owner. Where the two
 still differ, the question is recorded under `## Open questions` in FEAT-0's `intent.md`, with the

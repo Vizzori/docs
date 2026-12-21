@@ -1,7 +1,7 @@
 # 23. New code goes into vizzori
 
-Status: accepted; supersedes [0001](0001-five-repositories.md)
-Date: 2026-12-21
+Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md))
+Date: 2026-12-21; amended 2026-12-22
 
 ## Context
 
@@ -38,7 +38,9 @@ in 0001, it is tempting to give each zone a repository of its own.
 
 plow is archived and its name is not used again, not for the runner either.
 
-**All new code goes into vizzori, as folders:** the review program; the adapters for GitHub, GitLab
+**All new code goes into vizzori, as folders:** the review program, in `review/`, with the built-in
+reviewer definitions and the published schemas of a reviewer, the review settings, a glossary and a
+review result ([0024](0024-review-is-a-set-of-configurable-reviewers.md)); the adapters for GitHub, GitLab
 and Bitbucket; the CI files a team copies; the runner; the closed part; the page; the recipe of the
 agent VM's image; the files that install the server; the test stand; the templates; and the
 documentation for people. What sluice still lacks, a Dockerfile and an image release, goes into
@@ -74,7 +76,8 @@ GitLab or a second team arrives, and this rule does not count it. On GitLab the 
 because there the CI definition the review runs by must lie in another project.
 
 **Templates come from vizzori, not plow.** This covers everything a team keeps on its own side,
-such as the CI files it copies and its settings repository.
+such as the CI files it copies, its review settings file `.vizzori/review.yaml`, and its settings
+repository with that repository's `review.yaml`.
 
 **Dependencies still point one way.** The rule of [0014](0014-dependency-direction.md) that still
 holds: loam and sluice depend on nothing; vizzori may use either and needs neither. From stage 3

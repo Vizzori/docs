@@ -1,7 +1,7 @@
 # 2. sluice is its own product
 
-Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3)
-Date: 2026-12-11; amended 2026-12-21
+Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3); amended on 2026-12-22 (review runs the reviewers a team configures, with one model key per key slot, [0024](0024-review-is-a-set-of-configurable-reviewers.md))
+Date: 2026-12-11; amended 2026-12-21 and 2026-12-22
 
 ## Context
 
@@ -31,8 +31,15 @@ spending limit is enough.
   calls a model, the think job, runs a ready-made AI tool such as Claude Code or sends a plain model
   request. It reaches the model provider directly, with its own model key, under the provider's
   monthly limit.
-- **Review and agents use separate model keys with separate monthly limits.** sluice holds a
-  separate key, used only by agents. Agents cannot spend the review's money, so the review does not
+- **From 2026-12-22, the think job runs each reviewer the team has configured**
+  ([0024](0024-review-is-a-set-of-configurable-reviewers.md)). Each reviewer names its tool, a
+  ready-made AI tool or a plain model request, and its model. Review may hold one model key per key
+  slot. A key slot is one provider key in CI, under that provider's monthly limit, and it has a
+  think job of its own. By default, stage 1 has one slot. The spend of each reviewer comes from our
+  run records.
+- **Review and agents use separate model keys with separate monthly limits.** However many key
+  slots review has, none of its keys is the agents' key. sluice holds a separate key, used only by
+  agents. Agents cannot spend the review's money, so the review does not
   stop when they run out ([own agents](../../research/own-agents.md), section 9).
 - **sluice serves our own agents from stage 3.** An agent's virtual machine (VM) holds no model key,
   only a pass for one run, and reaches the model only through sluice. sluice reserves money before
@@ -71,11 +78,12 @@ What the 2026-12-11 version decided and no longer holds:
 ## Consequences
 
 - sluice can be installed, audited and released on its own.
-- The review's model key lives in CI, and anyone who can write to the repository can read it. While
-  the owner is alone, a small limit is enough. Before a second person or the first agent arrives,
-  the key is replaced by short-lived access. The provider grants it only to runs from the main
-  branch ([services we need](../../research/services-we-need.md), section 5, rule 3).
-- sluice's ledger counts the agents' money only; the review's spend is seen at the provider.
+- The review's model keys live in CI, and anyone who can write to the repository can read them.
+  While the owner is alone, a small limit is enough. Before a second person or the first agent
+  arrives, each key is replaced by short-lived access. The provider grants it only to runs from the
+  main branch ([services we need](../../research/services-we-need.md), section 5, rule 3).
+- sluice's ledger counts the agents' money only; the review's spend is seen at the provider, per key
+  slot. The spend of each reviewer comes from our run records.
 - Another gateway can stand behind the four calls. If sluice cannot be finished, a pinned LiteLLM
   takes its place ([0007](0007-own-narrow-gateway.md); the stop rule is in
   [own agents](../../research/own-agents.md), section 5).
