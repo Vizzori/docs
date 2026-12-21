@@ -1,6 +1,6 @@
 # 23. New code goes into vizzori
 
-Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md))
+Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0025](0025-the-page-has-a-repository-of-its-own.md) on 2026-12-22 (the page has a repository of its own)
 Date: 2026-12-21; amended 2026-12-22
 
 ## Context
@@ -33,7 +33,7 @@ in 0001, it is tempting to give each zone a repository of its own.
 |---|---|
 | loam | Unchanged. Keeps a system's design as checked plain files in one docs repo. vizzori can take tasks from it but never requires it |
 | docs | This repository: the blueprint of the product, kept as a loam docs repo. It ships nothing |
-| vizzori | The product, formerly plumb: the review, the question to a person, our own agents and the page. New code goes in as folders; its old code stays frozen until the owner decides ([services we need](../../research/services-we-need.md), section 10, question 2) |
+| vizzori | The product, formerly plumb: the review, the question to a person, our own agents and the page, whose code has a repository of its own ([0025](0025-the-page-has-a-repository-of-its-own.md)). New code goes in as folders; its old code stays frozen until the owner decides ([services we need](../../research/services-we-need.md), section 10, question 2) |
 | sluice | The model gateway, its own product ([0002](0002-sluice-is-its-own-product.md)) and the one part written in Rust ([0020](0020-rust-for-the-products-that-hold-rights.md)) |
 
 plow is archived and its name is not used again, not for the runner either.
@@ -41,9 +41,10 @@ plow is archived and its name is not used again, not for the runner either.
 **All new code goes into vizzori, as folders:** the review program, in `review/`, with the built-in
 reviewer definitions and the published schemas of a reviewer, the review settings, a glossary and a
 review result ([0024](0024-review-is-a-set-of-configurable-reviewers.md)); the adapters for GitHub, GitLab
-and Bitbucket; the CI files a team copies; the runner; the closed part; the page; the recipe of the
+and Bitbucket; the CI files a team copies; the runner; the closed part; the recipe of the
 agent VM's image; the files that install the server; the test stand; the templates; and the
-documentation for people. What sluice still lacks, a Dockerfile and an image release, goes into
+documentation for people. The page was in this list until [0025](0025-the-page-has-a-repository-of-its-own.md) gave it a repository of
+its own. What sluice still lacks, a Dockerfile and an image release, goes into
 sluice's own repository ([projects and names](../../research/projects-and-names.md), sections 1
 and 2).
 
@@ -63,7 +64,7 @@ The closed part holds the code host's key, so inside vizzori:
 - the page's libraries never get into the closed part's image.
 
 **A new repository is created only when a code host requires one, or when a trust boundary cannot
-be held inside a repository.** A host requires one for:
+be held inside a repository.** [0025](0025-the-page-has-a-repository-of-its-own.md) adds a third exception: the page. A host requires one for:
 
 - a marketplace listing (GitHub Marketplace, the GitLab catalog, an Atlassian listing);
 - a test repository on each host, because a host's CI runs only on that host.
@@ -93,7 +94,7 @@ holds is kept here.
 - A new part goes into a folder of vizzori. A proposal for a new repository of our own is answered
   by this record, unless a code host requires one or a boundary cannot be held inside.
 - vizzori now holds programs of different trust zones: the review in a team's CI, the runner beside
-  untrusted code, the closed part with the host key and the page with none. Each boundary has to be
+  untrusted code, the closed part with the host key. The page, which holds no key, has a repository of its own ([0025](0025-the-page-has-a-repository-of-its-own.md)). Each boundary has to be
   enforced inside vizzori, as [0003](0003-plow-core-sealed.md) described for plow's core. 0003
   still describes plow, and like the other records of the old design it is edited stage by stage.
 - A change to the host adapters always waits for a named person, even when only the review needs

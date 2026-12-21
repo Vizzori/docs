@@ -33,7 +33,8 @@ Four of vizzori's new parts come up again below:
 - The runner creates and removes the agents' machines.
 - The closed part holds the code host's key, checks people's rights and the agents' changes, and
   pushes code.
-- The page shows everything in one place and holds no key.
+- The page shows everything in one place and holds no key. Its code has a repository of its own,
+  `vizzori-page`, created when that code starts ([ADR 0025](architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)).
 
 ## Decisions that hold today
 
@@ -44,7 +45,7 @@ Seven rules shape the products now:
   [0001, five repositories](architecture/adrs/0001-five-repositories.md)). There are two exceptions:
   a code host requires a repository (a marketplace listing, or a test repository on each host), or
   a trust boundary cannot be held inside a repository. Listings and test repositories are not
-  products.
+  products. Since [ADR 0025](architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), the page has a repository of its own as well.
 - Inside vizzori, the closed part holds the code host's key. Its image is built only from its own
   code. The adapters for GitHub, GitLab and Bitbucket live inside the closed part's boundary, and a
   named person reviews every change to them. The review program takes the adapters from the closed
