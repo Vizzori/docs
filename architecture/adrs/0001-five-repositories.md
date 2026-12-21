@@ -1,7 +1,10 @@
 # 1. Five repositories
 
-Status: accepted
+Status: superseded by [0023](0023-new-code-goes-into-vizzori.md) on 2026-12-21
 Date: 2026-12-11
+
+0023 keeps one idea of this record: a trust boundary is drawn inside a repository, not by adding
+one, unless it cannot be held there. The rest no longer holds and is kept as history.
 
 ## Context
 
