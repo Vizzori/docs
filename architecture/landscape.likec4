@@ -77,9 +77,9 @@ specification {
   }
   element softwareSystem
   element container
-  // A part inside a container. vizzori's FEAT-1 draws its bounded contexts as
-  // containers and their insides as components. The founding feature draws
-  // no components: plow's and sluice's parts are containers (its decision 0001).
+  // A part inside a container. Today only FEAT-1 draws components: the insides
+  // of the bounded contexts of vizzori's old review service. FEAT-0 draws its
+  // parts as containers (its decision 0001). Both still describe the old design.
   element component
   element database {
     style {
@@ -174,8 +174,9 @@ specification {
 model {
   // ── Outside the family ───────────────────────────────────────────────────
   // Drawn here rather than in a feature, so a feature that reaches it joins to
-  // the id `llm`. Only the founding feature does: sluice's core calls it.
-  // vizzori's FEAT-1 reaches a model only through sluice and draws no edge here.
+  // the id `llm`. Today only FEAT-0 does: sluice's core calls it. FEAT-1 still
+  // sends review through sluice and draws no edge here; under ADR 0002 as
+  // changed, review reaches the provider directly and sluice serves our agents.
   llm = softwareSystem 'Model provider' {
     #external
     description 'A large language model (LLM) endpoint: a vendor API, a cloud-hosted model, or a model a team serves itself. It bills by tokens. Not part of the family'
