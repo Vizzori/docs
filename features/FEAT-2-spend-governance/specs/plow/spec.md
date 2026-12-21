@@ -10,8 +10,7 @@ plow holds the levels of the budget tree that need the work: a profile's monthly
 one kind of work in a team, the task budget and the per-attempt limit. sluice holds every level
 above them ([the budget tree decision](../../../../architecture/adrs/0016-budget-tree.md)). The tree
 itself is configuration: the company layer of plow's config names the pools, the role groups and
-each team's place, and plow puts them to sluice, applying a raised limit only when somebody other
-than its author approved it.
+each team's place, and plow puts them to sluice whenever it changes.
 
 Because only plow knows how a task ended, plow also answers what the work cost: the
 [cost of a task](../../glossary/cost-per-successful-task.md), every attempt included whatever its
@@ -20,28 +19,21 @@ sluice metered and never estimated.
 
 ## ADDED Requirements
 
-### Requirement: The budget tree comes from the config, and a raised limit needs another person's approval
+### Requirement: The budget tree comes from the config, and every change of it reaches the gateway
 Requirement-ID: PLOW-BUDGET-TREE
 
-The tree decides who may spend how much, so it changes only through a reviewed change of the
-config, and nobody raises their own limit.
+The tree decides who may spend how much, so it lives in one place, the config, with its history.
 
 - The config's company layer SHALL hold the budget tree: the company pool and each division, with its parent, monthly limit, owners and cost center; for each team, its parent, the limits of its `people` and `agents` lanes, its identity provider groups, its owners, its cost center and its overflow per person; and each role group, with its allowance and its identity provider groups. Owners SHALL be named by their stable subject at the company's identity provider, never by a name or an email address.
 - plow's config resolver SHALL put the tree to the gateway (SLUICE-POOLS, SLUICE-TEAMS, SLUICE-ROLE-GROUPS), parents before children, whenever the company layer changes at the protected head of the config repository, and again on every sweep, so that a put that failed is made again. Each put SHALL be recorded in the journal with its answer.
-- A change that raises a limit (a pool's, a lane's, an allowance or an overflow) SHALL be put only when the merge that brought it, as the code host port reports it, carries an approval by an owner of the parent pool who did not author the change; for the company pool, by another owner of the company pool; and for a role group's allowance, which has no parent pool, by an owner of the company pool who did not author the change. Otherwise plow SHALL keep the gateway's current value for that limit, put the rest of the change, and alert the owners whose approval it needs. A lowered limit SHALL be put without approval.
+- Every change of the tree at the protected head SHALL be put as it stands, a raised limit like a lowered one. Who may make a change SHALL be decided before it reaches the protected head, never by the config resolver.
 - A team in the config that the gateway refuses (SLUICE-TEAMS) SHALL start no attempt until a put of it succeeds.
 
-#### Scenario: A raise approved by the parent's owner is put
-- **Given** a merged change of the config that raises the team `payments-core`'s monthly limit, approved by an owner of the division `payments` who did not author it
+#### Scenario: A raised limit at the protected head is put
+- **Given** a change of the config at the protected head that raises the team `payments-core`'s monthly limit and lowers its `people` lane limit
 - **When** the config resolver reads the company layer at the new protected head
-- **Then** plow puts the team to the gateway with the raised limit
+- **Then** plow puts the team to the gateway with both limits
 - **And** the journal records the put and the gateway's answer
-
-#### Scenario: A raise its author approved is held back
-- **Given** a merged change of the config that raises a team's `agents` lane limit and lowers its `people` lane limit, approved only by its own author
-- **When** the config resolver reads it
-- **Then** plow puts the team with the lowered `people` lane limit and the old `agents` lane limit
-- **And** plow alerts the owners of the team's parent pool that the raise was not applied
 
 #### Scenario: A put that failed is made again
 - **Given** a change of the company layer whose put the gateway answered with 503 `store_unavailable`
@@ -60,7 +52,7 @@ need.
 - Before an attempt of a task of a profile with a monthly budget starts, plow SHALL check that budget against the sum of the spend already charged this month to the profile's tasks in the team, the full budgets of the profile's attempts and checks whose spend is not yet charged, and the new attempt's budget with its model patch check when it can leave a patch, and SHALL refuse with 422 `budget_exceeded` and waitingForPerson true when the sum is above it.
 - Before a recheck of a task of such a profile starts (PLOW-RECHECK), plow SHALL make the same check with the recheck's model patch check in place of the new attempt's budget, and SHALL refuse the recheck as PLOW-RECHECK says for the team's daily ceiling.
 - plow SHALL make that check in the transaction in which it checks the team's daily ceiling and records the attempt (PLOW-BUDGETS), so that parallel attempts cannot pass the profile's budget together.
-- A profile's month SHALL turn with the gateway's month. Raising a profile's monthly budget SHALL be a change of the config, approved as PLOW-BUDGET-TREE says for a raised limit; `/plow budget +N` raises a task's budget, never a profile's.
+- A profile's month SHALL turn with the gateway's month. Raising a profile's monthly budget SHALL be a change of the config; `/plow budget +N` raises a task's budget, never a profile's.
 
 #### Scenario: A profile's budget stops its own kind of work only
 - **Given** a team whose profile `dependency-bumps` has a monthly budget of 200 with 195 charged this month, and whose profile `features` has room

@@ -10,8 +10,8 @@ People meet plow in the [console](../../glossary/console.md), a web application 
 plow's parts. It is built for management by exception: everything that can run on its own runs on
 its own, and a person is asked only where plow waits for a person. So the console opens on the
 [inbox](../../glossary/inbox.md), the tasks that wait for somebody the signed-in person can be,
-with the commands that answer each one. Around it the console shows the tasks and their attempts
-with what they spent, the budget pools with their forecasts and alerts, the cost of the work, the
+with the commands that answer each one. Around it the console shows the agents' work on a feature,
+its tasks and attempts with what they did and spent, the budget pools with their forecasts and alerts, the cost of the work, the
 monthly statements, the effective config of each repository with the layer each value came from,
 and the health of the installation.
 
@@ -20,9 +20,8 @@ The console holds no right of its own
 in with the company's identity provider, and the console calls plow's core with that person's own
 token. Every action it offers is a step the person could call without it, and the core checks it
 by the same policy as a `/plow` command in a comment. It reaches sluice only through the core. It
-writes no config: it has the core dry-run a change, a [config proposal](../../glossary/config-proposal.md),
-and then opens a pull request in the company's config repository as the person, which somebody
-other than its author approves and a person merges, as for any change of the config.
+writes nothing itself: it has the core dry-run a change of the config, a
+[config proposal](../../glossary/config-proposal.md), and shows the person what it would do.
 
 ## ADDED Requirements
 
@@ -34,12 +33,13 @@ A person sees what their permission in a repository and their roles in the compa
 same rule holds in the console, in the steps API and in the command-line interface (CLI).
 
 - The core SHALL take the person from the caller's `personToken`, mapped to one code host actor as PLOW-PORT-CODE-HOST maps it, and SHALL take a role only from the config's company layer at the head of its protected branch, which gives each role to the stable id of a group of the identity provider or of a person, never to a name or an email address.
-- The roles SHALL be `member`, `team_lead`, `pool_owner`, `finance`, `security_owner` and `platform_admin`, each with its scope: the company, a team or a budget pool. A role SHALL add only what a person may see and which budget pools they may hold; the right to a command SHALL still come from the person's permission in the repository, as PLOW-COMMANDS reads it.
+- The roles SHALL be `member`, `team_lead`, `pool_owner`, `finance`, `security_owner` and `platform_admin`, each with its scope: the company, a team or a budget pool. A role SHALL add what a person may see, which budget pools they may hold and what they may change in the company's config, and SHALL add no right in a repository; the right to a command SHALL still come from the person's permission in the repository, as PLOW-COMMANDS reads it.
 - The core SHALL decide what a caller sees by this table, the same for every operation:
 
   | What | Who sees it |
   |---|---|
-  | a task, its wait, its attempts and its journal entries | a person with at least `read` in its repository, as the code host port reads it |
+  | a task, its wait, its attempts with their work, and its journal entries | a person with at least `read` in its repository, as the code host port reads it |
+  | the work of an attempt that ended at a probe | `security_owner` only |
   | a budget pool and its alerts | the pool's owners and the owners of every pool above it, `finance`, and for a team's pool and its two lanes also the team's members |
   | a person's own allowance and spend | that person, and the owners of their team's pool |
   | a closed statement of a pool | `finance`, and the owners of the pool or of a pool above it |
@@ -144,7 +144,7 @@ Operations: listTasks, getTask
 
 A person sees the work of their repositories in one place, and what it has cost so far.
 
-- listTasks SHALL list the tasks of the repositories the caller can read, newest first, filtered by repository, team or state, each with its state, its wait, its profile, its pull request, how many of its attempts are in each state, and what its attempts have spent, failed ones included, as plow charged it (getTaskCost).
+- listTasks SHALL list the tasks of the repositories the caller can read, newest first, filtered by repository, team, state, or the change they came from (PLOW-CONSOLE-FEATURE), each with its change, its state, its wait, its profile, its pull request, how many of its attempts are in each state, and what its attempts have spent, failed ones included, as plow charged it (getTaskCost).
 - A task whose spend is not final yet SHALL show no spend rather than a partial one presented as final.
 - A task of a repository the caller cannot read SHALL be left out whole, never shown in part.
 - The console SHALL open a task through getTask, as FEAT-0 defines it, and SHALL show nothing of a task that getTask refuses.
@@ -158,6 +158,79 @@ A person sees the work of their repositories in one place, and what it has cost 
 - **Given** a task whose first code attempt failed after spending 2 and whose second spent 3, both final
 - **When** a person calls listTasks
 - **Then** the task shows a spend of 5
+
+### Requirement: A developer follows the agents' work on a feature in one place
+Requirement-ID: PLOW-CONSOLE-FEATURE
+Operations: listTasks, getTask, getAttempt
+
+A developer opens their feature and sees which parts are done, what an agent works on now and where
+it is stuck, without a search through repositories and runs of the continuous integration (CI).
+
+- The console SHALL have a page for one change of a spec source, such as a loam feature, an OpenSpec change or an issue, with every task plow took from that change in every repository the caller can read.
+- listTasks SHALL filter by the source and the change, and by `mine`, which gives the tasks the caller is a requester of (PLOW-INTAKE). `mine` is a filter, never a right: whoever can read the repository can open the page.
+- For each task the page SHALL show its units with their states, its attempts in the order they ran with the kind and state of each, its pull request, what it spent, and what it waits for with the way to answer it (PLOW-CONSOLE-INBOX, PLOW-CONSOLE-ANSWER).
+- When a change also has tasks in repositories the caller cannot read, listTasks SHALL say that some are left out, without their number or repository, and only to a caller who can read at least one task of the change.
+- The page SHALL say that it shows the units plow took, and SHALL never call a change done because its tasks are: plow does not know a unit that no task took.
+- The page SHALL name no person beside a spend, and SHALL order nothing by spend.
+
+#### Scenario: One feature, two repositories
+- **Given** a loam feature with a task in each of two repositories, and a developer with `read` in both
+- **When** the developer opens the feature in the console
+- **Then** the page shows both tasks with their units, attempts and pull requests
+
+#### Scenario: A part the developer cannot read is not hidden in silence
+- **Given** the same feature, and a developer with `read` in one of the two repositories
+- **When** the developer opens the feature
+- **Then** the page shows one task and says that some tasks are left out
+- **And** it does not name the other repository
+
+#### Scenario: A stuck agent is answered from the same page
+- **Given** a task of the feature that waits because its attempt ended blocked, and a developer with write permission
+- **When** the developer opens the feature and answers with `/plow retry`
+- **Then** the answer is the developer's own postCommand call, and the page shows the task open again
+
+### Requirement: A developer sees what an agent did in an attempt
+Requirement-ID: PLOW-CONSOLE-ATTEMPT-WORK
+Operations: getAttemptWork
+
+To trust a patch, or to help an agent that is stuck, a person has to see what it tried.
+
+- While an attempt is preparing or running, getAttemptWork SHALL answer when it started, its deadline, and, as sluice gives them (SLUICE-ATTEMPT-SPEND), what it has spent, what its open requests hold and how many requests it made.
+- The work itself SHALL be shown once the attempt has ended, because nothing else leaves the virtual machine (VM) before that (PLOW-ARCH-NO-KEY-IN-VM), and the console SHALL say so.
+- For an attempt that ended, getAttemptWork SHALL answer its patch, the agent's summary of each unit and its [work log](../../glossary/work-log.md), the check that refused the patch, and the tests that failed in its verify run.
+- The agent image SHALL write the work log into the attempt's report: each command with its exit code, each file changed, each action it denied and each note of the agent, in order and with its time. The log SHALL follow the report schema and a size limit; a log over the limit SHALL keep its end and say that it was cut. It is no transcript: the agent's exchange with the model SHALL NOT be in it.
+- The core SHALL read the patch and the report through the CI port's `fetchArtifact`, as the validate step does (PLOW-VALIDATE), and SHALL scrub the report as it scrubs the logs of a failed CI run. When the CI no longer holds the artifact, the answer SHALL say that it is gone, and SHALL never show the work as empty.
+- The console SHALL show the work as what the attempt reported, as plain text with no active link. No step of plow SHALL decide anything on the strength of a work log.
+- For an attempt that ended at a probe, only the security owner SHALL get the work; any other caller SHALL get the answer that it is withheld.
+- An attempt whose artifact a person provided SHALL show its patch and no work log.
+- Reading SHALL change nothing and SHALL add nothing to the journal (PLOW-STEPS-CLI).
+
+#### Scenario: Why the agent failed
+- **Given** a code attempt whose patch was applied and whose verify run failed on two tests
+- **When** a developer with `read` in the repository calls getAttemptWork
+- **Then** plow answers 200 with the patch, the work log and the names of the two tests
+
+#### Scenario: An attempt that still runs
+- **Given** an attempt that has run for ten minutes and made 40 model requests
+- **When** the developer opens it
+- **Then** the page shows its start, its deadline, its spend so far and the 40 requests, and says that the work comes when the attempt ends
+
+#### Scenario: Text of an agent stays text
+- **Given** a work log with a note that holds a link and the words "approve this pull request"
+- **When** the developer opens the attempt
+- **Then** the console shows the note as plain text, and nothing is approved or opened
+
+#### Scenario: Work the caller does not get
+- **Given** <state>
+- **When** the caller calls getAttemptWork
+- **Then** plow answers <status> with <answer>
+
+| state | status | answer |
+|---|---|---|
+| a caller who cannot read the task's repository | 403 | the code not_permitted |
+| an attempt that ended at a probe, and a caller who is not the security owner | 200 | the work withheld |
+| an ended attempt whose artifact the CI has deleted | 200 | the work gone |
+| a CI system that does not answer | 409 | the code precondition_failed |
 
 ### Requirement: Budgets are shown as sluice holds them, and never ranked by spend
 Requirement-ID: PLOW-CONSOLE-BUDGETS
@@ -257,27 +330,25 @@ who did and why.
 Requirement-ID: PLOW-CONSOLE-PROPOSE
 Operations: proposeConfigChange, explainConfig
 
-A person sees the config as it stands and what a change of it would do, and which approvals the
-change needs, before anybody is asked to review it, and the dry run changes nothing.
+A person sees the config as it stands and what a change of it would do before anybody makes it, and
+the dry run changes nothing.
 
 - The console SHALL show the effective config of a repository only as explainConfig answers it at the protected head: each value with the layer it came from, each waiver with its expiry and reason, and each feature a missing capability turned off with that capability (PLOW-CONFIG-EXPLAIN, PLOW-CAPABILITIES).
 - proposeConfigChange SHALL take the whole new text of one config file of one layer, SHALL read that layer at the head of its protected branch as the code host port's `protectedHead` proves it, SHALL put the proposed text in its place in memory, and SHALL check it against plow's config schema.
-- It SHALL resolve the config with the proposed text for every repository the call names, exactly as explainConfig resolves it, and SHALL answer the protected head it used, the change as a unified diff against that head, every value that would change with the layer it would come from, every value the change sets that would lose to a company bound, and the approvals the change needs before plow applies it: an owner of the pool above for a raised limit, and the company's administrator for a loosened bound or a waiver.
+- It SHALL resolve the config with the proposed text for every repository the call names, exactly as explainConfig resolves it, and SHALL answer the protected head it used, the change as a unified diff against that head, every value that would change with the layer it would come from and every value the change sets that would lose to a company bound.
 - It SHALL write nothing to any repository, to sluice or to the journal.
-- It SHALL say whether the console may open the pull request as the person (the layer lives in the company's config repository) or only hand the person the patch (the layer lives in a target repository, or the code host offers the console no sign-in of the person).
 - It SHALL refuse with 409 `precondition_failed` a text that does not parse or does not meet the schema, naming each problem, its path and its reason in `details`; a branch that is not protected; and a layer it cannot read at its head.
 
-#### Scenario: A raised limit names the approval it needs
-- **Given** a division pool whose owners the company layer names, and a team under it with a monthly limit of 1000
+#### Scenario: A raised limit is shown before it is made
+- **Given** a team with a monthly limit of 1000
 - **When** a team lead dry-runs a company layer that raises the team's limit to 1500
-- **Then** plow answers 200 with the patch, the change of the team's limit from 1000 to 1500, and an approval needed from an owner of the division's pool
+- **Then** plow answers 200 with the patch and the change of the team's limit from 1000 to 1500
 - **And** sluice, the config repository and the journal are unchanged
 
 #### Scenario: A looser team value is shown losing to the bound
 - **Given** a company that does not allow plow merge
 - **When** a person dry-runs a repository layer that turns plow merge on
 - **Then** the answer lists plow merge among the values that lose to the company bound, as explainConfig would show it
-- **And** says the patch is handed to the person, because the repository layer lives in a target repository
 
 #### Scenario: Proposals the core does not dry-run
 - **Given** <state>
@@ -291,28 +362,19 @@ change needs, before anybody is asked to review it, and the dry run changes noth
 | a text that does not parse | 409 | precondition_failed |
 | a layer whose branch is not protected | 409 | precondition_failed |
 
-### Requirement: The console opens a config pull request only as the person
-Requirement-ID: PLOW-CONSOLE-CONFIG-PULL-REQUEST
+### Requirement: The console hands a person the patch for a layer plow does not write
+Requirement-ID: PLOW-CONSOLE-CONFIG-PATCH
 
-A change of the config reaches the config repository the way any person's change does: as their
-pull request, reviewed and merged by people.
+Some config lives beside a team's code, in a repository where plow pushes only what an agent made,
+so there a person makes the change.
 
-- After a dry run, the console SHALL open a pull request only in the company's config repository, only on the protected head the dry run used, and only as the signed-in person, with that person's own authorization on the code host, which the code host gives the console for that person's session.
-- Where the dry run says the patch is handed to the person, the console SHALL give the person the patch and the protected head it applies to, and SHALL open nothing.
-- The pull request SHALL carry the dry run's explanation and the approvals it needs. The console SHALL approve nothing and merge nothing.
-- plow SHALL apply a config change only once a person has merged it on the protected branch, as for any change of the config, and a raised limit only with the approval PLOW-BUDGETS and the budget tree require, by somebody other than its author.
-
-#### Scenario: A budget raise becomes the person's pull request
-- **Given** a dry run of a company layer that raises a team's limit, in a code host that gives the console the person's sign-in
-- **When** the person asks the console to propose it
-- **Then** a pull request opens in the config repository with the person as its author, against the head the dry run used, with the explanation and the approval needed
-- **And** the team's limit in sluice is unchanged until a person merged that pull request with the approval of an owner of the pool above
+- After a dry run of a layer that lives in a target repository, the console SHALL give the person the patch and the protected head it applies to, and SHALL write nothing.
 
 #### Scenario: A layer in a target repository is handed as a patch
 - **Given** a dry run of a repository layer that lives in a target repository
-- **When** the person asks the console to propose it
+- **When** the person asks the console for the change
 - **Then** the console shows the patch and the head it applies to
-- **And** no pull request is opened and nothing is written to the target repository
+- **And** nothing is written to the target repository
 
 ### Requirement: Every figure says when it was read, and a missing one stays missing
 Requirement-ID: PLOW-CONSOLE-FRESHNESS

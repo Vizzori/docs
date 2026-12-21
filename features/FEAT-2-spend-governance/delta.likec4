@@ -60,7 +60,7 @@ model {
   // ── People and systems this feature brings ────────────────────────────────
   budgetOwner = person 'Budget owner' {
     #FEAT-2
-    description "A person named as an owner of a pool of the budget tree: the company, a division or a team. Receives its alerts, approves a raise of a limit below it in the config repository, and may hold or release it. Sees the spend of each person of a team they own, and of nobody else"
+    description "A person named as an owner of a pool of the budget tree: the company, a division or a team. Receives its alerts, sets the limits below it, and may hold or release it. Sees the spend of each person of a team they own, and of nobody else"
   }
 
   idp = softwareSystem 'Identity provider' {
@@ -134,7 +134,7 @@ model {
     }
   }
 
-  svc_plow.config -[calls]-> svc_sluice "Puts the budget tree from the config's company layer, parents first: the company and division pools, the role groups, and each team with its place, lanes and people; a raised limit only with another owner's approval" {
+  svc_plow.config -[calls]-> svc_sluice "Puts the budget tree from the config's company layer, parents first: the company and division pools, the role groups, and each team with its place, lanes and people" {
     #FEAT-2
   }
   svc_plow.core -[calls]-> svc_sluice "Holds and releases pools for their owners; reads pool spend, alerts, statements and one person's spend; revokes a person's keys" {

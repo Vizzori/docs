@@ -78,6 +78,6 @@ key stops.
   advisory, as every review level is.
 - The code arrives as a bundle with no Git remote and no token. Anything the agent needs beyond its
   inputs, it must ask for in its report.
-- Agent transcripts are not a third channel today; whether to add one, with a schema and a limit,
-  is open question OQ-15 in FEAT-0.
+- Agent transcripts are not a third channel. The report holds a short work log instead, with a schema
+  and a size limit, so that people can see what an agent did (PLOW-CONSOLE-ATTEMPT-WORK in FEAT-3).
 - This is the `no-key-in-vm` obligation, tagged on sluice's attempt edge and plow's agent image.

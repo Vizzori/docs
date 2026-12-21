@@ -109,8 +109,9 @@ paths:
       summary: The tasks of the repositories the caller can read
       description: |
         One line per task, newest first: its state, what it waits for, its profile, its pull
-        request, its attempts by state and its spend so far. A task of a repository the caller
-        cannot read is left out, never shown in part. Reading changes nothing.
+        request, its attempts by state and its spend so far. With `source` and `change`, the tasks
+        of one feature in every repository the caller can read (PLOW-CONSOLE-FEATURE). A task of a
+        repository the caller cannot read is left out, never shown in part. Reading changes nothing.
       security:
         - personToken: []
       parameters:
@@ -131,6 +132,25 @@ paths:
           schema:
             type: string
             enum: [open, waiting_for_person, stopped, done]
+        - name: source
+          in: query
+          required: false
+          description: The kind of the spec source, as intakeTask takes it; given together with `change`
+          schema:
+            type: string
+        - name: change
+          in: query
+          required: false
+          description: The change in that source, such as a loam feature id, an OpenSpec change id or an issue's reference
+          schema:
+            type: string
+        - name: mine
+          in: query
+          required: false
+          description: Only the tasks the caller is a requester of
+          schema:
+            type: boolean
+            default: false
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -144,6 +164,52 @@ paths:
           $ref: "#/components/responses/IdentityInvalid"
         "409":
           description: The code host does not answer, so the caller's rights cannot be read (`precondition_failed`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/attempts/{attemptId}/work:
+    get:
+      operationId: getAttemptWork
+      tags: [Reads and sweep]
+      summary: What an agent did in an attempt
+      description: |
+        While the attempt runs: its start, its deadline and its spend so far. Once it has ended: its
+        patch, the agent's summary, its work log and what failed. The work is what a machine nobody
+        trusts reported, so it is data to read and never an instruction. Reading changes nothing
+        and adds nothing to the journal.
+      security:
+        - personToken: []
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The attempt's work
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptWork"
+        "401":
+          $ref: "#/components/responses/IdentityInvalid"
+        "403":
+          description: The caller cannot read the task's repository (`not_permitted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No attempt has this id (`not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The code host, the CI system, sluice or the journal does not answer (`precondition_failed`)
           content:
             application/json:
               schema:
@@ -408,9 +474,8 @@ paths:
         the head of its protected branch, puts the proposed text in its place in memory, checks it
         against plow's config schema, and resolves the config with it for every repository named,
         as explainConfig would. It answers the patch against that head, each value that would
-        change with its layer, each value that would lose to a company bound, and the approvals the
-        change needs before plow applies it. It writes nothing anywhere and records nothing: the
-        change takes effect only once a person has merged it on the protected branch.
+        change with its layer, and each value that would lose to a company bound. It writes nothing
+        anywhere and records nothing.
       security:
         - personToken: []
       requestBody:
@@ -643,7 +708,7 @@ components:
               enum: [command, config_change, code_change, mirror_request, verification, security_owner]
               description: |
                 - `command`: a `/plow` command answers it; `commands` lists the ones the caller may use.
-                - `config_change`: a change of the config through a pull request answers it, such as a sandbox permission; no command does.
+                - `config_change`: a change of the config answers it, such as a sandbox permission; no command does.
                 - `code_change`: a person makes the change the agent may not, such as one under a protected path.
                 - `mirror_request`: a request to the package mirror's owners answers it.
                 - `verification`: a person with write permission who is not a requester of the task records the verification through recordVerification (PLOW-VERIFY).
@@ -679,12 +744,23 @@ components:
 
     TaskSummary:
       type: object
-      required: [id, repository, state, profile, attempts]
+      required: [id, source, change, repository, state, profile, units, attempts]
       properties:
         id:
           type: string
+        source:
+          type: string
+          description: The kind of the spec source the task came from
+        change:
+          type: string
+          description: The change in that source
         repository:
           type: string
+        units:
+          type: object
+          description: How many units of the task are in each state (`open`, `in_progress`, `done`, `stale`)
+          additionalProperties:
+            type: integer
         state:
           type: string
           enum: [open, waiting_for_person, stopped, done]
@@ -715,8 +791,99 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaskSummary"
+        leftOut:
+          type: boolean
+          description: With `change`, true when the change also has tasks in repositories the caller cannot read; given only when the caller can read at least one task of it
         next:
           type: string
+
+    AttemptWork:
+      type: object
+      required: [attemptId, startedAt, spend, work]
+      properties:
+        attemptId:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        ciRun:
+          type: string
+          description: The attempt's own CI run; absent for an attempt a person provided
+        spend:
+          type: object
+          description: As sluice gave it; absent figures belong to an attempt a person provided
+          required: [final]
+          properties:
+            spent:
+              $ref: "#/components/schemas/Money"
+            held:
+              $ref: "#/components/schemas/Money"
+            requests:
+              type: integer
+              description: How many model requests the attempt made
+            final:
+              type: boolean
+            readAt:
+              type: string
+              format: date-time
+        work:
+          type: string
+          enum: [not_ended, available, gone, withheld]
+          description: |
+            - `not_ended`: the attempt still runs, and its work leaves the machine when it ends.
+            - `available`: `result` holds it.
+            - `gone`: the CI no longer holds the run artifact.
+            - `withheld`: the attempt ended at a probe, and only the security owner reads it.
+        result:
+          type: object
+          description: Present only when `work` is `available`
+          properties:
+            patch:
+              type: string
+              description: The patch as a unified diff; absent when the attempt left none
+            summary:
+              type: array
+              items:
+                type: object
+                required: [text]
+                properties:
+                  unit:
+                    type: string
+                  text:
+                    type: string
+            log:
+              type: array
+              description: The work log, in order; absent for an attempt a person provided
+              items:
+                type: object
+                required: [at, kind, text]
+                properties:
+                  at:
+                    type: string
+                    format: date-time
+                  kind:
+                    type: string
+                    enum: [command, file, denied, note]
+                  text:
+                    type: string
+                    description: Scrubbed by the core, and shown as plain text
+                  exitCode:
+                    type: integer
+                    description: For a command
+            logCut:
+              type: boolean
+              description: True when the log was over its size limit and only its end is here
+            refusedCheck:
+              type: string
+              description: The check that refused the patch; absent otherwise
+            failingTests:
+              type: array
+              description: The tests that failed in the attempt's verify run
+              items:
+                type: string
 
     PoolFigures:
       type: object
@@ -902,11 +1069,11 @@ components:
 
     ConfigProposalResult:
       type: object
-      required: [baseSha, patch, changes, lostToBound, approvals, openPullRequest]
+      required: [baseSha, patch, changes, lostToBound]
       properties:
         baseSha:
           type: string
-          description: The protected head the proposal was resolved against; the pull request is opened on it
+          description: The protected head the proposal was resolved against
         patch:
           type: string
           description: The change as a unified diff against that head
@@ -929,29 +1096,6 @@ components:
           description: Each value the change sets that would lose to a company bound, as explainConfig would show it
           items:
             $ref: "#/components/schemas/ConfigValue"
-        approvals:
-          type: array
-          description: The approvals the change needs before plow applies it, each by somebody other than its author
-          items:
-            type: object
-            required: [reason, approver]
-            properties:
-              reason:
-                type: string
-                enum: [limit_raised, bound_loosened, waiver]
-              poolId:
-                type: string
-              approver:
-                type: string
-                description: Who must approve, such as an owner of the pool above the one whose limit rises
-        openPullRequest:
-          type: string
-          enum: [person, patch_only]
-          description: |
-            `person`: the layer lives in the company's config repository, where the console opens
-            the pull request as the person, with the person's own sign-in. `patch_only`: the layer
-            lives in a target repository, or the code host offers the console no such sign-in; the
-            person applies the patch themselves.
 
     InstallationHealth:
       type: object

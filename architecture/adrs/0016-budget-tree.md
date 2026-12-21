@@ -54,8 +54,8 @@ The tree is split at the team:
 
 - One request can be refused by a division a person has never heard of. The refusal names the
   level and the pool, so the person knows whom to ask.
-- Raising any limit is a change of the config, approved by an owner of the pool above, so nobody
-  raises their own limit.
+- Raising any limit is a change of the config. Through plow only an owner of a pool above, or a
+  platform administrator, can raise one ([0022](0022-the-core-applies-the-changes-people-make.md)).
 - A pool's limit may be lower than the sum of its children's: children are oversubscribed and the
   parent still holds. A company can give every team room and still cap the whole.
 - sluice's reservation now touches every pool on the path. Its transaction locks the pools in one

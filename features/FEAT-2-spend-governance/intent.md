@@ -54,8 +54,7 @@ What this feature does:
 - **The ledger in sluice**: a forecast of every pool's month, anomaly alerts, threshold alerts, and
   a closed monthly statement per pool, by cost center, for showback and chargeback. It only reads
   money.
-- **In plow**: the tree comes from the config's company layer and a raised limit needs another
-  owner's approval; a profile's monthly budget caps one kind of work in a team; and the cost of a
+- **In plow**: the tree comes from the config's company layer; a profile's monthly budget caps one kind of work in a team; and the cost of a
   task and the cost per successful task are read from what sluice metered. Requirements in
   [specs/plow/](specs/plow/).
 - **Three system decisions**:
@@ -104,7 +103,7 @@ words this feature brings are in [glossary/](glossary/), starting with
 | The price of a result is known, failures included | PLOW-TASK-COST, PLOW-COST-REPORT, PLOW-ARCH-SPEND-FROM-METER | [plow](specs/plow/spec.md) |
 | Each team sees its spend, and finance can book it to a cost center | SLUICE-STATEMENTS, SLUICE-POOL-SPEND | [sluice](specs/sluice/spec.md), [0018](../../architecture/adrs/0018-spend-shown-by-outcome.md) |
 | Nobody is ranked by consumption, and a person's spend stays narrow | SLUICE-NO-RANKING, SLUICE-STATEMENTS, PLOW-COST-REPORT | [0018](../../architecture/adrs/0018-spend-shown-by-outcome.md) |
-| Nobody raises their own limit | PLOW-BUDGET-TREE, PLOW-ARCH-GATEWAY-ADAPTER | [plow](specs/plow/spec.md) |
+| Every limit comes from one place, with its history | PLOW-BUDGET-TREE, PLOW-ARCH-GATEWAY-ADAPTER | [plow](specs/plow/spec.md) |
 | Spending stops before the money runs out, and never passes by default, at every level | SLUICE-POOL-RESERVE, SLUICE-ARCH-TREE-RESERVE, SLUICE-ARCH-BROKER, SLUICE-ARCH-LEDGER, `flow_budget_tree` | [sluice](specs/sluice/arch.spec.md) |
 
 ## Decisions

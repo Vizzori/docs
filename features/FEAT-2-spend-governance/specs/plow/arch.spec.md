@@ -7,8 +7,7 @@ owner: ybotok
 ## Purpose
 
 plow's share of spend governance sits in two parts of its sealed core that exist already. The
-config resolver turns the company layer of the config into the gateway's budget tree, and applies a
-raised limit only with another person's approval. The core reads what the gateway metered and
+config resolver turns the company layer of the config into the gateway's budget tree. The core reads what the gateway metered and
 joins it with the journal's record of how each task ended. Neither estimates money, and neither
 writes the gateway's tables: every change of the tree goes through the gateway's admin API, as
 every change of a team did before ([decision 16](../../../../architecture/adrs/0016-budget-tree.md)).

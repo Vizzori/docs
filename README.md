@@ -78,7 +78,7 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
    holds loam, the repository checkout loam reads and writes, and the model provider. The other
    products arrive on the map with the features in flight.
 2. Then read the features in flight, under [features/](features/), in their order below: FEAT-1,
-   FEAT-0, which builds on it, then FEAT-2 and FEAT-3, which build on both. Open each feature's `intent.md` first: it says which document to open next, and
+   FEAT-0, which builds on it, then FEAT-2 and FEAT-3, which build on both, then FEAT-4, which builds on FEAT-3. Open each feature's `intent.md` first: it says which document to open next, and
    which questions are still open.
 3. Then [services/](services/), the living documents of each product. Today that is loam's baseline
    in `services/loam/`, with a requirement for every loam command. It was written from loam's code,
@@ -98,7 +98,8 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 | 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | plumb's review core: a review service with seven bounded contexts, its API, its requirements and five flows. It was first written in plumb's repository and has since been edited here to match the family: plumb reaches models only through sluice and holds no provider key. |
 | 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and the conformance suite every platform adapter must pass; plumb's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. |
 | 3 | [FEAT-2, Spend governance](features/FEAT-2-spend-governance/intent.md) | The budget tree: company, division, team with a `people` and an `agents` lane, role-group allowances and persons in sluice; workflows and attempts in plow ([decision 16](architecture/adrs/0016-budget-tree.md)). People reach models through sluice with a short-lived person key ([decision 17](architecture/adrs/0017-people-reach-models-through-sluice.md)). sluice's ledger forecasts each pool's month, raises threshold, forecast and anomaly alerts, and closes a monthly statement for showback and chargeback; plow reports the cost of a task, failed attempts included, and the cost per successful task. Spend is never ranked ([decision 18](architecture/adrs/0018-spend-shown-by-outcome.md)). |
-| 4 | [FEAT-3, The console](features/FEAT-3-console/intent.md) | plow's console, a web application with no right of its own ([decision 19](architecture/adrs/0019-the-console-holds-no-right.md)): the inbox of waits a person can answer, the tasks with what they spent, the budget pools with their forecasts and alerts, the statements, the hold of a pool, a dry run of a config change that becomes the person's own pull request, the installation's health and the journal. |
+| 4 | [FEAT-3, The console](features/FEAT-3-console/intent.md) | plow's console, a web application with no right of its own ([decision 19](architecture/adrs/0019-the-console-holds-no-right.md)): the inbox of waits a person can answer, the agents' work on a feature, task by task and attempt by attempt, with what it spent, the budget pools with their forecasts and alerts, the statements, the hold of a pool, a dry run of a config change, the installation's health and the journal. |
+| 5 | [FEAT-4, One place to manage the platform](features/FEAT-4-one-place-to-manage-the-platform/intent.md) | Sign-in with the account people already have: Keycloak or another OpenID Connect provider, and FreeIPA or another LDAP directory through a sign-in broker ([decision 21](architecture/adrs/0021-people-sign-in-with-openid-connect-only.md)). In the console, who has which role, what is installed, what a repository lacks before its first task, and changes of the company's config that plow's core applies at once and keeps in git ([decision 22](architecture/adrs/0022-the-core-applies-the-changes-people-make.md)). |
 
 FEAT-1 comes first. FEAT-0 calls two of plumb's operations that FEAT-1 defines
 (`submitReview` and `getReview`), and both features place plumb on the map.
@@ -112,8 +113,11 @@ which the family owner decides.
 
 FEAT-2 and FEAT-3 come after both, FEAT-2 first. FEAT-2 changes requirements and operations of
 sluice and plow that only FEAT-0 introduces; its `intent.md` says what waits for FEAT-0's archive.
-FEAT-3 builds on three of plow's operations that FEAT-0 defines (`postCommand`, `getTask` and
-`explainConfig`) and shows the budgets, alerts and statements that FEAT-2 defines in sluice.
+FEAT-3 builds on four of plow's operations that FEAT-0 defines (`postCommand`, `getTask`,
+`getAttempt` and `explainConfig`) and shows the budgets, alerts and statements that FEAT-2 defines in sluice.
+
+FEAT-4 comes last. It applies the config changes that FEAT-3 only dry-runs, and says how a person
+gets the token that FEAT-3's `getMyAccess` reads.
 
 FEAT-1's own decisions answer most of the questions FEAT-0 asked plumb's owner. Where FEAT-0's
 family design and FEAT-1 still differ, the question is recorded under `## Open questions` in
@@ -130,7 +134,7 @@ npx -y @ybotok/loam@0.2.0-alpha.22 validate --all
 ```
 
 It exits with 0 when it finds no error, and with 1 when it finds one. Warnings do not fail it.
-While the four features are in flight, it reports these warnings, all expected:
+While the five features are in flight, it reports these warnings, all expected:
 
 - `obligation.unapplied`: an obligation counts as applied only once the feature that tags it is
   archived. FEAT-0 tags all seven.
@@ -146,9 +150,11 @@ While the four features are in flight, it reports these warnings, all expected:
   two `c4.op-ungoverned` and one `covers.unknown`: FEAT-2 governs, calls and changes operations and
   requirements of sluice and plow that only FEAT-0 defines, and one requirement it restates covers
   FEAT-0's edge from sluice to the model provider.
-- In FEAT-3, six `c4-api.op-pending` and three `spec-api.op-pending`, for plow's `postCommand`,
-  `getTask` and `explainConfig`, which only FEAT-0 defines. This set and the one above clear when
+- In FEAT-3, eight `c4-api.op-pending` and five `spec-api.op-pending`, for plow's `postCommand`,
+  `getTask`, `getAttempt` and `explainConfig`, which only FEAT-0 defines. This set and the one above clear when
   FEAT-0 is archived.
+- In FEAT-4, one `spec-api.op-pending`, for plow's `getMyAccess`, which only FEAT-3 defines. It
+  clears when FEAT-3 is archived.
 - `usecase.step-unlinked` and `usecase.step-contested`, two of each: flow hops over calls that have
   no operation, because plumb runs loam as a process and plow runs plumb's checks as a library.
   They stay by design; FEAT-0's decision 0002 explains why.
@@ -192,6 +198,7 @@ npx likec4@1.61.1 start features/FEAT-1-precise-advisory-pull-request-review
 npx likec4@1.61.1 start features/FEAT-0-founding-the-product-family
 npx likec4@1.61.1 start features/FEAT-2-spend-governance
 npx likec4@1.61.1 start features/FEAT-3-console
+npx likec4@1.61.1 start features/FEAT-4-one-place-to-manage-the-platform
 ```
 
 A feature's views start with `feat_` and its number, such as `feat_0`. Its flows start with `flow_` (across products)

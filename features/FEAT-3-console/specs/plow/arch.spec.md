@@ -9,8 +9,7 @@ owner: ybotok
 The console is a part of plow without rights, beside the client, the agent image and the metrics
 gate. These obligations keep it that way: it holds no credential of its own, it reaches only the
 core, every action it offers is a step of the steps application programming interface (API) that a
-person can call without it, and the only thing it ever writes is a person's own pull request in
-the company's config repository. Why: [the decision](../../../../architecture/adrs/0019-the-console-holds-no-right.md).
+person can call without it, and it writes nothing itself. Why: [the decision](../../../../architecture/adrs/0019-the-console-holds-no-right.md).
 
 ## ADDED Requirements
 
@@ -21,8 +20,9 @@ A part people reach from their browsers is a target; whatever it held, an attack
 would hold. So it holds nothing that acts.
 
 - The console SHALL hold no right of its own: no signing key, no bot token, no launcher or trigger identity, no machine token, no provider key, no sluice key and no admin client certificate of sluice.
-- The console SHALL sign a person in through the platform's OpenID Connect (OIDC) sign-in that the `personToken` scheme names, and SHALL call the core only with that person's token, for no longer than the token lives. Its server SHALL keep the token only in the person's session, and SHALL keep no other record of a person, a task or a figure.
-- The console's server SHALL reach only the core. It SHALL have no network path to sluice, to the code host, to the CI system, to the journal or to any store of the core; a figure of sluice's reaches it only through the core.
+- The console SHALL sign a person in through the platform's OpenID Connect (OIDC) sign-in that the `personToken` scheme names, and SHALL call the core only with that person's token, for no longer than the token lives. Its server SHALL keep the token, and the refresh token with which it asks the identity provider for the next one, only in the person's session, in memory, and SHALL keep no other record of a person, a task or a figure.
+- A session SHALL end when the person signs out, when the identity provider refuses to renew the token, and at the latest 12 hours after the person signed in.
+- The console's server SHALL reach only the core and the identity provider the installation names. It SHALL have no network path to sluice, to the code host, to the CI system, to the journal or to any store of the core; a figure of sluice's reaches it only through the core.
 - The console SHALL be built from a directory outside the sealed core, and the core SHALL import nothing from it, by the same required import check as for the client (PLOW-ARCH-SEALED-CORE).
 - The core SHALL treat a call from the console as a call from the person whose token it carries, and SHALL record each call of a step that acts in the journal with the caller kind `person`. A read SHALL add nothing to the journal (PLOW-STEPS-CLI).
 
@@ -32,7 +32,7 @@ Covers: plow, svc_plow.console, developer -> plow, plow -> plow
 - **Given** an attacker with full control of the console's server
 - **When** the attacker searches its memory, files and environment
 - **Then** the attacker finds no signing key, bot token, launcher or trigger identity, machine token, provider key, sluice key or certificate of sluice
-- **And** finds at most the tokens of the people signed in at that moment, each of which expires with its own lifetime
+- **And** finds at most the tokens and refresh tokens of the people signed in at that moment, none of which gives a new token later than 12 hours after its person signed in
 
 #### Scenario: The console's server cannot reach sluice
 - **Given** the console's server in its deployment
@@ -68,32 +68,26 @@ Covers: plow -> plow, developer -> plow
 - **Then** plow answers 403 with the code not_permitted
 - **And** the task still waits
 
-### Requirement: The console writes only a person's own pull request in the config repository
-Requirement-ID: PLOW-ARCH-CONSOLE-CONFIG-WRITES
+### Requirement: The console itself writes nothing, and a dry run leaves nothing behind
+Requirement-ID: PLOW-ARCH-CONSOLE-WRITES-NOTHING
 
 Config is read from protected branches at a pinned SHA, and only one part of plow writes to target
 repositories; a console that wrote either would sidestep both.
 
 - The core SHALL resolve a proposed change in memory only, from the layer as it stands at the head of its protected branch, and SHALL write nothing for it: no branch, no commit, no pull request and no journal entry ([the read-from-base decision](../../../../architecture/adrs/0013-read-from-base.md)).
-- The console SHALL open a pull request only in the company's config repository, and only in the person's browser, with the authorization the code host gives that person for the console; the console's server SHALL never receive that authorization, and the core SHALL never hold it.
-- The console SHALL write nothing to a target repository, by any credential. The bot-applier SHALL stay the only writer to target repositories, and SHALL write no config ([the single-writer decision](../../../../architecture/adrs/0012-single-writer.md)).
-- plow SHALL read a config change only from the protected branch, after a person merged it, at the SHA it is pinned to, as for every change of the config (PLOW-ARCH-READ-FROM-BASE).
+- The console SHALL write nothing to the code host, neither from its server nor from the person's browser. Every change it offers SHALL be a call to the core with the person's token.
+- The bot-applier SHALL stay the only writer to target repositories, and SHALL write no config ([the single-writer decision](../../../../architecture/adrs/0012-single-writer.md)).
+- plow SHALL read a config change only from the protected branch, at the SHA it is pinned to, as for every change of the config (PLOW-ARCH-READ-FROM-BASE).
 
-Covers: plow -> codeHost, developer -> codeHost, plow -> plow
-
-#### Scenario: The pull request is the person's, opened from the browser
-- **Given** a person who proposes a raise of a team's limit through the console, on a code host that gives the console the person's authorization
-- **When** the console opens the pull request in the config repository
-- **Then** the code host records the person as its author, and the request reached the code host from the person's browser
-- **And** the console's server and the core received no authorization of the person's on the code host
+Covers: svc_plow.console, plow -> plow, developer -> plow
 
 #### Scenario: Nothing from the console reaches a target repository
-- **Given** a proposal of a repository layer that lives in a target repository
-- **When** the person asks the console to propose it
+- **Given** a dry run of a repository layer that lives in a target repository
+- **When** the person asks the console for the change
 - **Then** the console hands the person the patch
 - **And** the code host records no branch, commit or pull request in that repository from the console or from plow's bot
 
-#### Scenario: A proposal that was never merged changes nothing
-- **Given** a pull request the console opened in the config repository that raises a team's limit, still open
+#### Scenario: A dry run changes nothing
+- **Given** a dry run that raises a team's limit, which nobody made
 - **When** the core resolves the config for a task of that team
 - **Then** it reads the limit from the protected branch, without the change

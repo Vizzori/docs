@@ -13,7 +13,7 @@ views {
     title 'Family flows / 9 · The budget tree fails closed'
     description "plow puts the company's pools from the config; a person signs in and spends through the tree; a division that cannot cover a request refuses it and names itself; an owner holds a lane; the month closes into a statement, and the cost per successful task is read from it"
 
-    svc_plow -> svc_sluice 'putPool: puts the company pool and each division from the config, parents first; a raised limit only with an approval by an owner of the parent who did not author it'
+    svc_plow -> svc_sluice 'putPool: puts the company pool and each division from the config, parents first'
     developer -> svc_sluice "createPersonKey: exchanges the person's ID token for a person key of their team and role group; 503 sign_in_unavailable when the identity provider's keys cannot be fetched, and no key"
     developer -> svc_sluice "createMessage: reserves from the person's allowance, the team's people lane, the team, the division and the company in one transaction; 422 budget_exceeded naming the division when it cannot cover, 503 when the store is down, and nothing reserved anywhere"
     svc_plow -> svc_sluice "holdPool: an owner holds the team's agents lane after an anomaly alert; every new reservation through it is refused with 422 pool_held, and streams in flight finish"

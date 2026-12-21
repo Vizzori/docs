@@ -33,24 +33,20 @@ itself, would break all three at once.
 - **Every action is a step a person could call without it.** The console has no operation the
   steps application programming interface (API) lacks, so nothing depends on it and nobody is
   locked into it.
-- **It writes no config and no code.** It has the core dry-run a config change in memory, and
-  opens a pull request in the company's config repository only as the person, from the person's
-  browser, with the authorization the code host gives that person. Where the change belongs in a
-  target repository, it hands the person the patch. The bot-applier stays the only writer to
-  target repositories and writes no config; a change takes effect only once a person merged it on
-  the protected branch, approved by somebody other than its author where it raises a limit.
+- **It writes nothing itself.** A change of the company's config is a call to the core with the
+  person's token, and the core decides it, writes it and applies it
+  ([0022](0022-the-core-applies-the-changes-people-make.md)). Where a change belongs in a target
+  repository, the console hands the person the patch. The bot-applier stays the only writer to
+  target repositories and writes no config.
 - **It never shows a number it could not read.** Every figure says when it was read; a figure
   nobody could read shows as unavailable, never as a zero ([0011](0011-fail-closed.md)). No view
   ranks people by spend ([0018](0018-spend-shown-by-outcome.md)).
 
 ## Consequences
 
-- Taking the console's server yields no right: at most the tokens of the people signed in at that
-  moment, each as strong as its own owner and as short-lived as its own lifetime.
-- The console adds operations to the steps API, all of them reads apart from the hold of a budget
-  pool, which the core records in its journal. Each can be called without the console.
-- A config change made in the console is reviewed like any other, which is slower than a button
-  that changes a limit, on purpose: nobody raises their own limit.
-- Where the code host gives the console no sign-in of the person, or the layer lives in a target
-  repository, the console only hands the person the patch. That is less convenient, and it keeps
-  the single writer single.
+- Taking the console's server yields no right of its own: at most the sessions of the people signed
+  in at that moment, each as strong as its own owner, until it ends.
+- The console adds operations to the steps API: reads, the hold of a budget pool and changes of the
+  company's config, each recorded in the core's journal. Each can be called without the console.
+- A change of a layer that lives in a target repository is less convenient than one of the company's
+  config, because plow only hands the patch. That keeps the single writer single.
