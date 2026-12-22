@@ -22,7 +22,7 @@ deleted the same day to free the name.
 |---|---|---|
 | [loam](https://github.com/Vizzori/loam) | A command-line tool (CLI). It keeps a system's design documents in one docs repository and checks that they agree. The documents are C4 architecture models (context, container and component diagrams) written in LikeC4, OpenAPI and AsyncAPI contracts, requirements with Given/When/Then scenarios, obligations, and architecture decision records (ADRs). | Nothing. |
 | [vizzori](https://github.com/Vizzori/vizzori) | The product. It reviews pull requests, asks a named person when a question needs an answer, runs our own coding agents from stage 3, and gives one page for all of it from stage 4. Today its repository holds the old code of a review service. The proposal is to freeze it and remove it in a separate commit once the ready-made review passes the trial. The trial ran on 2026-12-21, and on 2026-12-22 the owner judged it passed (see [Stages](#stages)), so that condition is met. Removing the code is still the owner's call ([research/services-we-need.md](research/services-we-need.md), section 10, question 2). New code goes in as folders, listed in [ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md). | For review, the model providers its reviewers name, directly. For agents from stage 3, sluice; another gateway can take its place. loam, only where a team keeps its requirements in loam. |
-| [sluice](https://github.com/Vizzori/sluice) | The gateway between our agents and the model provider, from stage 3. It holds the model key the agents use and counts what they spend. It never lets a key into the agent's machine: the agent holds only a pass for one run. Review does not use it. It is written in Rust; about half of it exists, and no request has reached a model through it yet. | Nothing. |
+| [sluice](https://github.com/Vizzori/sluice) | The gateway between every agent of ours, reviewers included, and the model provider, from stage 1. It holds every provider key and counts what is spent, per key, per person and per run. It never lets a provider key out: a run holds only a pass for that run, and a person may hold a personal key with a limit of their own (ADR 0029). It is written in Rust; about half of it exists, and no request has reached a model through it yet. | Nothing. |
 | [docs](https://github.com/Vizzori/docs) | This repository: the design of the other three. | Nothing. It describes the products and imports none. |
 | [plow](https://github.com/Vizzori/plow), archived | Was to run AI coding agents in a team's own CI. Its core never got past a 116-line stub that could not create a machine. Archived on 2026-12-21; the runner in vizzori takes its place, and the name plow is not used again. Its requirements still sit in FEAT-0. | Archived. |
 
@@ -56,13 +56,14 @@ Ten rules shape the products now:
   ([ADR 0020](architecture/adrs/0020-rust-for-the-products-that-hold-rights.md), narrowed on
   2026-12-21). Of the old code of vizzori, plow and sluice, only sluice's code is carried over. From the rest we
   take ideas, not code. loam is untouched.
-- sluice stays its own product, but review does not go through it
-  ([ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md), changed). Review reaches the
-  model providers directly, under each provider's own limit. It holds one model key per key slot. A
-  key slot is one provider key in the review service, with its own monthly limit at that provider. By default,
-  stage 1 has one slot, an Anthropic key. Review's keys stay separate from the agents' key, so the
-  agents cannot spend what review needs. Giving people their own model keys through sluice is
-  postponed.
+- sluice stays its own product, and every call to a model goes through it, review included
+  ([ADR 0029](architecture/adrs/0029-every-model-call-goes-through-sluice.md), amending
+  [ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md)). Provider keys live only in
+  sluice. Each has an owner, the company, a team or a person, and a monthly limit at the provider.
+  A run holds only a pass for that run. A person may hold a personal key with a limit of their own,
+  for their own tools; it never contains a provider key. Review keeps a provider key of its own,
+  apart from the agents' key, so the agents cannot spend what review needs. By default, stage 1
+  has one provider key for review, an Anthropic key.
 - There is no shared contracts package. Each repository publishes the schemas of what it issues:
   loam its `--json` output, vizzori its results, sluice its API
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md)).
@@ -143,9 +144,9 @@ reviewer. Both must be configurable
 
 | Stage | What we write | What is ready-made | What someone has to watch |
 |---|---|---|---|
-| 1. Review | The review service: triggers, the decider, the reviewers a team configures, and check and publish. Two reviewers are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. | The code host's events and CI, as triggers, and the model providers | One: the review service. Its decider and its check and publish are the first pieces of the closed part ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). |
-| 2. A question to a person, and another team | The same review service. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | The review service, as in stage 1. |
-| 3. Our own agent | sluice, the runner and the rest of the closed part, started by hand | Claude Code as the agent, Incus, which creates the agent's virtual machine (VM), and Postgres | The review service. The rest is started by hand and runs only during a task. |
+| 1. Review | The review service: triggers, the decider, the reviewers a team configures, and check and publish. Two reviewers are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. sluice's first version, through which every model call goes ([ADR 0029](architecture/adrs/0029-every-model-call-goes-through-sluice.md)). | The code host's events and CI, as triggers, the model providers, and Postgres, in which sluice counts money | Two programs and a database: the review service, sluice and Postgres. The decider and check and publish are the first pieces of the closed part ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). |
+| 2. A question to a person, and another team | The same review service. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | The review service, sluice and Postgres, as in stage 1. |
+| 3. Our own agent | The runner and the rest of the closed part, started by hand. Personal keys in sluice | Claude Code as the agent, and Incus, which creates the agent's virtual machine (VM) | The review service, sluice and Postgres. The rest is started by hand and runs only during a task. |
 | 4. One place | The page. The runner takes tasks from its queue by itself. The reminders move here. | Keycloak, for signing in | Seven programs: sluice, the runner, the closed part and the page, plus Postgres, Keycloak and Incus. |
 | 5. Schedules, a second host and a second team | Schedules, and each team's share of machines and money | A package store: the one place besides sluice that the agent's VM may reach, to download packages | Eight: the same seven and the package store. |
 
@@ -156,8 +157,9 @@ three jobs of [ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-
 split them, now as processes of the service. Collect reads the pull request, the review settings
 and the glossary with a read-only key. It reads the settings from the base branch or the settings
 repository, never from the pull request. Think runs each reviewer that is on as its own request,
-many at once. A reviewer is a light agent: our own harness, with tools that only read. It holds the
-model key of one key slot. Publish checks the findings of every reviewer the same way and writes
+many at once. A reviewer is a light agent: our own harness, with tools that only read. It holds no
+model key, only a pass for its run, and reaches the model through sluice
+([ADR 0029](architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Publish checks the findings of every reviewer the same way and writes
 one message, with a line per reviewer, using the only key that can write to the host. Adding a
 reviewer changes nothing in the team's CI.
 
@@ -176,7 +178,7 @@ Stage 1 is proposed to come in these pieces:
 
 These are defaults, chosen without asking the owner, who can change them:
 
-- stage 1 has one key slot, an Anthropic key;
+- stage 1 has one provider key for review, an Anthropic key, held in sluice apart from the agents' key;
 - `bugs` runs on Opus 5.5 as a light agent, our own harness with read-only tools. The trial
   measured Claude Code, so before 1a our harness is replayed on the trial's pull requests. If it
   misses the bar, `bugs` runs Claude Code as a heavy agent on a machine of its own

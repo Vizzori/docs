@@ -1,6 +1,6 @@
 # 26. Triggers wake one trusted service; only a heavy harness gets a machine of its own
 
-Status: accepted on 2026-12-22 for the owner's requirement (CI and schedules only trigger; light agents take requests in parallel where they are deployed; a heavy harness runs on a machine of its own). Amends [0024](0024-review-is-a-set-of-configurable-reviewers.md) (where review runs, its rules 1 to 3) and [0002](0002-sluice-is-its-own-product.md) (where review's model key lives). The rules that follow from it and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (CI and schedules only trigger; light agents take requests in parallel where they are deployed; a heavy harness runs on a machine of its own). Amends [0024](0024-review-is-a-set-of-configurable-reviewers.md) (where review runs, its rules 1 to 3) and [0002](0002-sluice-is-its-own-product.md) (where review's model key lives); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (the model key leaves the service: every model call goes through sluice). The rules that follow from it and the defaults are proposals the owner can change
 Date: 2026-12-22
 
 ## Context
@@ -52,7 +52,7 @@ data.
 hold a host key that only reads. The agent loop holds no host right that writes. Check and publish
 is a separate process: it holds the only host key that writes, and it checks the output of every
 agent, light or heavy, the same way before anything reaches the host. The model key is used only
-inside the model client; it never enters an agent's context.
+inside the model client; it never enters an agent's context. Since [0029](0029-every-model-call-goes-through-sluice.md) the service holds no model key: the model client sends each request to sluice with a pass for its run.
 
 **A heavy harness gets a machine of its own for each run.** The machine is disposable and holds no
 key ([0008](0008-attempt-in-disposable-vm.md)). It reaches the model only through sluice, with a
@@ -93,11 +93,14 @@ or cloud.
   light agents on a laptop, on one person's branch.
 - At stage 1 the light agents' model key lives in the service. A key slot is one provider key there,
   with its own monthly limit at the provider. sluice arrives with the first heavy agent. Sending
-  light agents through sluice as well, for one record of money, is an idea for later.
+  light agents through sluice as well, for one record of money, is an idea for later. Replaced by
+  [0029](0029-every-model-call-goes-through-sluice.md): the light agents go through sluice from stage 1, and the provider keys live there.
 - No database at stage 1. Records lie in the PR, as rule 4 of
   [0024](0024-review-is-a-set-of-configurable-reviewers.md) says, and in run files the service
   writes. The queue lives in memory, and the sweep finds what a restart lost. Postgres comes with
-  the heavy machine, as before.
+  the heavy machine, as before. Since [0029](0029-every-model-call-goes-through-sluice.md) the
+  Postgres in which sluice counts money comes at stage 1; review's own records still lie in the PR
+  and in run files.
 - `bugs` becomes a light agent: our own harness with read-only tools, on `strong`. Before 1a goes
   live it is replayed on the trial's PRs with the bar of
   [0024](0024-review-is-a-set-of-configurable-reviewers.md): at least 6 of the 7 known bugs, and at

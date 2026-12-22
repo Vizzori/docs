@@ -1,6 +1,6 @@
 # 24. Review is a set of configurable reviewers, set up outside the pull request
 
-Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change; amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review runs in one trusted service that CI and schedules only trigger; rules 1 to 3 change, and the three CI jobs become processes of that service)
+Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change; amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review runs in one trusted service that CI and schedules only trigger; rules 1 to 3 change, and the three CI jobs become processes of that service); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (review holds no model key; its key slots become provider keys in sluice)
 Date: 2026-12-22
 
 ## Context

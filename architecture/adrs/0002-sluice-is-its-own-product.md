@@ -1,6 +1,6 @@
 # 2. sluice is its own product
 
-Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3); amended on 2026-12-22 (review runs the reviewers a team configures, with one model key per key slot, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review's model key lives in the trusted service, not in CI; sluice serves heavy agents)
+Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3); amended on 2026-12-22 (review runs the reviewers a team configures, with one model key per key slot, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review's model key lives in the trusted service, not in CI; sluice serves heavy agents); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (every model call goes through sluice, review included; a person may hold a key of their own)
 Date: 2026-12-11; amended 2026-12-21 and 2026-12-22
 
 ## Context
@@ -27,7 +27,7 @@ spending limit is enough.
 
 - **sluice is a separate product with its own repository.** It depends on nothing else in the
   family.
-- **The review of stage 1 does not need sluice.** The review runs as three CI jobs. The one that
+- **The review of stage 1 does not need sluice.** Replaced on 2026-12-22 by [0029](0029-every-model-call-goes-through-sluice.md): review reaches the model through sluice too. The review runs as three CI jobs. The one that
   calls a model, the think job, runs a ready-made AI tool such as Claude Code or sends a plain model
   request. It reaches the model provider directly, with its own model key, under the provider's
   monthly limit.
