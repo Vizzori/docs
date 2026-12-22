@@ -1,6 +1,6 @@
 # 8. Each attempt runs in a disposable virtual machine with no key
 
-Status: accepted
+Status: accepted; amended by [0027](0027-heavy-agents-plug-in.md) on 2026-12-22 (our runner creates the machine through a pluggable driver, from an image that carries any agent harness; the machine stays disposable and holds no key)
 Date: 2026-12-11
 
 ## Context

@@ -31,7 +31,8 @@ Four of vizzori's new parts come up again below:
 - The review program runs in one trusted service. CI, a schedule and the code host's events only
   wake it ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). It runs the
   reviewers a team configures, each with its own check and model, many at once.
-- The runner creates and removes the agents' machines.
+- The runner creates and removes the agents' machines, through pluggable drivers, from images that
+  carry any agent and its tools ([ADR 0027](architecture/adrs/0027-heavy-agents-plug-in.md)).
 - The closed part holds the code host's key, checks people's rights and the agents' changes, and
   pushes code.
 - The page shows everything in one place and holds no key. Its code has a repository of its own,
@@ -39,7 +40,7 @@ Four of vizzori's new parts come up again below:
 
 ## Decisions that hold today
 
-Eight rules shape the products now:
+Nine rules shape the products now:
 
 - New code goes into vizzori as folders. We make no new repository of our own
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md), which replaces
@@ -80,6 +81,12 @@ Eight rules shape the products now:
   harness, one that edits files, runs commands or is a ready-made tool such as Claude Code, gets a
   disposable machine for each run and reaches the model through sluice
   ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
+- Heavy agents plug in. A machine driver creates the machine: Incus first, other kinds later. An
+  image, built by us from source and pinned by digest, carries the agent and its tools. A harness
+  adapter inside it translates our run contract for that agent: Claude Code first. Who may use which
+  image, tools and network is set by rules in files that the closed part enforces. sluice stays
+  narrow and does not know which agent calls it
+  ([ADR 0027](architecture/adrs/0027-heavy-agents-plug-in.md)).
 
 A team that uses vizzori needs no extra repository at first: its review settings are one file on
 its main branch, `.vizzori/review.yaml`. That file sets which reviewers run, on
