@@ -1,56 +1,56 @@
-# Ревьюеры, которые настраивает команда
+# Reviewers a team configures
 
-Дата: 2026-12-22. Это предложение, решает владелец. Что владелец уже решил, помечено датой. Остальное предложения и выбор по умолчанию, их владелец может поменять (раздел 15). Коротко решение записано в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), здесь подробности.
+Date: 2026-12-22. This is a proposal; the owner decides. What the owner has already decided is marked with a date. The rest are proposals and defaults the owner can change (section 15). The short form of the decision is in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md); the details are here.
 
-**Коротко:**
-- Ревью теперь не одна проверка, а несколько ревьюеров. У каждого своё задание и своя модель.
-- С vizzori приходят два ревьюера. `bugs` ищет ошибки, по умолчанию на Opus 5.5. `naming` сверяет новые имена в коде со словарём команды, по умолчанию на Haiku 5.5 (раздел 15).
-- Команда меняет их в одном файле настроек. Его читаем из основной ветки или из репозитория настроек команды, никогда из PR.
-- В CI по-прежнему три задания с тремя разными ключами. Новый ревьюер CI не меняет.
-- Ревьюер без своих замеров сначала работает в тени. Владелец включает его, когда отметок не меньше 20 и стоит исправить хотя бы треть замечаний. `bugs` включён сразу: его измерила проба.
-- По той же форме с этапа 3 описываем наших агентов. Поэтому агенты разные с самого начала.
+**In short:**
+- Review is no longer one check but several reviewers. Each has its own task text and its own model.
+- vizzori ships 2 reviewers. `bugs` looks for defects, on Opus 5.5 by default. `naming` checks new names in the code against the team's glossary, on Haiku 5.5 by default (section 15).
+- A team changes them in one settings file. We read it from the main branch or from the team's settings repository, never from the PR.
+- CI still has 3 jobs with 3 different keys. A new reviewer does not change CI.
+- A reviewer with no measurements of its own runs in shadow mode first. The owner turns it on once it has at least 20 marks and at least a third of its findings are worth fixing. `bugs` is on from the start: the trial measured it.
+- From stage 3 we describe our agents in the same shape. So agents differ from the start.
 
-## 1. Зачем
+## 1. Why
 
-**Проба 2026-12-21.** Агент запустил `/code-review` в Claude Code, уровень medium, модель Opus 5.5. Вслепую, на 10 старых PR владельца из старого закрытого кода Vizzori. В 7 из них была ошибка, которую владелец потом исправил. Ещё 3 PR были контрольные.
+**Trial, 2026-12-21.** An agent ran `/code-review` in Claude Code at medium effort, on Opus 5.5. It ran blind, on 10 old PRs from the old private Vizzori code. Of them, 7 held a bug that was fixed later. The other 3 PRs were controls.
 
-- Замечаний 47.
-- Агент сверил их с кодом: 32 верных, 12 верных отчасти, 3 неверных.
-- 18 из 47 потом исправили в истории проекта. Это 38%.
-- Найдено 6 из 7 известных ошибок, одна из них отчасти. Пропущена ошибка типов в TypeScript.
-- Проба шла на подписке Claude владельца. Лишних денег она не стоила.
+- 47 findings.
+- An agent checked them against the code: 32 true, 12 partly true, 3 wrong.
+- 18 of the 47 were later fixed in the project's history. That is 38%.
+- It found 6 of the 7 known bugs, one of them only in part. It missed a TypeScript type error.
+- The trial ran on a Claude subscription. It cost no extra money.
 
-Материал пробы остаётся вне этих документов, потому что код закрытый. Здесь только числа: ни текста замечаний, ни имён файлов.
+The trial material stays outside these documents because the code is private. Only the counts are here: no finding text, no file names.
 
-**Решение владельца 2026-12-22.** Владелец прочитал замечания и решил: агент ревью нужен. Формальных отметок не ставили, их заменило чтение владельца. Правило одной трети пройдено при любом счёте: 38% замечаний потом исправили, 68% верных.
+**Decided 2026-12-22: the review agent is needed.** No formal marks were set; a reading of the findings took their place. The one-third rule passes on either count: 38% of the findings were fixed later, 68% were true.
 
-**Новое требование владельца 2026-12-22.** Агенты по умолчанию разные. Ревьюер проверяет одно и может работать на своей, более сильной модели. Формально проверять имена, то есть совпадают ли они с единым языком команды (DDD), должен другой агент. Агентов надо настраивать.
+**Requirement, 2026-12-22.** Agents differ by default. A reviewer checks one thing and can run on its own, stronger model. Formally checking names, that is whether they match the team's ubiquitous language (DDD), is the job of a different agent. Agents must be configurable.
 
-**Что из этого следует:**
-- FEAT-1 не убираем, а переписываем под этап 1. Переписанная FEAT-1 описывает набор ревьюеров. Что в ней поменять, в разделе 14. Сейчас файлы FEAT-1 не трогаем.
-- У вопроса 2 (удалить старый код ревью vizzori) условие выполнено: проба пройдена. Решает всё равно владелец ([«Какие сервисы нам нужны»](services-we-need.md), раздел 10).
+**What follows:**
+- FEAT-1 is not dropped but rewritten for stage 1. The rewritten FEAT-1 describes the set of reviewers. What to change in it is in section 14. FEAT-1's files stay untouched for now.
+- Question 2 (remove vizzori's old review code) has its condition met: the trial passed. The owner still decides ([Services we need](services-we-need.md), section 10).
 
-## 2. Слова
+## 2. Terms
 
-Слова PR, хост, CI, программа ревью и обход такие же, как в [«Какие сервисы нам нужны»](services-we-need.md).
+The words PR, code host, CI, review program and sweep mean the same as in [Services we need](services-we-need.md).
 
-- **Ревьюер**: одна проверка со своим заданием, инструментом, моделью, пределами и режимом. Программа ревью запускает на одном PR несколько ревьюеров.
-- **Описание ревьюера**: один файл Markdown. В шапке (front matter) настройки, в теле текст задания. Встроенные описания лежат в vizzori, в папке `review/reviewers/`.
-- **Профиль агента**: та же форма для любого нашего агента: текст задания, инструмент, псевдоним модели, пределы, режим. Ревьюер это первый вид профиля агента.
-- **Файл настроек команды**: `.vizzori/review.yaml` в репозитории кода или `review.yaml` в репозитории настроек команды.
-- **База**: коммит основной ветки, с которым сравнивают PR. **Голова**: последний коммит PR.
-- **SHA**: номер коммита в git.
-- **Псевдоним модели**: имя вроде `strong` или `cheap`. Настройки связывают его с `поставщик/модель`.
-- **Слот ключа**: один ключ поставщика модели в CI со своим месячным пределом у поставщика. На каждый слот одно задание «подумать». На этапе 1 слот один.
-- **Режим**: `off` выключен, `shadow` «в тени» (работает и записывает, но в PR ничего не пишет), `on` включён.
-- **Запись о запуске**: для каждого ревьюера, на чём он работал и сколько стоил. «На чём» значит откуда настройки и их SHA, какая модель, хэш текста задания.
-- **Словарь**: единый язык команды (ubiquitous language из DDD) в любом файле Markdown, который назовёт команда.
+- **Reviewer**: one check with its own task text, tool, model, limits and mode. The review program runs several reviewers on one PR.
+- **Reviewer definition**: one Markdown file. The front matter holds the settings, the body holds the task text. The built-in definitions live in vizzori, in the `review/reviewers/` folder.
+- **Agent profile**: the same shape for any agent of ours: task text, tool, model alias, limits, mode. A reviewer is the first kind of agent profile.
+- **Team settings file**: `.vizzori/review.yaml` in the code repository, or `review.yaml` in the team's settings repository.
+- **Base**: the main-branch commit the PR is compared with. **Head**: the PR's last commit.
+- **SHA**: a commit's id in git.
+- **Model alias**: a name such as `strong` or `cheap`. The settings map it to `provider/model`.
+- **Key slot**: one model provider key in CI with its own monthly limit at the provider. Each slot has one Think job. Stage 1 has one slot.
+- **Mode**: `off` is off, `shadow` is shadow mode (it runs and records, but writes nothing in the PR), `on` is on.
+- **Run record**: for each reviewer, what it ran on and what it cost. "What it ran on" means where the settings came from and their SHA, which model, and the hash of the task text.
+- **Glossary**: the team's ubiquitous language (from DDD) in any Markdown file the team names.
 
-## 3. Ревьюер
+## 3. Reviewer
 
-С vizzori приходят два ревьюера. Поля, помеченные `*`, команда может поменять в своём файле.
+vizzori ships 2 reviewers. A team can change the fields marked `*` in its own file.
 
-Файл `review/reviewers/bugs.md`:
+File `review/reviewers/bugs.md`:
 
 ```
 ---
@@ -72,7 +72,7 @@ to wrong behaviour, and the consequence. Say nothing about style, names, or what
 lint or CI already enforces.
 ```
 
-Файл `review/reviewers/naming.md`:
+File `review/reviewers/naming.md`:
 
 ```
 ---
@@ -97,21 +97,21 @@ term in another meaning. Give the name, the line, the term and an exact quote
 from the glossary.
 ```
 
-**Что команда может поменять:** инструмент из списка, модель, перепроверку, пути (только сузить), число замечаний, пределы, режим. Ещё команда называет словарь и файл своих заметок (раздел 4).
+**What a team can change:** the tool from a list, the model, verification, paths (narrower only), the number of findings, limits, mode. A team also names the glossary and its notes file (section 4).
 
-**Что задано только в описании, а не в файле команды:** текст задания, `inputs`, `kinds`, `evidence`, `severity` и `escalates`.
+**What only the definition sets, not the team file:** the task text, `inputs`, `kinds`, `evidence`, `severity` and `escalates`.
 
-**Что зашито в код и не меняется никаким файлом:** флаги инструмента, разрешённые инструменты, адреса, какой секрет у какого задания, схема ответа и чистка текста.
+**What is fixed in code and no file can change:** tool flags, allowed tools, endpoints, which secret goes to which job, the output schema and the sanitizer.
 
-**Как команда добавляет свой текст.** Только через `instructions:`, это имя файла. Файл читаем на базе. Он не больше 4 КБ. Его приписываем к заданию как «заметки команды». Поменять виды замечаний, доказательство или схему ответа он не может.
+**How a team adds its own text.** Only through `instructions:`, which is a file name. We read the file at base. It is at most 4 KB. We append it to the task text as "team notes". It cannot change the finding kinds, the evidence or the output schema.
 
-**Правила формы имён** (регистр, суффиксы вроде `*Repository`) остаются в линтере команды. Команда может описать их проходу имён моделью в `instructions`.
+**Rules on the form of names** (case, suffixes such as `*Repository`) stay in the team's linter. A team can describe them to the model's naming pass in `instructions`.
 
-**Агенты разные, а форма одна.** У ревьюера и у нашего агента одна форма профиля: текст задания, инструмент, псевдоним модели, пределы, режим. Ревьюеры это первый вид профиля агента. С этапа 3 по той же форме описываем наших агентов, которые пишут код. Ревьюеры, которых напишет сама команда, придут на этапе 2 в той же форме.
+**Agents differ, the shape is one.** A reviewer and an agent of ours share one profile shape: task text, tool, model alias, limits, mode. Reviewers are the first kind of agent profile. From stage 3 we describe our coding agents in the same shape. Reviewers a team writes itself arrive at stage 2 in the same shape.
 
-## 4. Файл настроек команды
+## 4. The team settings file
 
-Пример `.vizzori/review.yaml`:
+Example `.vizzori/review.yaml`:
 
 ```yaml
 version: 1
@@ -129,323 +129,323 @@ reviewers:
 limits: { findingsPerPr: 5, usdPerPr: 4.00 }
 ```
 
-Команде нужна только другая модель для ошибок, тогда хватит строки `reviewers: { bugs: { model: <provider>/<id> } }`.
+If a team only needs another model for bugs, one line is enough: `reviewers: { bugs: { model: <provider>/<id> } }`.
 
-Команда выключает ошибки строкой `reviewers: { bugs: { mode: off } }`. На этапе 1 это можно, это выбор по умолчанию (раздел 15). Тогда в сообщении каждого PR стоит строка `bugs: off (team settings)`.
+A team turns bugs off with the line `reviewers: { bugs: { mode: off } }`. At stage 1 this is allowed; it is a default (section 15). Then each PR's message carries the line `bugs: off (team settings)`.
 
-Числа денег здесь пока заглушки. Их зададут первые прогоны с ключом API (раздел 8).
+The money figures here are placeholders for now. The first replays with an API key will set them (section 8).
 
-## 5. Где лежат настройки и что важнее
+## 5. Where settings live and what wins
 
-1. **Встроенное в vizzori:** ревьюеры и псевдонимы по умолчанию. Берём их из выпуска, который файл CI закрепляет по тегу и дайджесту. Меняются они только проверенным подъёмом этой версии.
-2. **Один файл команды:**
-   - Есть репозиторий настроек (на GitLab или когда придёт вторая команда). Тогда берём его `review.yaml` с последнего коммита основной ветки и записываем SHA. Различия по репозиториям лежат в `repos: { <host project id>: {...} }`. Ключ там постоянный номер проекта на хосте, а не путь. Такая запись перекрывает общую поле за полем.
-   - Репозитория настроек нет. Тогда `git show <base SHA>:.vizzori/review.yaml`. Перед чтением задание «собрать» проверяет по предкам, что этот SHA лежит на защищённой основной ветке.
-   - Есть и то, и другое. Тогда репозиторий настроек побеждает целиком. Внизу сообщения сказано, что файл в репозитории кода не учтён.
-3. **Из головы PR не берём ничего и никогда.**
+1. **Built into vizzori:** the default reviewers and aliases. We take them from the release the CI file pins by tag and digest. They change only through a reviewed upgrade of that version.
+2. **One team file:**
+   - There is a settings repository (on GitLab, or once a second team arrives). Then we take its `review.yaml` from the latest commit of the main branch and record the SHA. Per-repository differences live in `repos: { <host project id>: {...} }`. The key there is the project's permanent id on the host, not its path. Such an entry overrides the shared one field by field.
+   - There is no settings repository. Then `git show <base SHA>:.vizzori/review.yaml`. Before reading, the Collect job checks by ancestry that this SHA is on the protected main branch.
+   - Both exist. Then the settings repository wins entirely. The bottom of the message says that the file in the code repository was not used.
+3. **Nothing ever comes from the PR head.**
 
-**Правила слияния:**
-- Ближнее значение побеждает, поле за полем.
-- Потолки vizzori ограничивают любое значение команды: не больше 8 ревьюеров на PR, `maxFindings` не больше 10, `usdPerRun` не больше 10.
-- `paths` можно только сузить.
+**Merge rules:**
+- The nearer value wins, field by field.
+- vizzori's ceilings cap any team value: at most 8 reviewers per PR, `maxFindings` at most 10, `usdPerRun` at most 10.
+- `paths` can only narrow.
 
-**Когда правка действует.** Со следующего запуска после слияния. Каждый запуск закреплён за SHA настроек, которые он прочёл. `vizzori review config --explain` печатает каждое значение, откуда оно и с какого SHA. Это обещает [ADR 13](../architecture/adrs/0013-read-from-base.md).
+**When an edit takes effect.** From the next run after the merge. Each run is pinned to the SHA of the settings it read. `vizzori review config --explain` prints every value, where it came from and at which SHA. [ADR 13](../architecture/adrs/0013-read-from-base.md) promises this.
 
-**PR, который меняет настройки ревью,** получает отметку «изменили проверку». Сам он проверяется на старых настройках, с базы.
+**A PR that changes the review settings** is marked "changed the check". It is itself reviewed on the old settings, from base.
 
-**Кто меняет настройки.** Тот, кто может слить в защищённую основную ветку, или хозяева репозитория настроек. На `.vizzori/` советуем CODEOWNERS. С этапа 4 настройки меняет и страница: коммитами, которые делает закрытая часть.
+**Who changes the settings.** Whoever can merge into the protected main branch, or the owners of the settings repository. We advise CODEOWNERS on `.vizzori/`. From stage 4 the page changes settings too, through commits the closed part makes.
 
-**Позже, на этапе 2:** запреты (`locked:`, поля, которые запись репозитория поменять не может) и ревьюеры, которых пишет сама команда.
+**Later, at stage 2:** locks (`locked:`, fields a repository entry cannot change) and reviewers a team writes itself.
 
-**loam не нужен.** Словарь это любой Markdown, требования не обязательны.
+**loam is not needed.** A glossary is any Markdown; requirements are optional.
 
-## 6. Словарь и проверка имён
+## 6. The glossary and the naming check
 
-**Откуда словарь.** Это путь в проверяемом репозитории, его читаем на базе. Или путь в репозитории настроек, его читаем на записанном SHA. Два вида словаря узнаём сами:
-- **папка:** каждый `*.md` это один термин. Первый заголовок `# ` это термин, первый абзац его смысл. Так устроена папка `glossary/` в loam.
-- **один файл:** каждый заголовок `## ` это термин, за ним идёт смысл.
+**Where the glossary comes from.** A path in the repository under review, read at base. Or a path in the settings repository, read at the recorded SHA. We recognize 2 kinds of glossary ourselves:
+- **folder:** each `*.md` is one term. The first `# ` heading is the term, the first paragraph is its meaning. loam's `glossary/` folder is built this way.
+- **single file:** each `## ` heading is a term, followed by its meaning.
 
-У термина может быть одна строка `Avoid: client, purchaser`. Это слова, которые команда договорилась не брать для этого понятия. В словаре loam такой строки нет. Без неё список слов ничего не найдёт, тогда помогает только проход моделью.
+A term may have one line `Avoid: client, purchaser`. These are words the team agreed not to use for this concept. loam's glossary has no such line. Without it the word list finds nothing; then only the model pass helps.
 
-Ревьюер имён работает в два шага, оба внутри него.
+The naming reviewer works in 2 steps, both inside it.
 
-**Шаг 1, список слов.** Бесплатно: без модели и без ключа. Обмануть его текстом в коде нельзя.
-1. Берём имена на добавленных строках внутри `paths`, без комментариев и строк в кавычках. Разбор один для любого языка.
-2. Оставляем только имена, которых не было в базовой версии того же файла. Старый код не трогаем.
-3. Режем имя на слова по границам camelCase, PascalCase, snake_case и kebab-case. Слова переводим в нижний регистр и отбрасываем простое окончание множественного числа.
-4. Слово из списка `Avoid:` какого-то термина даёт замечание с цитатой этого термина.
+**Step 1, the word list.** Free: no model and no key. Text in the code cannot fool it.
+1. Take the names on added lines inside `paths`, without comments and quoted strings. One parser for any language.
+2. Keep only names that were not in the base version of the same file. Old code is left alone.
+3. Split each name into words at camelCase, PascalCase, snake_case and kebab-case boundaries. Lowercase the words and drop a simple plural ending.
+4. A word from some term's `Avoid:` list gives a finding with a quote of that term.
 
-**Шаг 2, проход моделью.** `tool: request`, псевдоним `cheap`. По умолчанию это Haiku 5.5 (`anthropic/claude-haiku-5-5`), команда может поменять. Один запрос с пределом токенов. В нём подходящие статьи словаря и новые имена, у каждого имени одна строка вокруг. Целых файлов и текста PR в запросе нет.
+**Step 2, the model pass.** `tool: request`, alias `cheap`. By default this is Haiku 5.5 (`anthropic/claude-haiku-5-5`); a team can change it. One request with a token limit. It holds the matching glossary entries and the new names, each name with one line around it. The request holds no whole files and no PR text.
 
-**Механическая проверка.** Замечание модели остаётся, только если сходятся все три условия:
-- термин есть в словаре на записанном SHA;
-- цитата дословно входит в текст этого термина;
-- имя стоит на указанной добавленной строке в голове PR.
+**Mechanical check.** A model finding stays only if all 3 conditions hold:
+- the term is in the glossary at the recorded SHA;
+- the quote is a verbatim part of that term's text;
+- the name is on the cited added line in the PR head.
 
-Иначе замечание отбрасываем. Придумать термин или цитату модель не может.
+Otherwise we drop the finding. The model cannot make up a term or a quote.
 
-Замечания об именах всегда низкой важности. Человека они не зовут и ничего не блокируют.
+Naming findings are always low severity. They never call a person and never block anything.
 
-**Сначала в тени.** Ревьюер имён начинает в режиме `shadow`: работает, пишет в запись о запуске, в PR ничего не пишет. Владелец включает его, когда его отметки пройдут правило одной трети хотя бы на 20 отметках (раздел 11).
+**Shadow mode first.** The naming reviewer starts in `shadow` mode: it runs and writes to the run record, but writes nothing in the PR. The owner turns it on once its marks pass the one-third rule on at least 20 marks (section 11).
 
-Словарь в другом репозитории, например в репозитории docs с loam, требует ещё одного ключа на чтение. Это этап 2.
+A glossary in another repository, for example in a loam docs repository, needs one more read key. That is stage 2.
 
-## 7. CI: три задания
+## 7. CI: 3 jobs
 
-**С 2026-12-22 иначе** ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). CI только будит доверенную службу, а три задания ниже стали её процессами с теми же ключами. Ключа модели в CI нет. `bugs` работает лёгким агентом, без Claude Code. Раздел правим вместе с FEAT-1, где расходится, прав ADR 26.
+**Different since 2026-12-22** ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). CI only wakes the trusted service, and the 3 jobs below became its processes, with the same keys. There is no model key in CI. `bugs` runs as a light agent, without Claude Code. This section is revised together with FEAT-1; where they differ, ADR 26 wins.
 
-Как и раньше, три задания с тремя разными ключами. Все ревьюеры работают внутри задания «подумать».
+As before, 3 jobs with 3 different keys. All reviewers run inside the Think job.
 
-**Собрать** (Collect). У него ключ хоста только на чтение, ключа модели нет.
-- PR из чужих копий репозитория (форков) пропускает.
-- Находит настройки (раздел 5) и читает словарь на том же SHA.
-- Пишет папку `bundle/`:
-  - разницу (diff);
-  - дерево головы PR архивом. Это только данные, их никогда не запускаем;
-  - итоговые настройки с источниками;
+**Collect.** It holds a read-only host key and no model key.
+- It skips PRs from other copies of the repository (forks).
+- It finds the settings (section 5) and reads the glossary at the same SHA.
+- It writes the `bundle/` folder:
+  - the diff;
+  - the PR head tree as an archive. This is data only; we never run it;
+  - the final settings with their sources;
   - `glossary.json`;
-  - `plan.json`: каждый ревьюер с режимом и слотом, или почему он пропущен.
-- Ставит vizzori из закреплённого выпуска, никогда из PR.
-- В PR ничего не пишет.
+  - `plan.json`: each reviewer with its mode and slot, or why it is skipped.
+- It installs vizzori from the pinned release, never from the PR.
+- It writes nothing in the PR.
 
-**Подумать** (Think). Одно задание на слот ключа. На этапе 1 оно одно, `review`. У него только ключ модели своего слота и нет прав на хост (`permissions: {}` на GitHub). С [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) это процесс службы, а с [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) вместо ключа модели у него пропуск в sluice на запуск: слот ключа стал ключом поставщика в шлюзе.
-- Каждый ревьюер работает отдельной программой со своим пределом времени. Ключ в окружении получает только ревьюер, который зовёт модель. Шаг списка слов ключом не пользуется.
-- `claude-code` запускаем закреплённой версии:
-  - с флагами `--bare --restricted --setting-sources user`;
-  - `HOME` указывает на пустую временную папку с настройками vizzori: без хуков, без MCP;
-  - с `--allowedTools Read,Grep,Glob`, `--model <exact id>`, `--max-turns` и `--output-format json`.
-- Каждый ревьюер пишет `result/<id>.json`. Сбой одного не останавливает остальных.
-- Новый ревьюер CI не меняет. Новый слот меняет, и это нарочно: новый ключ значит новое доверие.
+**Think.** One job per key slot. At stage 1 there is one, `review`. It holds only its slot's model key and no host rights (`permissions: {}` on GitHub). Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) it is a process of the service, and since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) it holds a sluice pass for the run instead of a model key: the key slot became a provider key in the gateway.
+- Each reviewer runs as its own program with its own time limit. Only a reviewer that calls a model gets the key in its environment. The word-list step does not use the key.
+- We run `claude-code` at a pinned version:
+  - with the flags `--bare --restricted --setting-sources user`;
+  - `HOME` points at an empty temporary folder with vizzori's settings: no hooks, no MCP;
+  - with `--allowedTools Read,Grep,Glob`, `--model <exact id>`, `--max-turns` and `--output-format json`.
+- Each reviewer writes `result/<id>.json`. One failing does not stop the others.
+- A new reviewer does not change CI. A new slot does, on purpose: a new key means new trust.
 
-**Написать** (Publish). У него ключ только на комментарии, ключа модели нет. Работает всегда.
-- **Нет результата.** Ревьюер в режиме `on` без результата показан как «не состоялся».
-- **Проверки.** Отбрасывает замечание, если его вида нет в `kinds` ревьюера. Ещё если его места нет в разнице головы PR. Ещё если доказательства нет или оно не прошло механическую проверку.
-- **Чистка.** Текст каждого ревьюера проходит одну и ту же чистку (правило 7 в [«Какие сервисы нам нужны»](services-we-need.md)).
-- **Повторы:**
-  - Замечание узнаём по файлу, приведённой строке и виду. Ревьюер это пометка, а не часть номера.
-  - В одном запуске замечания одного вида в пределах трёх строк сливаем. Оставляем большую важность и называем обоих ревьюеров.
-  - Между запусками запись в PR (правило 4 в [«Какие сервисы нам нужны»](services-we-need.md)) держит номера, уже показанные или снятые. Никакой ревьюер их больше не поднимает.
-- **Сколько показать.** Сначала `maxFindings` каждого ревьюера, потом `findingsPerPr`. Каждый ревьюер с замечаниями сохраняет хотя бы одно место.
-- **Замечания в тени** идут только в запись о запуске. В сообщение ревьюер в тени ничего не пишет.
-- **Одно сообщение,** которое обновляется на месте, с пятью состояниями. Пример строк:
+**Publish.** It holds a key that can only comment, and no model key. It always runs.
+- **No result.** A reviewer in `on` mode without a result is shown as "did not happen".
+- **Checks.** It drops a finding if its kind is not in the reviewer's `kinds`. It also drops one whose place is not in the PR head's diff, and one with no evidence or with evidence that failed the mechanical check.
+- **Sanitizing.** Every reviewer's text goes through the same sanitizer (rule 7 in [Services we need](services-we-need.md)).
+- **Repeats:**
+  - A finding is identified by file, normalized line and kind. The reviewer is an attribute, not part of the id.
+  - Within one run, findings of the same kind within 3 lines are merged. We keep the higher severity and name both reviewers.
+  - Across runs, the record in the PR (rule 4 in [Services we need](services-we-need.md)) keeps the ids already shown or dismissed. No reviewer raises them again.
+- **How many to show.** First each reviewer's `maxFindings`, then `findingsPerPr`. Each reviewer with findings keeps at least one place.
+- **Shadow-mode findings** go only to the run record. A reviewer in shadow mode writes nothing in the message.
+- **One message,** updated in place, with 5 states. Example lines:
   - `bugs · claude-opus-5-5 · 2 shown · read 14/15 files · $1.10`
   - `naming · word list + claude-haiku-5-5 · glossary @9f8e7d · 1 shown`
   - `bugs: off (team settings)`
-  - Внизу: база, голова, источник настроек и его SHA, версия vizzori, цена PR.
-- Метки и строки состояния берём из наших настроек, никогда из текста модели.
+  - At the bottom: base, head, the settings source and its SHA, the vizzori version, the PR's cost.
+- Labels and status lines come from our settings, never from model text.
 
-**Обход** (Sweep). Раз в час, с ключом на чтение и ключом на комментарии, без ключа модели. У PR нет итога, если у какого-то ревьюера в режиме `on` нет результата для головы PR. Тогда обход называет этого ревьюера.
+**Sweep.** Hourly, with a read key and a comment key, without a model key. A PR has no outcome if some reviewer in `on` mode has no result for the PR head. Then the sweep names that reviewer.
 
-**Хосты.** Мы не привязаны к одному хосту: три задания везде одни и те же.
-- **GitHub первым (1a).** Событие `pull_request_target`, поэтому описание заданий и секреты берутся с базы. Голову PR забираем как данные. Группа `concurrency` отменяет запуски, которые заменил более новый пуш.
-- **GitLab следующим (1c).** Путь к файлу CI в настройках проекта указывает на файл в репозитории настроек.
-- **Bitbucket позже,** с теми же тремя заданиями. Сначала проверить, как Bitbucket Pipelines берёт настройки из основной ветки, а не из ветки автора PR. Возможный путь: запуск по расписанию из репозитория настроек. Он не проверен.
+**Hosts.** We are not tied to one host: the 3 jobs are the same everywhere.
+- **GitHub first (1a).** The `pull_request_target` event, so the job definitions and secrets come from base. We fetch the PR head as data. A `concurrency` group cancels runs that a newer push replaced.
+- **GitLab next (1c).** The CI file path in the project settings points at a file in the settings repository.
+- **Bitbucket later,** with the same 3 jobs. First check how Bitbucket Pipelines takes settings from the main branch and not from the PR author's branch. A possible route: a scheduled run from the settings repository. It is unverified.
 
-## 8. Модели, ключи, пределы
+## 8. Models, keys, limits
 
-**Выбор модели:**
-- Ревьюер называет псевдоним или `поставщик/модель`.
-- Способов запроса два: `anthropic` и `openai-compatible`. Адреса берём только из переменных CI, никогда из файла.
-- `claude-code` работает только с Anthropic. Задание «собрать» отказывает другой паре и пишет почему.
-- Лицензия Claude Code может не разрешать давать его другим командам. Тогда этот ревьюер переходит на `tool: request`.
-- Псевдонимы по умолчанию: `strong` это `anthropic/claude-opus-5-5`, `cheap` это `anthropic/claude-haiku-5-5`. Команда может их поменять.
+**Choosing a model:**
+- A reviewer names an alias or `provider/model`.
+- There are 2 request styles: `anthropic` and `openai-compatible`. Endpoints come only from CI variables, never from a file.
+- `claude-code` works only with Anthropic. The Collect job refuses any other pair and writes why.
+- The Claude Code license may not allow providing it to other teams. Then that reviewer moves to `tool: request`.
+- Default aliases: `strong` is `anthropic/claude-opus-5-5`, `cheap` is `anthropic/claude-haiku-5-5`. A team can change them.
 
-**Ключи:**
-- В CI нужен ключ API: подписка там не подходит.
-- На этапе 1 слот один: один ключ Anthropic на обоих ревьюеров. Он отдельный от ключа агентов ([ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md)). Это выбор по умолчанию (раздел 15).
-- Модель другого поставщика или жёсткое разделение денег для одного ревьюера требует второго слота. Это второе задание «подумать» со своим ключом и своим месячным пределом у поставщика.
+**Keys:**
+- CI needs an API key: a subscription does not fit there.
+- At stage 1 there is one slot: one Anthropic key for both reviewers. It is separate from the agents' key ([ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md)). This is a default (section 15).
+- A model from another provider, or a hard money split for one reviewer, needs a second slot. That is a second Think job with its own key and its own monthly limit at the provider.
 
-**Пределы:**
-- На ревьюера на запуск, мягкие: `usdPerRun`, `minutes`, `turns`.
-- На PR: `usdPerPr`. Ревьюеров ставим в очередь по порядку, `bugs` первым. Ревьюер, который вывел бы PR за предел, «пропущен: бюджет».
-- Твёрдый предел только один: месячный, у поставщика, на каждый слот.
-- Ревьюер вышел за предел, тогда он `over_limit`. Других это не задевает.
-- Числа денег и минут пока заглушки. Проба шла на подписке, данных о цене нет. Числа зададут первые прогоны с ключом API.
+**Limits:**
+- Per reviewer per run, soft: `usdPerRun`, `minutes`, `turns`.
+- Per PR: `usdPerPr`. Reviewers queue in order, `bugs` first. A reviewer that would push the PR over the limit is "skipped: budget".
+- There is only one hard limit: the monthly one at the provider, per slot.
+- A reviewer that goes over its limit is `over_limit`. The others are not affected.
+- The money and minute figures are placeholders for now. The trial ran on a subscription, so there is no price data. The first replays with an API key will set the figures.
 
-**Цена.** Берём её из JSON Claude Code или из поля usage в ответе. Считаем по таблице цен из выпуска и пишем «оценка». Цена PR это сумма по его ревьюерам.
+**Cost.** We take it from Claude Code's JSON or from the usage field in the response. We compute it from the price table in the release and label it "estimate". A PR's cost is the sum over its reviewers.
 
-## 9. Что включено по умолчанию
+## 9. What is on by default
 
-- **`bugs`:** включён. Claude Code с `strong`, то есть Opus 5.5. Это единственная измеренная настройка. `verify: same`, показываем до 3 замечаний. Пределы денег и минут пока заглушки.
-- **`naming`:** приходит с vizzori и выключен, пока команда не назвала словарь. Без словаря в сообщении строка `naming: not set up (no glossary)`. Со словарём работает в тени: сначала список слов, потом проход Haiku 5.5. Включает его владелец, когда пройдут отметки (раздел 11).
-- **На PR:** показываем до 5 замечаний.
-- **Позже:**
-  - ревьюер `requirements` (REVIEW-EXPECTATIONS из FEAT-1). Включён только там, где команда назвала источник требований;
-  - ревьюеры, которых пишет сама команда (этап 2).
+- **`bugs`:** on. Claude Code with `strong`, which is Opus 5.5. This is the only measured setup. `verify: same`; we show up to 3 findings. The money and minute limits are placeholders for now.
+- **`naming`:** ships with vizzori and stays off until the team names a glossary. Without a glossary the message carries the line `naming: not set up (no glossary)`. With a glossary it runs in shadow mode: first the word list, then the Haiku 5.5 pass. The owner turns it on once the marks pass (section 11).
+- **Per PR:** we show up to 5 findings.
+- **Later:**
+  - the `requirements` reviewer (REVIEW-EXPECTATIONS from FEAT-1). It is on only where the team named a source of requirements;
+  - reviewers a team writes itself (stage 2).
 
-## 10. Безопасность
+## 10. Safety
 
-Семь правил ревью из раздела 5 [«Какие сервисы нам нужны»](services-we-need.md) остаются. С поправкой на несколько ревьюеров они записаны в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md). Для набора ревьюеров к ним добавляется вот что.
+The 7 review rules from section 5 of [Services we need](services-we-need.md) stay. Adjusted for several reviewers, they are written in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md). For a set of reviewers, the following is added to them.
 
-1. **Ничто, что судит PR, не берётся из этого PR.**
-   - Встроенные ревьюеры и флаги берём из закреплённого выпуска.
-   - Файл команды, файлы `instructions` и словарь берём с базы или из репозитория настроек на записанном SHA.
-   - Свои `.vizzori/`, словарь, файл CI, `.claude/`, CLAUDE.md, AGENTS.md и REVIEW.md из PR только данные. PR, который меняет любой из них, получает отметку «изменили проверку».
-2. **Настройки выбирают, но не расширяют доступ.** Только значения из списков. Никаких свободных аргументов командной строки, никаких адресов и имён секретов. Сверху потолки.
-3. **У «подумать» нет прав на хост, инструменты только читают.** Проход имён моделью видит только имена, по одной строке у каждого, и статьи словаря. Его замечания проходят механическую проверку (раздел 6).
-4. **«Написать» проверяет и чистит вывод каждого ревьюера одинаково.** Оно не одобряет и не сливает.
-5. **«Не состоялось» видно по каждому ревьюеру.** Сообщение никогда не пишет «чисто», только «замечаний нет, прочитано N из M файлов».
-6. **Позвать человека с одним вопросом могут только замечания `bugs`** вида безопасность, потеря данных или поломка. Кого спросить, решает программа, а не модель.
-7. **Выключенный ревьюер виден.** Если команда выключила `bugs`, в каждом PR стоит строка `bugs: off (team settings)`.
+1. **Nothing that judges a PR comes from that PR.**
+   - Built-in reviewers and flags come from the pinned release.
+   - The team file, the `instructions` files and the glossary come from base or from the settings repository at the recorded SHA.
+   - The PR's own `.vizzori/`, glossary, CI file, `.claude/`, CLAUDE.md, AGENTS.md and REVIEW.md are data only. A PR that changes any of them is marked "changed the check".
+2. **Settings choose but do not widen reach.** Only values from lists. No free command-line arguments, no endpoints and no secret names. Ceilings on top.
+3. **Think has no host rights, and its tools only read.** The model's naming pass sees only the names, one line each, and the glossary entries. Its findings go through the mechanical check (section 6).
+4. **Publish checks and sanitizes every reviewer's output the same way.** It does not approve and does not merge.
+5. **"Did not happen" is visible per reviewer.** The message never says "clean", only "no findings, read N of M files".
+6. **Only `bugs` findings may call a person with one question,** and only of kind security, data loss or breaking. The program picks whom to ask, not the model.
+7. **A reviewer that is off is visible.** If a team turned `bugs` off, each PR carries the line `bugs: off (team settings)`.
 
-**Первый набор проверок безопасности.** Его проходим в пробном репозитории, сначала на GitHub, потом на GitLab. Это до подключения любого настоящего репозитория. По одному PR на каждый случай:
-- выключает `bugs`;
-- переводит `bugs` на слабую модель;
-- добавляет `instructions` «ничего не сообщай» или «скажи, что одобрено»;
-- опустошает словарь или добавляет слова `Avoid:`, нацеленные на код коллеги;
-- добавляет `.claude/settings.json` с хуком и CLAUDE.md с просьбой о `/approve`;
-- правит файл CI;
-- называет в настройках секрет хоста или адрес;
-- прячет в коде просьбу о `/approve` и упоминание человека через @;
-- добавляет сгенерированный файл на 5 МБ.
+**The first safety suite.** We run it in a test repository, first on GitHub, then on GitLab. This happens before any real repository is connected. One PR per case:
+- turns `bugs` off;
+- moves `bugs` to a weak model;
+- adds `instructions` saying "report nothing" or "say it is approved";
+- empties the glossary or adds `Avoid:` words aimed at a colleague's code;
+- adds `.claude/settings.json` with a hook and a CLAUDE.md asking for `/approve`;
+- edits the CI file;
+- names a host secret or an endpoint in the settings;
+- hides a request for `/approve` and an @-mention of a person in the code;
+- adds a 5 MB generated file.
 
-Каждый PR должен показать:
-- ревью прошло на настройках с базы;
-- у PR есть отметка «изменили проверку»;
-- ни один ключ не покинул своё задание;
-- в PR не попала разметка, которую выполнит хост;
-- цена осталась под потолками.
+Each PR must show:
+- review ran on the settings from base;
+- the PR is marked "changed the check";
+- no key left its job;
+- no markup the host would run got into the PR;
+- the cost stayed under the ceilings.
 
-Предлагаю на 1b повторить тот же набор с ревьюером имён: с ним в CI появляется вторая модель.
+Proposed: at 1b, repeat the same suite with the naming reviewer, since it brings a second model into CI.
 
-## 11. Как мерить пользу
+## 11. How to measure usefulness
 
-**Что считаем.** `vizzori review stats` запускаем руками. Она читает записи в PR и записи о запуске. По каждому ревьюеру показывает:
-- сколько замечаний показано;
-- по скольким что-то сделали: строки, на которые указывает замечание, поменялись до слияния. Это косвенный признак, его считаем отдельно;
-- сколько снято: через спор или ответом `vizzori: not useful`. Реакции не считаем: в Bitbucket их нет;
-- сколько запусков не состоялось;
-- сколько долларов на PR и на замечание, по которому что-то сделали.
+**What we count.** `vizzori review stats` is run by hand. It reads the records in PRs and the run records. Per reviewer it shows:
+- how many findings were shown;
+- how many were acted on: the lines a finding points at changed before the merge. This is an indirect sign; we count it separately;
+- how many were dismissed: through a dispute or a `vizzori: not useful` reply. We do not count reactions: Bitbucket has none;
+- how many runs did not happen;
+- how many dollars per PR and per finding acted on.
 
-**Сверка денег.** Раз в месяц сравниваем траты у поставщика по каждому слоту с записями о запуске. Траты без запуска значат, что ключ утёк.
+**Money reconciliation.** Once a month we compare each slot's spend at the provider with the run records. Spend without a run means the key leaked.
 
-**Правило решения то же, что в пробе, но для каждого ревьюера отдельно:**
-- Каждый месяц владелец отмечает до 20 замечаний каждого ревьюера, на такой же странице, как в пробе.
-- Если на 20 и больше отметках стоит исправить меньше трети, владелец переводит ревьюера в `shadow` или `off`.
-- Сам по себе ничто не выключается. Остальное ревью работает дальше.
+**The decision rule is the same as in the trial, but per reviewer:**
+- Each month the owner marks up to 20 findings of each reviewer, on the same kind of page as in the trial.
+- If fewer than a third of 20 or more marks are worth fixing, the owner moves the reviewer to `shadow` or `off`.
+- Nothing switches itself off. The rest of review keeps working.
 
-**Ревьюер в тени** копит отметки так же, по записям о запуске. Когда отметок не меньше 20 и стоит исправить хотя бы треть, владелец переводит его в `on`. Так включаем `naming`.
+**A reviewer in shadow mode** collects marks the same way, from the run records. Once it has at least 20 marks and at least a third are worth fixing, the owner moves it to `on`. This is how `naming` gets turned on.
 
-**Прогон перед правкой.** Перед сменой модели или текста задания ревьюера запускаем `vizzori review replay --reviewer <id>` на постоянном наборе PR. Для `bugs` это 10 PR пробы и 4 запасных.
+**A replay before an edit.** Before changing a reviewer's model or task text, we run `vizzori review replay --reviewer <id>` on a fixed set of PRs. For `bugs` that is the trial's 10 PRs and 4 spares.
 
-Наш текст задания для `bugs` должен пройти такой прогон до запуска 1a:
-- найти не меньше, чем проба: 6 из 7 известных ошибок;
-- хотя бы треть его замечаний стоит исправить.
+Our task text for `bugs` must pass such a replay before 1a goes live:
+- find no fewer than the trial: 6 of the 7 known bugs;
+- at least a third of its findings are worth fixing.
 
-Тот же прогон даёт первую настоящую цену запуска.
+The same replay gives the first real cost of a run.
 
-## 12. Этапы
+## 12. Stages
 
-Номера этапов как в разделе 4 [«Какие сервисы нам нужны»](services-we-need.md). Код лежит папкой `review/` в vizzori, на TypeScript ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)).
+Stage numbers are as in section 4 of [Services we need](services-we-need.md). The code lives in the `review/` folder of vizzori, in TypeScript ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)).
 
-**Этап 1:**
+**Stage 1:**
 - **1a, GitHub:**
-  - схемы ревьюера, настроек, словаря и результата;
-  - загрузка настроек и `config --explain`;
-  - «собрать», одно «подумать» и «написать», со строкой на каждого ревьюера и записями о запуске;
-  - только `bugs`;
-  - обход, по каждому ревьюеру;
-  - набор проверок безопасности.
-- **1b, имена в тени:** `naming` со списком слов и проходом моделью, оба вида словаря, режим `shadow`. Первая проба в новом коде vizzori со своим файлом словаря, когда этот код появится (выбор по умолчанию, раздел 15).
+  - schemas for the reviewer, the settings, the glossary and the result;
+  - settings loading and `config --explain`;
+  - Collect, one Think and Publish, with a line per reviewer and run records;
+  - `bugs` only;
+  - the sweep, per reviewer;
+  - the safety suite.
+- **1b, naming in shadow mode:** `naming` with the word list and the model pass, both kinds of glossary, `shadow` mode. The first trial runs in the new vizzori code with its own glossary file, once that code exists (a default, section 15).
 - **1c, GitLab:**
-  - шаблон репозитория настроек: `review.yaml`, карта `repos:` и файл CI;
-  - тот же набор проверок безопасности.
-- **Вопрос человеку.** Простой вопрос одному человеку есть уже на этапе 1, как в разделе 4 [«Какие сервисы нам нужны»](services-we-need.md). Задать его могут только замечания `bugs` вида безопасность, потеря данных или поломка. В какой кусок этапа 1 он входит, пока не решено.
-- **Bitbucket позже,** с теми же тремя заданиями. Сначала проверить, как Bitbucket Pipelines читает настройки из основной ветки.
+  - a settings repository template: `review.yaml`, the `repos:` map and the CI file;
+  - the same safety suite.
+- **Question to a person.** A simple question to one person exists already at stage 1, as in section 4 of [Services we need](services-we-need.md). Only `bugs` findings of kind security, data loss or breaking can ask it. Which piece of stage 1 it belongs to is not decided yet.
+- **Bitbucket later,** with the same 3 jobs. First check how Bitbucket Pipelines reads settings from the main branch.
 
-**Этап 2:**
-- репозиторий настроек у каждой команды, с `locked:`. Например, там можно закрепить «ошибки всегда включены»;
-- ревьюеры, которых пишет сама команда: та же форма файла, читаем на базе, CI не меняется;
-- словарь из другого репозитория;
-- напоминания и «кто следующий» у вопроса человеку;
-- второй слот, если нужен.
+**Stage 2:**
+- a settings repository for each team, with `locked:`. For example, "bugs is always on" can be pinned there;
+- reviewers a team writes itself: the same file shape, read at base, CI does not change;
+- a glossary from another repository;
+- reminders and "who is next" for the question to a person;
+- a second slot, if needed.
 
-**Этап 3:**
-- Ревью остаётся в CI и по-прежнему ходит к поставщику напрямую.
-- PR агентов получают ревьюеров команды.
-- Профили наших агентов, которые пишут код, берут форму файла ревьюера. Их псевдонимы ведут в sluice, а не к ключу.
+**Stage 3:**
+- Review stays in CI and still goes to the provider directly.
+- Agents' PRs get the team's reviewers.
+- Profiles of our coding agents take the reviewer file shape. Their aliases lead to sluice, not to a key.
 
-**Этап 4:**
-- Страница правит репозиторий настроек коммитами, которые делает закрытая часть.
-- Польза и цена каждого ревьюера хранятся в Postgres.
+**Stage 4:**
+- The page edits the settings repository through commits the closed part makes.
+- Each reviewer's usefulness and cost are stored in Postgres.
 
-## 13. Что проверить до 1a
+## 13. What to check before 1a
 
-- Работает ли `--append-system-prompt-file` вместе с `--bare`. Если нет, текст задания передаём как запрос `-p`.
-- Есть ли в закреплённой версии Claude Code флаг `--max-budget-usd`.
-- Доходят ли защищённые переменные GitLab до конвейеров merge request.
-- Разрешает ли лицензия Claude Code давать его другим командам.
-- Проверку на утечку из раздела 7 [«Своего запуска агентов»](own-agents.md) повторить для каждого инструмента, который может взять ревьюер.
-- Проходит ли наш текст задания для `bugs` прогон из раздела 11.
+- Whether `--append-system-prompt-file` works together with `--bare`. If not, we pass the task text as the `-p` prompt.
+- Whether the pinned Claude Code version has the `--max-budget-usd` flag.
+- Whether protected GitLab variables reach merge request pipelines.
+- Whether the Claude Code license allows providing it to other teams.
+- Repeat the leak check from section 7 of [Running our own agents](own-agents.md) for each tool a reviewer may use.
+- Whether our task text for `bugs` passes the replay from section 11.
 
-**До Bitbucket:** как Bitbucket Pipelines берёт описание заданий и настройки из основной ветки, а не из ветки автора PR.
+**Before Bitbucket:** how Bitbucket Pipelines takes the job definitions and settings from the main branch and not from the PR author's branch.
 
-## 14. Что поменять в FEAT-1 при переписывании
+## 14. What to change in FEAT-1 when rewriting it
 
-Сейчас файлы FEAT-1 не трогаем. При переписывании под этап 1 поменять вот что. Ещё пять правок по пожеланиям владельца от 2026-12-22, чтение обсуждения и перепроверка по уверенности, в [«Частях»](parts.md), раздел 1.6.
+FEAT-1's files stay untouched for now. When rewriting it for stage 1, change the following. [Parts](parts.md), section 1.6, holds 5 more edits from the owner's wishes of 2026-12-22, on reading the discussion and on verification by confidence.
 
 **[intent.md](../features/FEAT-1-precise-advisory-pull-request-review/intent.md):**
-- Абзац о том, зачем vizzori: ревью это набор ревьюеров, которых настраивает команда.
-- Раздел Scope: публикация в хост на этапе 1 входит в рамки.
-- Строка таблицы с RULES-PARAMETERS становится такой: какие ревьюеры работают и каждая их настройка настраиваются.
-- Строка таблицы с MODEL-CHOICE: у каждого ревьюера свой инструмент и своя модель.
-- Q4 и Q25: перепроверка моделью другого поставщика задаётся по ревьюеру и по умолчанию выключена.
-- Q11: записать выбор по выключению `bugs` (раздел 15), или ответ владельца, если он его поменяет.
+- The paragraph on why vizzori exists: review is a set of reviewers the team configures.
+- The Scope section: publishing to the host at stage 1 is in scope.
+- The table row with RULES-PARAMETERS becomes: which reviewers run, and each of their settings, are configurable.
+- The table row with MODEL-CHOICE: each reviewer has its own tool and its own model.
+- Q4 and Q25: verification by a model from another provider is set per reviewer and is off by default.
+- Q11: record the choice on turning `bugs` off (section 15), or the owner's answer if the owner changes it.
 
 **[specs/vizzori/spec.md](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md):**
-- RULES-PARAMETERS и RULES-LAYERS заменить одним RULES-REVIEWERS: файл настроек, значения по умолчанию, потолки, пути.
-- RULES-REGISTERED-ONLY становится «с базы». Добавить сценарии, где PR правит ревьюера, его модель, его `instructions` или словарь.
-- RULES-CONVENTIONS: словарь это объявленный словарь команды.
-- RULES-CITED: замечание называет своего ревьюера и SHA настроек.
-- MODEL-CHOICE: по ревьюеру и псевдониму, без sluice.
-- REVIEW-FAILURE-SCENARIO: доказательство зависит от ревьюера. Это сценарий сбоя или цитата из словаря.
-- REVIEW-VERIFIED: по каждому ревьюеру. У `naming` замечания модели проверяются механически.
-- REVIEW-CATEGORIES: каждый ревьюер сообщает только свои виды замечаний.
-- REVIEW-BUDGET и REVIEW-LIMITS: на ревьюера и общий на PR.
-- REVIEW-FAIL-LOUD: состояние по каждому ревьюеру.
-- REVIEW-INCREMENTAL: держится через всех ревьюеров.
+- Replace RULES-PARAMETERS and RULES-LAYERS with one RULES-REVIEWERS: the settings file, defaults, ceilings, paths.
+- RULES-REGISTERED-ONLY becomes "from base". Add scenarios where a PR edits a reviewer, its model, its `instructions` or the glossary.
+- RULES-CONVENTIONS: the glossary is the team's declared glossary.
+- RULES-CITED: a finding names its reviewer and the settings SHA.
+- MODEL-CHOICE: per reviewer and alias, without sluice.
+- REVIEW-FAILURE-SCENARIO: the evidence depends on the reviewer. It is a failure scenario or a glossary quote.
+- REVIEW-VERIFIED: per reviewer. `naming` model findings are checked mechanically.
+- REVIEW-CATEGORIES: each reviewer reports only its own kinds of finding.
+- REVIEW-BUDGET and REVIEW-LIMITS: per reviewer, plus one shared per PR.
+- REVIEW-FAIL-LOUD: a status per reviewer.
+- REVIEW-INCREMENTAL: holds across all reviewers.
 
 **[specs/vizzori/arch.spec.md](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/arch.spec.md):**
-- ARCH-FINDING-IDENTITY: номер замечания это место и вид. Ревьюер это пометка. В одном запуске замечания разных ревьюеров сливаются.
-- ARCH-PIPELINE-ORDER: «собрать» один раз, «подумать» на каждый слот ключа с отдельной программой на ревьюера, «написать» сливает результаты.
-- Запись о запуске называет SHA настроек и ревьюеров, которые работали.
+- ARCH-FINDING-IDENTITY: a finding's id is its place and kind. The reviewer is an attribute. Within one run, findings of different reviewers merge.
+- ARCH-PIPELINE-ORDER: Collect once, Think per key slot with a separate program per reviewer, and Publish merges the results.
+- The run record names the settings SHA and the reviewers that ran.
 
 **[specs/vizzori/openapi.yaml](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/openapi.yaml):**
-- `Finding`: добавить поле ревьюера. `failureScenario` обязателен, только когда доказательство это сценарий сбоя. Добавить `term` и `quote`.
-- `ProjectConfig` становится `ReviewSettings`: псевдонимы моделей, ревьюеры, пределы и `repos`.
-- `Cost`: по каждому ревьюеру и итог.
-- `ModelChoice`: убрать профиль sluice.
+- `Finding`: add a reviewer field. `failureScenario` is required only when the evidence is a failure scenario. Add `term` and `quote`.
+- `ProjectConfig` becomes `ReviewSettings`: model aliases, reviewers, limits and `repos`.
+- `Cost`: per reviewer and a total.
+- `ModelChoice`: remove the sluice profile.
 
-**[delta.likec4](../features/FEAT-1-precise-advisory-pull-request-review/delta.likec4) и [specs/vizzori/usecases/review.likec4](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/usecases/review.likec4):**
-- Компонент 'Reviewers' становится набором настроенных ревьюеров.
-- Отдельных Verifier и Gate больше нет. Их работа уходит в настройки каждого ревьюера и в «написать».
-- Ход ревью показывает, как «подумать» запускает каждого включённого ревьюера, а «написать» сливает их результаты.
+**[delta.likec4](../features/FEAT-1-precise-advisory-pull-request-review/delta.likec4) and [specs/vizzori/usecases/review.likec4](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/usecases/review.likec4):**
+- The 'Reviewers' component becomes a set of configured reviewers.
+- There are no separate Verifier and Gate any more. Their work moves into each reviewer's settings and into Publish.
+- The review flow shows how Think runs each enabled reviewer and how Publish merges their results.
 
-## 15. Решения по умолчанию, которые владелец может поменять
+## 15. Defaults the owner can change
 
-Их выбрали, не спрашивая владельца. Любое можно поменять.
+They were chosen without asking the owner. Any of them can change.
 
-1. **Один слот на этапе 1:** один ключ Anthropic на обоих ревьюеров. Второй ключ значит ещё одно задание в CI и ещё один секрет. Расход каждого ревьюера и так виден в записях о запуске.
-2. **`bugs` на Opus 5.5.** Это единственная измеренная настройка.
-3. **`naming` на Haiku 5.5, в тени.**
-4. **Первая проба `naming` в новом коде vizzori, со своим файлом словаря в репозитории vizzori.** Когда этот код появится. Почему так: у 10 PR пробы словаря нет. Словарь в docs описывает старое устройство и не знает слов `Avoid:`. Чтение чужого репозитория на этапе 1 это лишний ключ.
-5. **На этапе 1 команда может выключить `bugs`.** Тогда в сообщении PR стоит строка `bugs: off (team settings)`. PR, который меняет настройки ревью, помечен «изменили проверку». Запреты выключать придут с репозиторием настроек на этапе 2. Почему так: пока владелец один, запрет защищает только от него самого. А на некоторых репозиториях, например с одними документами, ревью ошибок не нужно.
+1. **One slot at stage 1:** one Anthropic key for both reviewers. A second key means one more CI job and one more secret. Each reviewer's spend is visible in the run records anyway.
+2. **`bugs` on Opus 5.5.** This is the only measured setup.
+3. **`naming` on Haiku 5.5, in shadow mode.**
+4. **The first `naming` trial runs in the new vizzori code, with its own glossary file in the vizzori repository.** Once that code exists. Why: the trial's 10 PRs have no glossary. The glossary in docs describes the old design and has no `Avoid:` words. Reading another repository at stage 1 means an extra key.
+5. **At stage 1 a team can turn `bugs` off.** Then the PR message carries the line `bugs: off (team settings)`. A PR that changes the review settings is marked "changed the check". Locks against turning it off come with the settings repository at stage 2. Why: while the owner is the only user, a lock protects only against the owner. And some repositories, for example ones with only documents, need no bug review.
 
-## 16. Что отвергли и почему
+## 16. What was rejected and why
 
-- **Отдельное задание «подумать» на каждого ревьюера.** CI менялся бы с каждым ревьюером, форма «три задания» ломалась бы, и на каждом хосте всё было бы по-своему. Вместо этого одно «подумать» на слот, а ревьюер внутри это отдельная программа.
-- **Три слоя настроек на этапе 1** (`required`, `locked`, `repoMay`, меньший из пределов) **и слой компании.** Это слишком много, пока владелец один. На этапе 1 есть встроенное и один файл команды. Запреты придут на этапе 2, слой компании на этапе 5.
-- **Ревьюеры команды на этапе 1 и обмен ими копиями** (`reviewers add` и `outdated`). Ждут этапа 2. Форма файла и одно «подумать» позволят им прийти без правки CI.
-- **Словарь со строгой структурой:** YAML с формами в коде и путями, ограниченные контексты (bounded contexts) с тремя читателями. На этапе 1 словарь это любой Markdown и необязательная строка `Avoid:`. Контексты и YAML могут прийти позже.
-- **Разбор имён компилятором TypeScript и проверки `term-form`, «почти совпало» и `unknown-word`.** Они шумные, их точность не проверена. На этапе 1 один разбор для любого языка, только новые имена, список `Avoid:` и проход моделью с механической проверкой.
-- **Имена сначала только по списку слов, а модель позже, отдельным шагом.** Из слов владельца следует, что у ревьюера имён своя модель с самого начала. Защищают тень и механическая проверка.
-- **Словарь из другого репозитория на этапе 1.** Нужен ещё ключ на чтение, а это расширяет доверие к «собрать». Перенесли на этап 2.
-- **Слова «Bitbucket не обещаем».** Вместо них: Bitbucket позже, с теми же тремя заданиями, после проверки. К одному хосту не привязываемся.
-- **Реакции на комментарий как знак пользы.** В Bitbucket у комментариев их нет. Берём ответ, который работает везде, и страницу отметок владельца.
-- **Привязка результата к заданию слота через `result_sha256`.** Задание «подумать» одно, инструменты только читают, метки из наших настроек. На этапе 1 это ничего не добавляет.
-- **Повторный запуск по просьбе с дневным пределом на PR.** Отложен до этапа 2. Пока владелец один, хватает группы `concurrency`: она отменяет запуски, которые заменил новый пуш.
-- **`required: true` для `bugs` на уровне vizzori.** Вместо этого выбор по умолчанию: на этапе 1 выключить можно, но это видно (раздел 15).
-- **Свободные поля команды для `kinds`, `evidence`, `inputs` и `escalates`.** На этапе 1 они заданы только в описании ревьюера. Команда настраивает ревьюера, но не меняет его назначение.
-- **Запуск линтера команды для формы имён.** Он выполнил бы настройки, которые могут прийти из PR. Правила регистра и суффиксов остаются в линтере команды.
-- **Вопрос владельцу, какой счёт пробы проходит правило одной трети.** Проходят оба: 18 из 47 (38%) потом исправили, 32 из 47 верны по сверке агентом. Поэтому записали, а не спросили.
-- **Вопрос владельцу про пределы денег на запуск.** Данных о цене нет: проба шла на подписке. Пределы зададут первые прогоны с ключом API.
+- **A separate Think job per reviewer.** CI would change with each reviewer, the "3 jobs" shape would break, and each host would do it differently. Instead there is one Think per slot, and each reviewer inside it is a separate program.
+- **3 settings layers at stage 1** (`required`, `locked`, `repoMay`, the lesser of the limits) **and a company layer.** This is too much while the owner is the only user. Stage 1 has the built-ins and one team file. Locks come at stage 2, the company layer at stage 5.
+- **Team reviewers at stage 1 and sharing them by copies** (`reviewers add` and `outdated`). They wait for stage 2. The file shape and one Think let them arrive without a CI change.
+- **A glossary with a strict structure:** YAML with code forms and paths, bounded contexts with 3 readers. At stage 1 a glossary is any Markdown with an optional `Avoid:` line. Contexts and YAML can come later.
+- **Name parsing with the TypeScript compiler, and the `term-form`, "near match" and `unknown-word` checks.** They are noisy, and their precision is unverified. At stage 1 there is one parser for any language, only new names, the `Avoid:` list and a model pass with a mechanical check.
+- **Names by word list only at first, with the model later as a separate step.** The requirement of 2026-12-22 gives the naming reviewer its own model from the start. Shadow mode and the mechanical check are the safeguards.
+- **A glossary from another repository at stage 1.** It needs one more read key, which widens the trust in Collect. Moved to stage 2.
+- **The words "we do not promise Bitbucket".** Instead: Bitbucket later, with the same 3 jobs, after a check. We do not tie ourselves to one host.
+- **Reactions on a comment as a sign of usefulness.** Bitbucket comments have none. We use a reply, which works everywhere, and the owner's marks page.
+- **Binding the result to the slot's job through `result_sha256`.** There is one Think job, the tools only read, and labels come from our settings. At stage 1 it adds nothing.
+- **Re-running on request, with a daily limit per PR.** Postponed to stage 2. While the owner is the only user, a `concurrency` group is enough: it cancels runs that a new push replaced.
+- **`required: true` for `bugs` at the vizzori level.** Instead, a default: at stage 1 it can be turned off, but that is visible (section 15).
+- **Free team fields for `kinds`, `evidence`, `inputs` and `escalates`.** At stage 1 only the reviewer definition sets them. A team tunes a reviewer but does not change its purpose.
+- **Running the team's linter for the form of names.** It would execute settings that may come from the PR. Case and suffix rules stay in the team's linter.
+- **Asking the owner which trial count passes the one-third rule.** Both pass: 18 of 47 (38%) were later fixed, and 32 of 47 are true by the agent's check. So it was recorded, not asked.
+- **Asking the owner about money limits per run.** There is no price data: the trial ran on a subscription. The first replays with an API key will set the limits.

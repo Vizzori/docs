@@ -1,191 +1,191 @@
-# Что нам надо: итог брейншторма и грумминга
+# What we need: the outcome of brainstorming and grooming
 
-Дата: 2026-12-20. Это предложение, а не решение: решает владелец. Документы проекта не менялись.
+Date: 2026-12-20. This is a proposal, not a decision: the owner decides. The project documents were not changed.
 
-**Как сделано.** Пять ИИ-агентов порознь думали в ролях разработчика, проверяющего тимлида, безопасника, архитектора и скептика от продукта. Вышло 56 идей, их свели в 31 пункт. Потом четверо других разбирали этот список: первый спорил с общим мнением, второй сверял его с нашими документами, третий — с исследованием, четвёртый расставлял порядок. Основа — два исследования: [что нужно людям](what-people-need-from-cloud-agents.md) и [что компании строят у себя](how-companies-build-cloud-agents.md).
+**How it was made.** Five AI agents thought separately in the roles of a developer, a team lead who reviews, a security engineer, an architect and a product skeptic. They produced 56 ideas, which were merged into 31 items. Then four other agents went through this list: the first argued with the shared view, the second checked it against our documents, the third against the research, and the fourth set the order. The basis is two studies: [what people need](what-people-need-from-cloud-agents.md) and [what companies build in-house](how-companies-build-cloud-agents.md).
 
-**Слова:**
-- **Запуск** — одна работа агента на одной машине (в документах plow это attempt).
-- **PR** — пул-реквест. **CI** — система, которая собирает и проверяет код.
-- **Журнал агента** — какие команды он выполнил и какие файлы изменил, без его разговора с моделью.
-- **Записка** — что агент пробовал и где остановился.
-- **Защищённый файл** — тот, который агенту менять нельзя: настройки CI, списки зависимостей, уже существующие тесты.
+**Terms:**
+- **Run**: one job of an agent on one machine (in the plow documents this is an attempt).
+- **PR**: pull request. **CI**: the system that builds and checks code.
+- **Agent log**: which commands the agent ran and which files it changed, without its conversation with the model.
+- **Note**: what the agent tried and where it stopped.
+- **Protected file**: a file the agent may not change: CI settings, dependency lists, existing tests.
 
 ---
 
-## 1. Ответ
+## 1. The answer
 
-Нам надо, чтобы **разговор о задаче и сделанная работа жили долго, а машина агента оставалась одноразовой**. Человек поручил, ушёл, вернулся, поправил или остановил, и ничего не потерялось.
+We need **the conversation about a task and the work done to live long, while the agent machine stays disposable**. A person hands over a task, leaves, comes back, corrects or stops it, and nothing is lost.
 
-Был вопрос: перестроить документы вокруг долгой сессии с агентом или добавить только живой показ шагов. Наш ответ — ни то ни другое:
-- **Одного показа мало.** Человек увидит, что агент идёт не туда, но единственная кнопка закроет задачу навсегда. Живой показ будет, но последним, на шаге 5.
-- **Своя долгая машина не нужна.** Она ломает главное в нашем замысле: в машине агента нет ни ключей, ни права писать в репозиторий, и она исчезает после работы. Готовые продукты делают такие сессии лучше.
-- **Документы не переписываем, а режем на пять шагов** (раздел 6). Чиним только то, что нужно ближайшему шагу.
+The question was: rebuild the documents around a long session with the agent, or add only a live view of the steps. Our answer is neither:
+- **A view alone is not enough.** A person will see the agent going the wrong way, but the only button closes the task for good. A live view will come, but last, at step 5.
+- **A long-lived machine of our own is not needed.** It breaks the core of our design: the agent machine has no keys and no right to write to the repository, and it disappears after the work. Ready-made products do such sessions better.
+- **We do not rewrite the documents; we cut them into five steps** (section 6). We fix only what the next step needs.
 
-**Оговорка.** Это даёт «поручил и ушёл», а не полное «как Claude Code в облаке». По нашей оценке, словами вам ответят за секунды, а за дело агент возьмётся через минуту-две. Подробности в разделе 4.
+**A caveat.** This gives "hand over and leave", not the full "like Claude Code in the cloud". By our estimate, you will get an answer in words within seconds, and the agent will get to work in a minute or two. Details are in section 4.
 
-## 2. Восемь обязательных вещей
+## 2. Eight required things
 
-| № | Что получает человек | Что написано у нас сейчас | С чего начать |
+| # | What a person gets | What our documents say now | Where to start |
 |---|---|---|---|
-| 1 | **Задача помнит.** Следующий запуск продолжает сделанное и знает всё, что говорили люди | Каждый запуск начинается с исходного коммита. Комментарии в PR агент видит, а из ответов, данных командой, — только последний | Передавать последний патч, записку и все слова людей. Оставить выбор «начать с нуля» |
-| 2 | **Два разных «стоп».** Остановить запуск, сохранив работу, или закрыть задачу | `/plow stop` закрывает задачу навсегда, а машина занимает место, пока запуск не кончится сам | «Останови и продолжай с моими словами» |
-| 3 | **Факты вверху PR.** Их собирает программа, а не агент: тесты на старом и новом коде, что никто не проверял | Описание PR — слова агента. На старом коде тесты не запускают | Прогнать тесты на старом и новом коде. Потом — ещё и до работы агента: видно, собирается ли проект, пока деньги не потрачены |
-| 4 | **Честная строка состояния.** Работает, ждёт вас, проверяется; дошло ли ваше сообщение | Есть очередь, расход и кого ждём. Нет последнего признака жизни и состояния «проверяется» | Время последнего обращения к модели рядом с расходом |
-| 5 | **Обычная работа — не атака** | Агент, который пишет код, дописал тест в существующий файл — запуск обрывают и зовут ответственного за безопасность | Отказать, записать и продолжать. Потом разрешить дописывать тесты. Тревога — если агент рвётся в сеть, его доступ использует кто-то другой или в патче секрет |
-| 6 | **Секрет не попадает внутрь, чужой не читает** | Ответ человека на секреты не проверяют. Кто может открыть в CI сырой результат запуска, не сказано | Проверять сообщения и сразу предлагать, куда положить секрет. Закрыть чтение тем, у кого нет доступа к репозиторию |
-| 7 | **Замечания в PR дают один круг правок** в том же PR | Команда `/plow fix` есть, но сам круг правок намеренно отложен и не описан | Одна команда собирает все открытые замечания. Коммиты людей не перезаписывать |
-| 8 | **Готовый PR виден как «ждёт вас»**, и написано, кого именно ждут | Во входящих только застрявшие задачи, готовых PR там нет | Список, старые сверху |
+| 1 | **The task remembers.** The next run continues what was done and knows everything people said | Every run starts from the original commit. The agent sees PR comments, but of the answers given by command, only the last one | Pass on the last patch, the note and all of people's words. Keep the choice "start from scratch" |
+| 2 | **Two different "stop"s.** Stop a run and keep the work, or close the task | `/plow stop` closes the task for good, and the machine takes up room until the run ends by itself | "Stop and continue with my words" |
+| 3 | **Facts at the top of the PR.** A program collects them, not the agent: tests on the old and new code, what nobody checked | The PR description is the agent's words. Tests are not run on the old code | Run tests on the old and new code. Later, also before the agent works: it shows whether the project builds before money is spent |
+| 4 | **An honest status line.** Working, waiting for you, being checked; whether your message got through | There is a queue, spend and whom we wait for. There is no last sign of life and no "being checked" state | The time of the last model call next to the spend |
+| 5 | **Ordinary work is not an attack** | An agent that writes code added a test to an existing file: the run is cut off, and the security officer is called | Refuse, record and continue. Later, allow adding tests. Raise an alarm if the agent tries to reach the network, someone else uses its access, or the patch holds a secret |
+| 6 | **A secret does not get inside, and outsiders do not read** | A person's answer is not checked for secrets. Who can open the raw run output in CI is not stated | Check messages and offer at once where to put the secret. Close reading to those without access to the repository |
+| 7 | **Findings in the PR lead to one round of edits** in the same PR | The `/plow fix` command exists, but the round of edits itself is deliberately postponed and not described | One command collects all open findings. Do not overwrite people's commits |
+| 8 | **A ready PR shows as "waiting for you"**, saying who exactly is awaited | The inbox holds only stuck tasks, not ready PRs | A list, oldest first |
 
-**Насколько это подтверждено исследованием:**
-- **Сильно:** сама нужда в пунктах 1, 2, 3, 4, 7 и 8, а в пункте 6 — доступ к чтению.
-- **Средне:** что нужны все слова людей, а не только последние.
-- **Слабее:** что патча и записки хватит вместо полной памяти. Большинство других хранит весь разговор и файлы.
-- **Тоже слабее:** пункт 5 и проверка сообщений на секреты. Довод за пункт 5: у Cloudflare ИИ-ревьюеры в [57–76% сессий](https://blog.cloudflare.com/obsessive-inference-optimization/) (2026-10-19) пробуют запрещённое, и им просто отказывают.
+**How well the research confirms this:**
+- **Strongly:** the need itself in items 1, 2, 3, 4, 7 and 8, and in item 6, read access.
+- **Moderately:** that all of people's words are needed, not just the last ones.
+- **Weaker:** that a patch and a note are enough instead of full memory. Most others keep the whole conversation and the files.
+- **Also weaker:** item 5 and checking messages for secrets. The case for item 5: at Cloudflare, AI reviewers in [57–76% of sessions](https://blog.cloudflare.com/obsessive-inference-optimization/) (2026-10-19) try something forbidden and are simply refused.
 
-## 3. Остальное
+## 3. The rest
 
-### Полезно
+### Useful
 
-- **Первый ответ за секунды, без машины** (шаг 3). Отдельная модель читает патч, журнал агента и план и отвечает: «понял», «неясно» или на сам вопрос. Запуск тем временем готовится. Она должна ссылаться на строку кода или честно говорить «не знаю».
-- **Начать одной фразой** (шаг 3). Сейчас нужен issue по шаблону или спецификация. Для начала хватит issue в свободной форме.
-- **Вопрос прямо в сообщении** (шаг 3), с рекомендуемым ответом, удобно с телефона.
-- **Забрать работу к себе** одной командой (шаг 3).
-- **Меньше вопросов** (шаг 4). Легко отменимое агент решает сам и пишет список. О данных, публичных интерфейсах, деньгах и безопасности спрашивает всегда. На один список полагаться нельзя: свои важные решения агенты [называют не все](https://openai.com/index/human-oversight-of-ai-research/) (2026-12-18).
-- **Предел на непрочитанные PR** (шаг 4), но только для задач, которые запустились сами, например после слияния спецификации. Человека не останавливать.
-- **Одна попытка исправиться** после простого отказа, прежде чем звать человека (шаг 4).
-- **Живая лента шагов** (шаг 5). Сейчас она запрещена: до конца запуска из машины выходят только запросы к модели. Это решение придётся пересмотреть (OQ-11 в FEAT-3, OQ-15 в FEAT-0). Брать ленту из sluice нельзя: он [записывает только счёт](../features/FEAT-0-founding-the-product-family/specs/sluice/arch.spec.md), а не содержимое, и рядом лежат ключи от моделей.
+- **A first answer in seconds, without a machine** (step 3). A separate model reads the patch, the agent log and the plan and answers: "understood", "unclear", or the question itself. Meanwhile the run is being prepared. It must cite a line of code or honestly say "I don't know".
+- **Start with one sentence** (step 3). Now an issue from a template or a spec is needed. For a start, a free-form issue is enough.
+- **A question right in the message** (step 3), with a recommended answer; handy from a phone.
+- **Take the work over** with one command (step 3).
+- **Fewer questions** (step 4). The agent decides by itself what is easy to undo and writes a list. It always asks about data, public interfaces, money and security. The list alone cannot be relied on: agents [do not name all](https://openai.com/index/human-oversight-of-ai-research/) of their important decisions (2026-12-18).
+- **A limit on unread PRs** (step 4), but only for tasks that started by themselves, for example after a spec was merged. Do not stop a person.
+- **One attempt to fix itself** after a simple refusal, before calling a person (step 4).
+- **A live feed of steps** (step 5). It is forbidden now: until a run ends, only model requests leave the machine. This decision will have to be revisited (OQ-11 in FEAT-3, OQ-15 in FEAT-0). The feed cannot be taken from sluice: it [records only the bill](../features/FEAT-0-founding-the-product-family/specs/sluice/arch.spec.md), not the content, and model keys sit next to it.
 
-**Две нужды роли пропустили.** Их нашёл тот, кто сверял с исследованием, обе подтверждены сильно. Как их закрыть, ещё не обсуждали, и в шагах раздела 6 их пока нет. Решить до шага 3:
-- **Среда, в которой проект собирается:** закрытые пакеты, несколько репозиториев, безопасный способ дать секрет.
-- **Проверка «а не сделано ли уже»** до запуска и перед тем, как звать человека. У Google [126 310 готовых исправлений никто не увидел](https://arxiv.org/abs/2610.07289): разработчик уже ушёл дальше (2026-10-05).
+**The roles missed two needs.** The agent that checked against the research found them; both are strongly confirmed. How to cover them has not been discussed yet, and they are not in the steps of section 6. Decide before step 3:
+- **An environment where the project builds:** private packages, several repositories, a safe way to give a secret.
+- **A check for "is it already done"** before a run and before calling a person. At Google [126,310 ready fixes were never seen by anyone](https://arxiv.org/abs/2610.07289): the developer had already moved on (2026-10-05).
 
-### Позже
+### Later
 
-- Попробовать результат в запущенной версии.
-- Предупредить, что два PR меняют одни и те же файлы.
-- Передать задачу коллеге.
-- Счётчики: сколько PR ждёт, сколько дней самому старому, сколько откатили.
-- Кнопка «остановить всех» у ответственного за безопасность.
-- Слияние совсем мелкого без человека, по твёрдым правилам. Сначала plow только записывает, что бы он слил.
-- Сообщение агенту прямо во время работы.
+- Try the result in a running version.
+- Warn that two PRs change the same files.
+- Hand a task to a colleague.
+- Counters: how many PRs wait, how many days the oldest has waited, how many were reverted.
+- A "stop everyone" button for the security officer.
+- Merging very small changes without a person, by firm rules. At first plow only records what it would have merged.
+- A message to the agent right while it works.
 
-### Не делаем
+### Not doing
 
-- Свою сессию с терминалом и рабочим столом.
-- Машину, которая часами ждёт человека или засыпает и просыпается.
-- Живой показ как меру безопасности: люди так атаки не ловят ([раздел 6 исследования](what-people-need-from-cloud-agents.md#6-живой-показ)).
-- Одобрение каждого действия агента.
-- Своего чат-бота и своё приложение для телефона.
-- ИИ, который сам одобряет PR.
+- Our own session with a terminal and a desktop.
+- A machine that waits hours for a person, or sleeps and wakes up.
+- A live view as a security measure: people do not catch attacks this way ([section 6 of the research](what-people-need-from-cloud-agents.md#6-live-view)).
+- Approval of every agent action.
+- Our own chatbot and our own phone app.
+- AI that approves PRs by itself.
 
-## 4. Главный спор: похоже ли это на Claude Code в облаке
+## 4. The main dispute: does this look like Claude Code in the cloud
 
-Пятеро согласились друг с другом, и ещё один агент получил задание их опровергнуть. Порядок он признал верным, а слова «как Claude Code в облаке» — **верными наполовину**. Работа не теряется, но шагов вживую не видно, и вставить слово в идущую работу нельзя.
+The five agreed with each other, and one more agent was tasked with refuting them. It found the order right, and the words "like Claude Code in the cloud" **half right**. Work is not lost, but the steps are not visible live, and a word cannot be put into running work.
 
-**Сколько ждать.** Он насчитал между фразой человека и первым действием агента 13 шагов и до двух запусков CI. Оценка — от 1 до 7 минут. Часть этого мы добавили сами:
-- комментарий ждёт проверки по расписанию, если plow не работает постоянной службой;
-- потом заново запускается CI команды, только чтобы попросить о запуске агента;
-- зависимости каждый раз ставятся с нуля.
+**How long to wait.** Between a person's sentence and the agent's first action it counted 13 steps and up to two CI runs. The estimate is 1 to 7 minutes. Part of this we added ourselves:
+- a comment waits for a scheduled check if plow does not run as a permanent service;
+- then the team's CI starts again only to ask for an agent run;
+- dependencies are installed from scratch every time.
 
-Если это убрать и держать наготове чистые машины и серверы CI, останется 25–95 секунд. Это тоже оценка, но её **можно проверить до стройки, без агента**: сделать по 30 пустых запусков на GitHub и GitLab.
+If this is removed, and clean machines and CI servers are kept ready, 25–95 seconds remain. This is an estimate too, but it **can be checked before building, without an agent**: make 30 empty runs each on GitHub and GitLab.
 
-**Что пропустили все пятеро.** Между «машина исчезает сразу» и «машина живёт днями» есть середина. Многие держат её недолго после ответа: LiteLLM [5 минут](https://docs.litellm.ai/blog/internal-devin-two-days) (2026-10-03), Сбер [около 15](https://gitverse.ru/docs/ai/gigacode-on-gitverse/agent-sessions), JetBrains [75](https://www.jetbrains.com/help/air/tasks.html.md).
+**What all five missed.** Between "the machine disappears at once" and "the machine lives for days" there is a middle. Many keep the machine for a short time after an answer: LiteLLM for [5 minutes](https://docs.litellm.ai/blog/internal-devin-two-days) (2026-10-03), Sber for [about 15](https://gitverse.ru/docs/ai/gigacode-on-gitverse/agent-sessions), JetBrains for [75](https://www.jetbrains.com/help/air/tasks.html.md).
 
-| Путь | Что чувствует человек | Чего стоит |
+| Path | What a person feels | What it costs |
 |---|---|---|
-| 1. Ответ без машины | Слова за секунды | Немного. За каждый ответ платим модели. Нужна постоянная служба plow, чтобы комментарии доходили сразу |
-| 2. Быстрый запуск: без лишнего CI, зависимости и чистые машины готовы заранее | Агент берётся за дело примерно через минуту | Немного. Нужна та же служба и правка PLOW-COMMANDS: сейчас он требует лишний запуск всегда. Свободные машины стоят денег |
-| 3. Режим «вместе»: машина ждёт до 10 минут после ответа | Почти разговор | Ломает два правила: «ожидание ничего не стоит» и «в работающую машину ничего не передают». Для начала только там, где CI сам подтверждает, какой запуск к нам обратился: GitHub, GitLab, CircleCI |
-| 4. Готовая сессия другого продукта, а у нас проверка и предел денег | Полный разговор уже сейчас | Зависим от чужого продукта |
+| 1. An answer without a machine | Words within seconds | Little. We pay the model for each answer. A permanent plow service is needed so that comments arrive at once |
+| 2. A fast run: no extra CI, dependencies and clean machines ready in advance | The agent gets to work in about a minute | Little. The same service is needed, plus a change to PLOW-COMMANDS: now it always requires an extra run. Idle machines cost money |
+| 3. "Together" mode: the machine waits up to 10 minutes after an answer | Almost a conversation | Breaks two rules: "waiting costs nothing" and "nothing is passed into a running machine". At first only where CI itself confirms which run contacted us: GitHub, GitLab, CircleCI |
+| 4. Another product's ready session, with our check and money limit | A full conversation right now | We depend on someone else's product |
 
-**Предложение.** Первые два пути берём на шаге 3. Нужен ли режим «вместе», покажет число: **какая доля ваших следующих сообщений приходит в первые 10 минут после того, как агент остановился**. Его можно посчитать уже сейчас, по тридцати вашим облачным сессиям:
-- половина и больше — режим «вместе», свой или чужой, нужен уже на шаге 3;
-- меньше четверти — пока не нужен;
-- между ними — хватит первых двух путей, а после первой чужой команды считаем снова.
+**Proposal.** We take the first two paths at step 3. Whether "together" mode is needed will be shown by a number: **what share of a person's next messages arrives within the first 10 minutes after the agent stopped**. It can be counted now, from 30 existing cloud sessions:
+- half or more: "together" mode, ours or someone else's, is needed already at step 3;
+- less than a quarter: not needed yet;
+- in between: the first two paths are enough, and we count again after the first outside team.
 
-Границы — наше мнение, а не чужие данные. И один человек — слабое доказательство, даже если это владелец.
+The thresholds are our opinion, not outside data. And one person is weak evidence, even if it is the owner.
 
-## 5. Чем кончились остальные споры
+## 5. How the other disputes ended
 
-| Спор | Решение | Почему |
+| Dispute | Decision | Why |
 |---|---|---|
-| Ограничивать ли непрочитанные PR? | Да, на шаге 4 и только для задач, которые запустились сами | Все найденные примеры ограничивают роботов, ни один не останавливает человека |
-| Что хранить и сколько? | Патч, журнал агента, записку и слова людей: до конца задачи и ещё 30 дней. Разговор агента с моделью не хранить | Накопленное само становится целью для кражи. Задачу без открытого PR и без единого слова 30 дней закрывать, иначе ничего не удалится |
-| Замечание само запускает правки или по команде? | Человек пишет `/plow fix`. Автозапуск можно включить в настройках, тогда не больше двух кругов подряд | Другие делают и так, и так, а замечания часто пишут частями |
-| Кто поправлял агента, может одобрить результат? | Пока только записывать, кто что сказал. Правило решить вместе с автоматическим слиянием | Пока автослияния нет, решают правила git-хостинга |
-| Переписать документы или сначала разрезать? | Сначала разрезать. Подробные требования писать только для следующего шага | Сейчас вход через Keycloak стоит после почти всех 178 требований. После разрезания — только после тех, что нужны шагам 1–4 |
-| Что строить первым: факты для PR или работу агента? | Факты | PR от агентов у нас уже есть, польза будет сразу. А работу агента до конца пока не довести (раздел 7) |
+| Limit unread PRs? | Yes, at step 4, and only for tasks that started by themselves | Every example found limits robots; none stops a person |
+| What to store and for how long? | The patch, the agent log, the note and people's words: until the task ends and 30 days more. Do not store the agent's conversation with the model | What piles up becomes a target for theft by itself. A task with no open PR and not a single word for 30 days is closed, otherwise nothing is ever deleted |
+| Does a finding start edits by itself or on command? | A person writes `/plow fix`. Auto-start can be turned on in settings; then no more than two rounds in a row | Others do it both ways, and findings are often written in parts |
+| May someone who corrected the agent approve the result? | For now only record who said what. Decide the rule together with automatic merge | While there is no automatic merge, the git hosting rules decide |
+| Rewrite the documents or cut them first? | Cut first. Write detailed requirements only for the next step | Now sign-in through Keycloak sits after almost all 178 requirements. After cutting, only after those that steps 1–4 need |
+| What to build first: facts for the PR or the agent's work? | Facts | We already have PRs from agents, so the benefit is immediate. The agent's work cannot be finished yet (section 7) |
 
-## 6. Порядок
+## 6. Order
 
-Каждый шаг полезен сам по себе. В шаги входит и «полезное» из раздела 3: там у каждого пункта стоит номер шага.
+Each step is useful on its own. The steps also include the "useful" items from section 3: each item there carries a step number.
 
-| Шаг | Что может человек | Что входит | Чего пока нет | Хватит, когда |
+| Step | What a person can do | What is in it | What is not there yet | Enough when |
 |---|---|---|---|---|
-| **1. Факты на любом PR** | Открыть PR от человека или любого агента и сразу увидеть, что проверено | Пункт 3 в простом виде: тесты на старом и новом коде в CI самого PR | Защиты от подделки: код PR может обмануть такие тесты. Модели, агента, запретов | Десять PR от агентов без неверных фактов, и вы читаете факты раньше кода |
-| **2. Один агент, один предел денег** | Запустить готового агента и знать, сколько он потратит самое большее | Запросы к модели идут через sluice: агент не видит ключа, расход упирается в предел. Последний признак жизни | Закрытой машины, ключей для людей, дерева бюджетов, прогнозов | Запуск остановился на пределе; две недели суммы сходятся со счётом |
-| **3. Поручить, остановить, поправить, продолжить** | Отдать задачу, ответить, передумать и получить патч. PR открывает сам человек | Закрытая машина, постоянная служба plow, быстрый запуск, первый ответ без машины. Пункты 1, 2, 4, 6, отказ без тревоги из пункта 5 | Бота, который пушит, и страницы: состояние видно в комментарии к задаче | Десять задач, в пяти был второй запуск; задержка измерена; вернулся ещё один разработчик, кроме вас |
-| **4. PR без моих рук** | Получить проверенный черновик PR и правки по замечаниям | Пункты 7 и 8 (список plow пока присылает в чат команды). Тесты там, где агент до них не дотянется. Право дописывать тесты | Автоматического слияния, второго git-хостинга, ревью от vizzori: в PR так и написано | Десять задач слиты людьми, ничего не копировали вручную |
-| **5. Одно место** | Войти под корпоративной учёткой, найти свою фичу, управлять командами | Keycloak, потом LDAP и FreeIPA; страница фичи; живая лента; лимиты и роли | Отчётов для финансов, дерева бюджетов, прогнозов | Разработчик сам нашёл свою фичу; админ подключил ещё одну команду без нас |
+| **1. Facts on any PR** | Open a PR from a person or any agent and see at once what was checked | Item 3 in a simple form: tests on the old and new code in the PR's own CI | Protection against forgery: the PR's code can fool such tests. A model, an agent, bans | Ten PRs from agents with no wrong facts, and you read the facts before the code |
+| **2. One agent, one money limit** | Run a ready-made agent and know the most it will spend | Model requests go through sluice: the agent does not see the key, and spend stops at the limit. The last sign of life | A closed machine, keys for people, a budget tree, forecasts | A run stopped at the limit; for two weeks the totals match the bill |
+| **3. Hand over, stop, correct, continue** | Give a task, answer, change one's mind and get a patch. The person opens the PR | A closed machine, a permanent plow service, a fast run, a first answer without a machine. Items 1, 2, 4, 6, and the refusal without an alarm from item 5 | A bot that pushes, and a page: the state shows in a comment on the task | Ten tasks, five of them with a second run; the delay is measured; one more developer besides you came back |
+| **4. A PR without my hands** | Get a checked draft PR and edits for findings | Items 7 and 8 (for now plow sends the list to the team chat). Tests where the agent cannot reach them. The right to add tests | Automatic merge, a second git hosting, vizzori review: the PR says so | Ten tasks merged by people, nothing copied by hand |
+| **5. One place** | Sign in with a corporate account, find one's feature, manage teams | Keycloak, then LDAP and FreeIPA; the feature page; the live feed; limits and roles | Reports for finance, a budget tree, forecasts | A developer found their feature alone; an admin connected another team without us |
 
-**Почему разговор раньше бота.** На шаге 3 PR открывает человек. Так пока не нужен бот с правом писать в репозиторий и вся защита вокруг него, а задержку можно измерить дёшево.
+**Why conversation comes before the bot.** At step 3 a person opens the PR. So a bot with the right to write to the repository, and all the protection around it, is not needed yet, and the delay can be measured cheaply.
 
-**Две развилки после шага 3:**
-- **Обычно ждут дольше трёх минут, и люди из-за этого бросают?** Тогда режим «вместе» или чужая сессия нужны до шага 4, даже если доля из раздела 4 мала. Три минуты — наша прикидка.
-- **Шаг 3 пробует названная команда, не наша.** Если она им не пользуется, шаги 4 и 5 в этом виде не строить. Оставить факты и предел денег, а для разговора взять готовый продукт.
+**Two forks after step 3:**
+- **Do people usually wait longer than three minutes and give up because of it?** Then "together" mode or someone else's session is needed before step 4, even if the share from section 4 is small. Three minutes is our guess.
+- **Step 3 is tried by a named team, not ours.** If that team does not use it, steps 4 and 5 are not built in this form. Keep the facts and the money limit, and take a ready-made product for the conversation.
 
-**Где ваши пожелания:**
+**Where earlier requirements land:**
 
-| Вы просили | Когда появится | Что нужно раньше |
+| Requirement | When it appears | What is needed first |
 |---|---|---|
-| Как Claude Code в облаке | Шаг 3, наполовину (раздел 4) | Предел денег |
-| Видеть работу агентов над фичей | Шаг 3 по задаче, шаг 5 страницей | Чтобы работа не терялась |
-| Keycloak, LDAP, FreeIPA | Начало шага 5: сначала Keycloak. Решение записано, но ещё не утверждено (ADR 21) | Страница, куда входить |
-| Одно место, как Rancher | Шаг 5 | Чем управлять: запуски и вторая команда |
+| Like Claude Code in the cloud | Step 3, halfway (section 4) | A money limit |
+| See agents work on a feature | Step 3 per task, step 5 as a page | Work that is not lost |
+| Keycloak, LDAP, FreeIPA | The start of step 5: Keycloak first. The decision is recorded but not yet approved (ADR 21) | A page to sign in to |
+| One place, like Rancher | Step 5 | Something to manage: runs and a second team |
 
-**Что с фичами:**
-- **Новая маленькая фича** нужна первой: проверки для шага 1 и подключение к первому git-хостингу. Чтение задач описать перед шагом 3.
-- **FEAT-0** (основа) режем по шагам и чиним.
-- **FEAT-1** (ревью vizzori) ждёт, в пяти шагах его нет. Но сейчас без ревью vizzori ни одна задача не считается готовой, это правило придётся изменить.
-- **FEAT-2** (бюджеты компании) тоже ждёт. Это надо записать прямо: часть проверок на выдачу ключа в sluice отложена до неё, а такой ключ нужен уже на шаге 2.
-- **FEAT-3** (консоль): первая треть (входящие, ответы, работа агента, страница фичи) переходит в шаг 5.
-- **FEAT-4** (управление из одного места) остаётся, кроме правила о старом конфиге задачи (раздел 7). Вход и проверка, что репозиторий готов к агентам, идут вместе с первой страницей.
+**What happens to the features:**
+- **A new small feature** is needed first: the checks for step 1 and the connection to the first git hosting. Describe reading tasks before step 3.
+- **FEAT-0** (the foundation) is cut by steps and fixed.
+- **FEAT-1** (vizzori review) waits; it is not in the five steps. But now no task counts as done without vizzori review; this rule will have to change.
+- **FEAT-2** (company budgets) waits too. This must be written plainly: some checks on issuing a key in sluice are postponed until it, and such a key is needed already at step 2.
+- **FEAT-3** (the console): the first third (inbox, answers, agent work, the feature page) moves into step 5.
+- **FEAT-4** (managing from one place) stays, except the rule about a task's old config (section 7). Sign-in and the check that a repository is ready for agents go together with the first page.
 
-## 7. Что мешает в наших документах
+## 7. What stands in the way in our documents
 
-Роли назвали 20 дыр: 14 подтвердились по файлам, 6 — частично. По пути нашлись новые. Ниже десять главных. Общая беда: хорошо описано, как задача начинает ждать человека, но после его ответа она часто не может идти дальше.
+The roles named 20 gaps: 14 were confirmed in the files, 6 partly. New ones turned up along the way. Below are the ten main ones. The common problem: how a task starts waiting for a person is well described, but after the person answers, the task often cannot go on.
 
-| Что не так | Где |
+| What is wrong | Where |
 |---|---|
-| **plow не сможет взять ни одной настоящей задачи.** Проверки без модели, чтение задач и подключение к git-хостингу отложены в фичи, которых ещё нет. Внутреннюю часть plow начать можно | [FEAT-0, Scope](../features/FEAT-0-founding-the-product-family/intent.md) |
-| **Разрешение не помогает.** Агенту не хватило доступа, админ его выдал, но задача навсегда держит старый конфиг и упрётся снова | PLOW-INTAKE и PLOW-WAITING в [spec.md](../features/FEAT-0-founding-the-product-family/specs/plow/spec.md), PLOW-CONFIG-APPLY в [FEAT-4](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-4-one-place-to-manage-the-platform/specs/plow/spec.md) |
-| **Защищённый файл — тупик.** Изменение должен сделать человек, но его патч отклоняет та же проверка | PLOW-WAITING, PLOW-PROVIDE, PLOW-ARCH-PROTECTED-PATHS |
-| **Одно событие, два правила.** Правка защищённого файла — и атака, и обычное ожидание | PLOW-ATTEMPT-STATES против PLOW-VALIDATE |
-| **Секрет показывают.** Патч, отклонённый из-за секрета, виден вместе с ним всем, у кого есть чтение | PLOW-CONSOLE-ATTEMPT-WORK в [FEAT-3](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-3-console/specs/plow/spec.md) |
-| **Агент чинит вслепую.** Что правки идут поверх прежних, предложено в OQ-56, но в требования не внесено. Список тестов, упавших в нашей проверке, агент не получает | PLOW-ATTEMPT, OQ-56 |
-| **Предел запусков не отличает человека от агента.** После третьего запуска каждый следующий надо разрешать, даже если человек просто уточнил задачу. Его слово должно начинать счёт заново, а жёстким остаётся предел денег | PLOW-NO-PROGRESS |
-| **Обещаем обновлять зависимости, но всегда отказываем.** Файлы зависимостей защищены | [FEAT-0, Why](../features/FEAT-0-founding-the-product-family/intent.md) против PLOW-ARCH-PROTECTED-PATHS |
-| **Замечания vizzori не доходят до агента.** Круг правок по ним намеренно оставлен за рамками FEAT-0 | FEAT-0, Scope; PLOW-REVIEW |
-| **Команда из одного человека без тестов не закончит задачу.** Проверку должен записать кто-то другой. Так решено намеренно, но последствие стоит пересмотреть | PLOW-VERIFY, OQ-54 |
+| **plow cannot take a single real task.** Checks without a model, reading tasks and the git hosting connection are postponed to features that do not exist yet. The inner part of plow can be started | [FEAT-0, Scope](../features/FEAT-0-founding-the-product-family/intent.md) |
+| **Permission does not help.** The agent lacked access, an admin granted it, but the task keeps the old config for good and hits the same wall again | PLOW-INTAKE and PLOW-WAITING in [spec.md](../features/FEAT-0-founding-the-product-family/specs/plow/spec.md), PLOW-CONFIG-APPLY in [FEAT-4](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-4-one-place-to-manage-the-platform/specs/plow/spec.md) |
+| **A protected file is a dead end.** A person must make the change, but the same check rejects their patch | PLOW-WAITING, PLOW-PROVIDE, PLOW-ARCH-PROTECTED-PATHS |
+| **One event, two rules.** Editing a protected file is both an attack and ordinary waiting | PLOW-ATTEMPT-STATES versus PLOW-VALIDATE |
+| **A secret is shown.** A patch rejected for a secret is visible, secret included, to everyone with read access | PLOW-CONSOLE-ATTEMPT-WORK in [FEAT-3](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-3-console/specs/plow/spec.md) |
+| **The agent fixes blind.** That edits go on top of the earlier ones is proposed in OQ-56 but not put into the requirements. The agent does not get the list of tests that failed in our check | PLOW-ATTEMPT, OQ-56 |
+| **The run limit does not tell a person from an agent.** After the third run each next one must be allowed, even if a person just clarified the task. A person's word should restart the count, while the money limit stays hard | PLOW-NO-PROGRESS |
+| **We promise to update dependencies but always refuse.** Dependency files are protected | [FEAT-0, Why](../features/FEAT-0-founding-the-product-family/intent.md) versus PLOW-ARCH-PROTECTED-PATHS |
+| **vizzori's findings do not reach the agent.** The round of edits for them is deliberately left out of FEAT-0 | FEAT-0, Scope; PLOW-REVIEW |
+| **A one-person team without tests will not finish a task.** Someone else must record the verification. This was decided on purpose, but the consequence is worth revisiting | PLOW-VERIFY, OQ-54 |
 
-Чинить всё сразу не надо: каждую дыру — перед тем шагом, которому она мешает. Обещание про зависимости лучше убрать сейчас.
+Not everything needs fixing at once: fix each gap before the step it blocks. The promise about dependencies is better removed now.
 
-## 8. Что решает только владелец
+## 8. What only the owner decides
 
-В скобках — что мы предлагаем, если ответа не будет.
+In parentheses is what we propose if there is no answer.
 
-1. **Кто первый:** тот, кто поручил и ушёл, или тот, кто работает вместе с агентом? *(Поручил и ушёл. Если второй, режим «вместе» нужен сразу, без числа из раздела 4.)*
-2. **Можно ли разрезать документы по пяти шагам?** Управление платформой, ваше первое пожелание, станет пятым. Ревью vizzori и бюджеты компании — ещё позже. *(Да. По пути придётся поменять два записанных решения: запрет живой ленты и правило «без ревью vizzori задача не готова». Каждое — отдельно и с вашего согласия.)*
-3. **Какой git-хостинг первый?** *(GitHub с Actions: там наши репозитории. Если первая компания живёт на GitLab, это меняет каждый шаг.)*
-4. **Какая первая команда, кроме нас, и к какому сроку?** *(До конца шага 3 — мы сами. Если потом команды нет, шаги 4 и 5 не строим. Срок можете назвать только вы.)*
-5. **Можно ли хранить работу агента 30 дней после конца задачи?** Сейчас у plow своей копии нет: работа видна, пока её хранит CI. *(Да, срок меняется в настройках. Его стоит показать юристу. Записи самого plow о том, кто что сделал, не удаляются и сейчас.)*
+1. **Who comes first:** the one who hands over a task and leaves, or the one who works alongside the agent? *(The one who hands over and leaves. If the second, "together" mode is needed at once, without the number from section 4.)*
+2. **May the documents be cut into five steps?** Managing the platform, the first requirement on the list, becomes the fifth. vizzori review and company budgets come even later. *(Yes. Along the way two recorded decisions will have to change: the ban on the live feed and the rule "a task is not done without vizzori review". Each separately, and with the owner's consent.)*
+3. **Which git hosting comes first?** *(GitHub with Actions: our repositories are there. If the first company lives on GitLab, this changes every step.)*
+4. **Which first team besides us, and by what date?** *(Until the end of step 3, we ourselves. If there is no team after that, steps 4 and 5 are not built. Only the owner can name the date.)*
+5. **May the agent's work be kept for 30 days after a task ends?** Now plow has no copy of its own: the work is visible while CI keeps it. *(Yes; the period can be changed in settings. A lawyer should see it. plow's own records of who did what are not deleted even now.)*
 
-## 9. Насколько этому верить
+## 9. How far to trust this
 
-- **Согласие пятерых — не доказательство.** Это одна и та же модель, с одной вводной и одним исследованием. Четверо проверяющих — тоже она, но с заданием искать ошибки.
-- **Все времена — оценки.** У plow ещё нет кода. Задержку можно измерить заранее (раздел 4).
-- **Исследование лучше подтверждает беды, чем лекарства.** Что предел на PR или факты от программы улучшают результат, никто толком не измерил.
-- **Роли 17 раз прочли в источниках больше, чем там есть.** Это нашла проверка. Главный случай: в 58% PR Copilot агенту [никто не писал](https://arxiv.org/abs/2610.32313) (2026-10-23), но там считали только сообщения в PR. Как часто люди хотят вмешаться во время работы, неизвестно.
-- **Чужим компаниям наш продукт пока не предлагали.** Нужна ли им установка у себя, подтверждено слабо или средне: большие строят своё, а про маленькие команды данных нет.
-- **«У нас этого нет»** значит «не нашли поиском и чтением нужных требований».
+- **The agreement of five is not proof.** It is the same model, with one brief and one study. The four checkers are the same model too, but tasked with finding mistakes.
+- **All times are estimates.** plow has no code yet. The delay can be measured in advance (section 4).
+- **The research confirms problems better than cures.** Nobody has properly measured whether a PR limit or facts from a program improve the result.
+- **17 times the roles read more into the sources than is there.** The check found this. The main case: in 58% of Copilot PRs [nobody wrote to the agent](https://arxiv.org/abs/2610.32313) (2026-10-23), but only messages in the PR were counted there. How often people want to step in during work is unknown.
+- **Our product has not been offered to other companies yet.** Whether they need a self-hosted install is weakly or moderately confirmed: large companies build their own, and there is no data on small teams.
+- **"We do not have this"** means "not found by searching and reading the relevant requirements".

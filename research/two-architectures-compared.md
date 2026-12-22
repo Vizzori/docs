@@ -1,160 +1,160 @@
-# Две архитектуры: что взять из каждой
+# Two architectures: what to take from each
 
-Дата: 2026-12-21. Это предложение, решает владелец. Другие документы не менялись.
+Date: 2026-12-21. This is a proposal; the owner decides. Other documents were not changed.
 
-**Что сравниваем:**
-- **Наша**: план [«С чего начать»](start-with-review.md).
-- **Новая**: [архитектура с чистого листа](clean-sheet-architecture.md). Её написала отдельная сессия ИИ. Она видела только [список требований](requirements-only.md).
+**What we compare:**
+- **Ours**: the plan in [Where to start](start-with-review.md).
+- **The new one**: [Clean-sheet architecture](clean-sheet-architecture.md). A separate AI session wrote it. It saw only [Requirements](requirements-only.md).
 
-**Слова.** PR это предложенное изменение кода, в GitLab он называется merge request. Хост это GitHub, GitLab или Bitbucket. CI это автоматическая сборка и тесты на хосте. Номера вроде 5.12 это пункты списка требований.
+**Terms.** A PR is a proposed code change; in GitLab it is called a merge request. A host is GitHub, GitLab or Bitbucket. CI is the automatic build and tests on the host. Numbers like 5.12 are items of the requirements list.
 
-## 1. Ответ
+## 1. The answer
 
-**Остаёмся на нашей и берём из новой пять вещей.** Менять основу не нужно.
+**We stay with ours and take five things from the new one.** The base does not need to change.
 
-Наше лучше в начале: сначала проба, потом одна команда ревью. Новая ради первого ревью строит сразу диспетчер, кассу (шлюз к модели), базу и два подключения к хостам. Для одного человека это много.
+Ours is better at the start: first a trial, then one review command. To get the first review, the new one builds at once a dispatcher, a cash desk (a gateway to the model), a database and two host connections. That is a lot for one person.
 
-Новая лучше в правилах. Берём:
-1. **Слепой проход.** Модель сначала смотрит код, не видя описания PR. Описание может обмануть.
-2. **Отметку «изменили проверку».** Программа, а не модель, пишет: «изменены тесты, настройки CI или правила ревью».
-3. **Правила про людей.** «Стоп» работает всегда. Работа ушедшего человека встаёт на паузу. Расписание встаёт, если три результата подряд никто не посмотрел.
-4. **Страницу и вход через Keycloak раньше.** Не девятым куском, а когда появится второй человек или свой агент.
-5. **Второй способ запускать ревью.** Программа сама раз в минуту спрашивает хост, что ещё не проверено. Это запасной путь, раздел 4.
+The new one is better in its rules. We take:
+1. **The blind pass.** The model first looks at the code without seeing the PR description. The description can deceive.
+2. **The "checks changed" mark.** A program, not the model, writes: "tests, CI settings or review rules were changed".
+3. **Rules about people.** "Stop" always works. The work of a person who left is paused. A schedule pauses if nobody looked at 3 results in a row.
+4. **The page and Keycloak sign-in earlier.** Not as the ninth piece, but when a second person or our own agent appears.
+5. **A second way to start review.** A program asks the host once a minute what is not yet checked. This is the fallback, section 4.
 
-Первый шаг не меняется. Он один в обеих: посмотреть готовым ревью несколько своих PR.
+The first step does not change. It is the same in both: run a ready-made review over several of our own PRs.
 
-## 2. Где обе сошлись
+## 2. Where both agree
 
-Новая сессия не знала о нашей, но пришла к тому же. Значит, эти места, скорее всего, следуют из самих требований. Но писали обе ИИ, поэтому это довод, а не доказательство.
+The new session did not know about ours, but it reached the same points. So these points most likely follow from the requirements themselves. But AI wrote both, so this is an argument, not proof.
 
-- Модель только предлагает. Наружу пишет обычная программа, и «одобрить» и «слить» она не умеет.
-- Ключей нет там, где выполняется чужой код.
-- Машина агента одноразовая, а снимки работы лежат вне её.
-- Ожидание человека это запись, а не включённая программа.
-- Порядок: ревью, потом вопрос человеку, потом агент.
-- Вход через Keycloak, а LDAP и FreeIPA подключаются к нему.
-- Хост любой. Первым GitHub, сразу за ним GitLab.
+- The model only proposes. An ordinary program writes outward, and it cannot "approve" or "merge".
+- There are no keys where untrusted code runs.
+- The agent machine is disposable, and snapshots of the work live outside it.
+- Waiting for a person is a record, not a running program.
+- The order: review, then a question to a person, then the agent.
+- Sign-in through Keycloak, with LDAP and FreeIPA connected to it.
+- Any host. GitHub first, GitLab right after it.
 
-## 3. Где разошлись
+## 3. Where they differ
 
-| Вопрос | Наша | Новая | Что беру |
+| Question | Ours | New | What we take |
 |---|---|---|---|
-| Что строим первым | Команду на компьютере | Диспетчер, кассу, базу, два хоста, закрытый контейнер | **Наше** |
-| Когда решаем, нужно ли своё ревью | До большой стройки | После неё | **Наше** |
-| Кто запускает ревью | CI репозитория | Свой сервер, раз в минуту опрашивает хост | **Наше**, опрос запасным |
-| Обман через описание PR | Ограничен только вред | Первый проход описания не видит, второй не может убрать найденное | **Новое** |
-| PR ослабляет проверку самого себя | Ловим только у своего агента | Отмечаем в любом PR | **Новое** |
-| Чем кончается спор | Одна перепроверка, дальше для мелочей не сказано | Два круга, потом «автор не согласен» | **Смесь**, раздел 5 |
-| Чей ответ считается | Комментарий на хосте | Только ответ на странице после входа | **Оба по очереди**, раздел 5 |
-| «Стоп» для задачи «не прерывать» | Обычного нет, есть аварийный | Работает всегда | **Новое**. У нас ошибка: 5.12 требует «стоп» всегда |
-| Человек ушёл из компании | Не сказано ничего | Пауза, снимок, вопрос команде «кто подхватит» | **Новое** |
-| Когда расписание встаёт на паузу | После трёх сбоев | После трёх непросмотренных результатов | **Оба** |
-| Как код агента попадает на хост | Бот отправляет сам, если CI на его ветках без секретов | По умолчанию человек жмёт «Отправить» | **Наше**, кнопка там, где секреты не закрыть |
-| Готовый агент | Десять задач до своей стройки, ночной отчёт | Сравнение на десяти задачах, расписания последними | **Наше** |
-| Где сидит агент | Не решено: в машине или снаружи | В одной песочнице с чужим кодом | **Решит опыт** в куске 7 |
-| Предел денег | Сначала у поставщика модели | Своя касса с первого куска | **Наше**, касса к куску 7 |
-| На чём писать | Движок уже есть на Rust | TypeScript | **Наше**: сессия не знала, что код есть |
+| What we build first | A command on the computer | A dispatcher, a cash desk, a database, two hosts, a locked-down container | **Ours** |
+| When we decide whether we need our own review | Before the big build | After it | **Ours** |
+| Who starts review | The repository's CI | Our own server, polling the host once a minute | **Ours**, polling as the fallback |
+| Deception through the PR description | Only the harm is limited | The first pass does not see the description; the second cannot remove what was found | **New** |
+| A PR weakens the checks on itself | Caught only for our own agent | Marked in any PR | **New** |
+| How an argument ends | One verification; beyond that, nothing is said for minor findings | Two rounds, then "author disagrees" | **Mix**, section 5 |
+| Whose answer counts | A comment on the host | Only an answer on the page after sign-in | **Both, in turn**, section 5 |
+| "Stop" for a "do not interrupt" task | No ordinary one, only an emergency one | Always works | **New**. Ours has a bug: 5.12 requires "stop" always |
+| A person left the company | Nothing is said | Pause, snapshot, a question to the team: "who takes over" | **New** |
+| When a schedule pauses | After 3 failures | After 3 unreviewed results | **Both** |
+| How agent code reaches the host | The bot pushes by itself if CI on its branches has no secrets | By default a person clicks "Send" | **Ours**, with the button where secrets cannot be shut off |
+| A ready-made agent | 10 tasks before our own build, a nightly report | Comparison on 10 tasks, schedules last | **Ours** |
+| Where the agent sits | Not decided: in the machine or outside it | In one sandbox with untrusted code | **An experiment decides** in piece 7 |
+| Money limit | First at the model provider | Our own cash desk from the first piece | **Ours**, the cash desk by piece 7 |
+| What to write it in | The engine already exists in Rust | TypeScript | **Ours**: the session did not know the code exists |
 
-**Что в новой сломано.** Проверяющий нашёл 12 слабых мест, семь из них нарушают обязательное. Главные:
-- пока человек не нажал «Отправить», нет ни PR, ни сборки. Это спорит с «поручил и ушёл» и с ночными задачами;
-- работу «не прерывать» система сама ставит на паузу;
-- в первом куске ложное замечание о безопасности нечем закрыть;
-- расписания стоят после куска, который нельзя начать без чужой команды;
-- взломанная страница может подменить решение человека.
+**What is broken in the new one.** A checker found 12 weak spots, 7 of which break mandatory requirements. The main ones:
+- until a person clicks "Send", there is neither a PR nor a build. This conflicts with "hand over and leave" and with nightly tasks;
+- the system pauses "do not interrupt" work by itself;
+- in the first piece, a false security finding cannot be closed;
+- schedules come after a piece that cannot start without an outside team;
+- a hacked page can swap a person's decision.
 
-## 4. Кто запускает ревью: CI или опрос
+## 4. Who starts review: CI or polling
 
-Здесь два независимых судьи разошлись. Один смотрел глазами строителя и выбрал CI. Другой смотрел на безопасность и выбрал сервер: обычный секрет CI прочтёт любой, кто пишет в репозиторий.
+Two independent judges disagreed here. One looked at it as a builder and chose CI. The other looked at security and chose a server: an ordinary CI secret can be read by anyone who writes to the repository.
 
-Я придумал середину, маленькую программу с опросом вместо CI. Проверка показала, что **начинать с неё не стоит**:
-- работы больше, а не меньше. Очередь, повторы, журнал и раздельные машины в CI уже есть, а тут их надо писать;
-- компьютер уснул, и на PR нет никакого знака. Это похоже на «всё чисто», а 3.5 такое запрещает;
-- на рабочем компьютере ваши агенты могут достать из неё все ключи сразу: модели и хостов. Контейнер от них не спасает.
+I came up with a middle way: a small program that polls instead of CI. The check showed that **it is not worth starting with it**:
+- it is more work, not less. CI already has a queue, retries, a log and separate machines; here they would have to be written;
+- if the computer goes to sleep, the PR shows no sign at all. That looks like "all clean", and 3.5 forbids it;
+- on a work computer, the agents running there can get every key from it at once: the model key and the host keys. A container does not protect against them.
 
-**У CI те же две беды, только меньше.** Их надо закрыть в куске 2:
-- на GitHub обычный запуск молчит при конфликте слияния. Поэтому добавляем задание раз в час: оно ищет открытые PR без итога и ставит красный значок;
-- агент, который пишет в репозиторий, может достать ключ модели. Сначала ставим на ключ малый предел денег. До кусков 4 и 6 убираем ключ из CI: поставщик выдаёт короткий доступ, и только запуску с основной ветки.
+**CI has the same two problems, only smaller.** They must be closed in piece 2:
+- on GitHub, an ordinary run stays silent on a merge conflict. So we add an hourly job: it finds open PRs with no result and sets a red badge;
+- an agent that writes to the repository can get the model key. First we put a small money limit on the key. Before pieces 4 and 6 we remove the key from CI: the provider issues short-lived access, and only to runs from the main branch.
 
-**Поэтому так.** Строим одну команду: «проверь этот PR и обнови одно сообщение». Кто её запускает, можно сменить. В куске 2 это CI.
+**So this is the plan.** We build one command: "check this PR and update one message". What starts it can be changed. In piece 2 it is CI.
 
-**Опрос берём, когда верно и то, и другое:**
-- есть отдельный компьютер или сервер, который всегда включён и где не работают агенты;
-- CI не подходит. Например, в репозиторий пишут другие люди, а ключ не спрятать. Или CI не видит ответов людей.
+**We take polling when both are true:**
+- there is a separate computer or server that is always on and where no agents run;
+- CI does not fit. For example, other people write to the repository and the key cannot be hidden. Or CI does not see people's answers.
 
-С GitLab компании пока неизвестно. Сначала узнаём, можно ли запускать ревью в его CI и спрятать там ключ. Нельзя, тогда опрос. Если этот GitLab закрыт снаружи, программе нужен свой компьютер внутри сети компании.
+For a company's GitLab this is not known yet. First we find out whether review can run in its CI and whether the key can be hidden there. If not, polling. If that GitLab is closed to the outside, the program needs its own computer inside the company's network.
 
-**Чтобы замена прошла легко, в команде сразу нужны:**
-- повторный запуск обновляет своё сообщение, а не пишет второе;
-- в строке «идёт» стоит срок: «начато в 14:02, нет итога к 14:30, значит не состоялось»;
-- сорванное ревью повторяется не больше двух раз, потом красный значок с причиной. Серый «нейтрально» GitHub считает пройденной проверкой;
-- PR из чужих копий репозитория пропускаем и пишем об этом.
+**For the switch to go smoothly, the command needs these from the start:**
+- a repeated run updates its own message instead of writing a second one;
+- the "running" line has a deadline: "started at 14:02, no result by 14:30, so it did not happen";
+- a failed review is retried at most twice, then a red badge with the reason. GitHub counts a gray "neutral" as a passed check;
+- PRs from forks of the repository are skipped, and we say so.
 
-**Общая беда обоих способов.** Токен для комментариев часто может больше, чем нужно. На GitHub с ним, судя по [таблице прав](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens), можно и отправить одобрение. На GitLab обычный токен с записью [даёт доступ ко всему API](https://docs.gitlab.com/security/tokens/access_token_scopes/). Запрет держит наш код, поэтому основную ветку защищаем до подключения. На GitHub в закрытом репозитории это [платный тариф](https://docs.github.com/en/get-started/learning-about-github/githubs-plans). Без защиты ветки и ключ из CI надёжно не убрать.
+**A problem both ways share.** The token for comments can often do more than needed. On GitHub, judging by the [permissions table](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens), it can also submit an approval. On GitLab, an ordinary token with write access [gives access to the whole API](https://docs.gitlab.com/security/tokens/access_token_scopes/). Our code holds the ban, so we protect the main branch before connecting. On GitHub, for a private repository that needs a [paid plan](https://docs.github.com/en/get-started/learning-about-github/githubs-plans). Without branch protection, the key cannot be reliably removed from CI either.
 
-## 5. Правила, которые меняются
+## 5. Rules that change
 
-**Слепой проход.** В [одном исследовании](https://arxiv.org/abs/2603.18740) нападавший подправлял описание PR, пока ИИ не сдавался. Уязвимость пропустили 32 раза из 33. Простые подделки по шаблону не сработали. Поэтому первый запрос идёт без описания, сообщений коммитов и комментариев из PR. Второй уже с ними и с требованиями. Он может добавить замечание или пометить «объяснено в описании, проверьте», но не убрать. Обман это уменьшает, но не исключает.
+**The blind pass.** In [one study](https://arxiv.org/abs/2603.18740), an attacker tweaked the PR description until the AI gave in. The vulnerability was missed 32 times out of 33. Simple template forgeries did not work. So the first request goes without the description, the commit messages and the PR comments. The second goes with them and with the requirements. It can add a finding or mark one "explained in the description, check it", but it cannot remove one. This reduces deception but does not rule it out.
 
-**Спор.** Одна перепроверка, как уже записано в требованиях vizzori. Дальше:
-- обычное замечание закрывается как «автор не согласен» и не возвращается;
-- замечание о безопасности, потере данных или поломке работающего закрывает проверенное исправление или названный человек с причиной. Пока вы один, этот человек вы, и в PR так и написано.
+**The argument.** One verification, as already written in the vizzori requirements. After that:
+- an ordinary finding is closed as "author disagrees" and does not come back;
+- a finding about security, data loss or breaking what works is closed by a verified fix or by a named person with a reason. While there is one person, it is that person, and the PR says so.
 
-**Чей ответ считается.** На GitHub любой, кто пишет в репозиторий, [может править чужие комментарии в PR](https://docs.github.com/en/communities/moderating-comments-and-conversations/managing-disruptive-comments). А ваш агент может писать от вашего имени.
-- До страницы: ответ в PR, правленые комментарии не принимаем. Агентам нужна своя учётная запись, завести её до куска 2.
-- Со страницей: важное решают только там. Это закрыть замечание о безопасности, разрешить правку проверок, отправить код агента. Каждое такое решение подтверждают пальцем, лицом или PIN: агент может нажать кнопку в открытом браузере.
+**Whose answer counts.** On GitHub, anyone who writes to the repository [can edit other people's comments in a PR](https://docs.github.com/en/communities/moderating-comments-and-conversations/managing-disruptive-comments). And a person's own agent can write in that person's name.
+- Before the page: an answer in the PR counts; edited comments are not accepted. Agents need an account of their own; create it before piece 2.
+- With the page: important things are decided only there. That means closing a security finding, allowing edits to checks, and sending agent code. Each such decision is confirmed with a fingerprint, a face or a PIN: an agent can click a button in an open browser.
 
-**«Не посмотрели».** Посмотрел значит: человек нажал «посмотрел», ответил, слил или закрыл. Простое открытие не записываем, так просит 8.3.
+**"Not looked at".** Looked at means: a person clicked "looked", answered, merged or closed. Merely opening is not recorded, as 8.3 asks.
 
-## 6. Порядок кусков
+## 6. Order of pieces
 
-Номера прежние.
+The numbers are as before.
 
-| № | Кусок | Что меняется |
+| # | Piece | What changes |
 |---|---|---|
-| 1 | Проба и своя команда | Сравнение прежнее. Слепой проход проверить отдельно: пять изменений с известной ошибкой и поддельным описанием |
-| 2 | Ревью в PR | Запускает CI, как и было. Добавить отметку «изменили проверку», срок в строке «идёт», красный значок, обход раз в час. Слепой проход, если выбрали своё ревью |
-| 3 | Ревью держит разговор | Чем кончается спор |
-| 4 | Вопрос человеку | Сначала вопрос в PR. Сразу за ним страница: вход через Keycloak, «ждёт вас», ответы. Кусок стал большим |
-| 5 | Вторая команда | Команда держит свой ключ у себя, у нас его нет |
-| 6 | Готовый агент | Пауза после трёх непросмотренных результатов. Что делать с расписанием ушедшего |
-| 7 | Свой агент | Снимок раз в пять минут. Работу ожившей старой машины не берём. «Стоп» всегда |
-| 8 | PR без ваших рук | Сами отправляем, только если CI на ветке агента без секретов |
-| 9 | Одно место | Управление: настройки меняют на странице, они действуют сразу, видно кто, правку можно вернуть. Там же работа агентов над фичей. Если страницы и входа ещё нет, начинаем с них |
+| 1 | Trial and our own command | The comparison is as before. Test the blind pass separately: 5 changes with a known bug and a forged description |
+| 2 | Review in the PR | CI starts it, as before. Add the "checks changed" mark, a deadline in the "running" line, the red badge, the hourly sweep. The blind pass, if our own review was chosen |
+| 3 | Review holds a conversation | How an argument ends |
+| 4 | Question to a person | First a question in the PR. Right after it, the page: Keycloak sign-in, "waiting for you", answers. The piece got big |
+| 5 | Second team | The team keeps its key with itself; we do not have it |
+| 6 | Ready-made agent | A pause after 3 unreviewed results. What to do with the schedule of someone who left |
+| 7 | Our own agent | A snapshot every 5 minutes. Work from an old machine that came back to life is not accepted. "Stop" always |
+| 8 | PRs without manual work | We push by ourselves only if CI on the agent branch has no secrets |
+| 9 | One place | Management: settings are changed on the page, take effect at once, it is visible who changed them, and a change can be reverted. Agents' work on a feature is there too. If the page and sign-in do not exist yet, start with them |
 
-**Когда будет страница.** Кусок 4 ждёт второго живого человека. Пока вы один, ни страницы, ни Keycloak не будет до куска 7. Там они нужны и вам, чтобы написать агенту с телефона. Если и кусок 7 не понадобится, они остаются в куске 9. Раньше строить не советую: вам пришлось бы содержать базу, вход и сервер ради одного себя.
+**When the page arrives.** Piece 4 waits for a second live person. While there is one person, there is no page and no Keycloak until piece 7. They are needed there as well, to write to an agent from a phone. If piece 7 is not needed either, they stay in piece 9. Building them earlier is not advised: one person would have to run a database, sign-in and a server just for themselves.
 
-**Если проба выберет готовое ревью.** Это вероятно: при ничьей берём его. Тогда слепой проход не в наших руках. Пробуем не давать готовому описание PR. Не выходит, так и пишем: защиты от обмана описанием нет. Готовый ревьюер часто сам умеет выполнять команды. Поэтому запускаем его отдельно, без токенов хоста и без настроек из кода PR.
+**If the trial picks the ready-made review.** This is likely: on a tie we take it. Then the blind pass is not in our hands. We try not to give the ready-made one the PR description. If that does not work, we say so: there is no protection against deception through the description. A ready-made reviewer can often run commands by itself. So we run it separately, without host tokens and without settings from the PR's code.
 
-Остальные развилки прежние: после куска 1, перед куском 5 и после куска 6.
+The other forks are as before: after piece 1, before piece 5 and after piece 6.
 
-## 7. Что это значит для нашего кода
+## 7. What this means for our code
 
-Посчитано по коду и спискам тестов. Сам код не запускали.
+Counted from the code and the test lists. The code itself was not run.
 
-- **vizzori пригодится, а сколько, решит проба.** Перепроверка замечаний готова почти в том виде, какой просит новая архитектура. Поиск ошибок берём, только если он выиграет сравнение. До пробы нужны четыре правки: другой способ получать ответ модели (нынешний Claude Opus 5.5 отклоняет), прямое подключение к модели, команда вместо службы, сборка под Windows. Остальные идут в кусках 2 и 3.
-- **sluice рано, но не зря.** Новая сессия сама придумала такую же часть, кассу. Идея верная, срок нет. Сейчас sluice на любой запрос к модели отвечает «не сделано». Он понадобится своему агенту или нескольким командам на одном ключе. Тогда сначала посмотреть готовые.
-- **plow почти пуст.** Ядро это заглушка. Пригодятся описание подключения к хосту и часть тестов. Новая архитектура устроена иначе, и это ещё один довод менять порядок работы plow.
-- **loam не обязателен.** Новой архитектуре он не понадобился.
+- **vizzori will be useful; how much, the trial decides.** The verification of findings is ready almost in the form the new architecture asks for. Bug finding is taken only if it wins the comparison. Before the trial, four changes are needed: another way to get the model's answer (the current Claude Opus 5.5 rejects the present one), a direct connection to the model, a command instead of a service, and a Windows build. The rest go in pieces 2 and 3.
+- **sluice is early, but not in vain.** The new session came up with the same part by itself, the cash desk. The idea is right; the timing is not. Right now sluice answers "not implemented" to any model request. It will be needed for our own agent or for several teams on one key. At that point, look at ready-made ones first.
+- **plow is almost empty.** The core is a stub. The host connection description and some of the tests will be useful. The new architecture is built differently, and that is one more argument to change the order of work on plow.
+- **loam is not required.** The new architecture did not need it.
 
-## 8. Что ещё решить или проверить
+## 8. What else to decide or check
 
-| Вопрос | К какому куску |
+| Question | For which piece |
 |---|---|
-| Полезны ли замечания vizzori на настоящей модели | 1 |
-| Можно ли отправлять код компании поставщику модели | 1, если он есть в пробе, иначе 2 |
-| Закрыты ли ваши репозитории на GitHub и какой там тариф | 2 |
-| Какой в компании GitLab и можно ли спрятать ключ в его CI | 2 |
-| Где лежат требования компании. Если в Jira, нужно отдельное подключение | 2 |
-| Как узнать, что запись на хосте и запись в компании это один человек | 4, до страницы |
-| Как страница открывается с телефона: через VPN или из интернета | 4 |
-| Где лежат настройки: файл в основной ветке или база страницы | 4 |
-| Как закрыть секреты CI от веток агента на каждом хосте | 6 |
-| Соберутся ли ваши проекты в одноразовой машине | 7 |
+| Whether vizzori's findings are useful on a real model | 1 |
+| Whether the company's code may be sent to the model provider | 1, if the provider is in the trial, otherwise 2 |
+| Whether the GitHub repositories are private, and which plan they are on | 2 |
+| Which GitLab the company runs, and whether a key can be hidden in its CI | 2 |
+| Where the company's requirements live. If in Jira, a separate connection is needed | 2 |
+| How to tell that a host account and a company account are the same person | 4, before the page |
+| How the page opens from a phone: through a VPN or from the internet | 4 |
+| Where settings live: a file in the main branch or the page's database | 4 |
+| How to shut CI secrets off from agent branches on each host | 6 |
+| Whether the projects build in a disposable machine | 7 |
 
-## 9. Как проверяли
+## 9. How it was checked
 
-- Двое судили обе архитектуры, им не сказали, какая наша. Один глазами строителя, другой глазами безопасника. Оба выбрали смесь.
-- Один искал, где ломается новая. Один сравнил её с нашим кодом. Трое сверили факты с официальными страницами.
-- Ещё трое проверили первую версию этого текста. Они и сломали опрос вместо CI. После этого текст переписан, и ещё один проверил его заново. Он нашёл шесть мест, они исправлены, сами исправления не перепроверяли.
+- Two judges assessed both architectures without being told which one was ours. One looked as a builder, the other as a security engineer. Both chose a mix.
+- One checker looked for where the new one breaks. One compared it with our code. Three checked facts against official pages.
+- Three more checked the first version of this text. They are the ones who broke polling instead of CI. After that the text was rewritten, and one more checker reviewed it again. It found six places; they are fixed, and the fixes themselves were not rechecked.
 
-**Чему верить с осторожностью.** Ничего не запускали, ни у нас, ни на хостах. Все проверяющие тоже ИИ. Наш план написан как исправление старого, поэтому угадать его судьи могли. Что работы в CI меньше, посчитано по документам, а не замерено.
+**What to trust with care.** Nothing was run, neither here nor on the hosts. All the checkers are AI too. Our plan was written as a fix of the old one, so the judges could have guessed which one it was. That CI means less work was counted from documents, not measured.

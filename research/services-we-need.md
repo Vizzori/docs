@@ -1,82 +1,82 @@
-# Какие сервисы нам нужны
+# Services we need
 
-Дата: 2026-12-21. Это предложение, решает владелец. Из наших сервисов ничего не удалено. Старый репозиторий Vizzori удалён 2026-12-21, чтобы освободить имя, а plumb переименован в vizzori. plow 2026-12-21 переведён в архив. sluice в тот же день туда перевели и вернули. В прежний план добавлена одна строка со ссылкой сюда. Поправлено 2026-12-22: проба прошла, ревью теперь набор ревьюеров ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [«Ревьюеры»](reviewers.md)).
+Date: 2026-12-21. This is a proposal; the owner decides. None of our services has been deleted. The old Vizzori repository was deleted on 2026-12-21 to free the name, and plumb was renamed to vizzori. plow was archived on 2026-12-21. sluice was archived and brought back the same day. One line linking here was added to the earlier plan. Amended 2026-12-22: the trial passed, and review is now a set of reviewers ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [Reviewers](reviewers.md)).
 
-**Вопрос.** Что из задуманного нужно на самом деле, если удалять можно всё, кроме loam. Учтены [требования](requirements-only.md), [наш план](start-with-review.md) и [сравнение двух архитектур](two-architectures-compared.md).
+**Question.** What of the planned work is really needed, if everything except loam may be deleted. This takes into account the [requirements](requirements-only.md), [our plan](start-with-review.md) and the [comparison of two architectures](two-architectures-compared.md).
 
-**Что изменилось в тот же день.** Владелец решил: готовые платформы не подходят, агентов запускаем сами. Свой запуск теперь основной путь, подробно в [«Свой запуск агентов»](own-agents.md).
+**What changed the same day.** Decided: ready-made platforms do not fit, and we run agents ourselves. Running our own agents is now the main path; details in [Running our own agents](own-agents.md).
 
-**Слова:**
-- **PR**: предложенное изменение кода, в GitLab это merge request. **Хост**: GitHub, GitLab или Bitbucket. **CI**: автоматическая сборка и тесты на хосте.
-- **Программа ревью**: наша, её запускает CI, она отработала и закрылась. **Ревьюер**: одна проверка внутри программы ревью, со своим заданием, инструментом, моделью, пределами и режимом, например «ошибки» или «имена». Ревьюер **в тени** работает и записывает итог, но в PR ничего не пишет. **Обход**: её запуск раз в час, он ищет PR без итога. **Служба**: программа, которая включена всегда, и за ней надо следить.
-- **Машина агента**: закрытый одноразовый компьютер внутри сервера, там работает агент. **Исполнитель**: программа, которая создаёт и удаляет такие машины. **Шлюз**: программа между агентом и моделью, она прячет ключ и считает деньги.
-- **API**: способ управлять программой из другой программы. **ADR**: записанное решение. **FEAT**: папка с описанием одной большой задачи. **Кусок**: номер из прежнего плана.
+**Terms:**
+- **PR**: a proposed code change; in GitLab it is a merge request. **Host**: GitHub, GitLab or Bitbucket. **CI**: automated builds and tests on the host.
+- **Review program**: ours; CI starts it, it does its work and exits. **Reviewer**: one check inside the review program, with its own task, tool, model, limits and mode, for example "bugs" or "naming". A reviewer **in shadow mode** runs and records its result but writes nothing in the PR. **Sweep**: a run of the review program once an hour that looks for PRs without a result. **Service**: a program that is always on and needs watching.
+- **Agent machine**: an isolated, disposable computer inside a server, where the agent works. **Runner**: the program that creates and deletes such machines. **Gateway**: the program between the agent and the model; it hides the key and counts money.
+- **API**: a way to control a program from another program. **ADR**: a recorded decision. **FEAT**: a folder that describes one large task. **Piece**: a number from the earlier plan.
 
-## 1. Ответ
+## 1. Answer
 
-**Сейчас не нужна ни одна служба.** Хватит одной своей программы ревью с несколькими ревьюерами, она же задаёт вопросы людям.
+**No service is needed now.** One review program of our own, with several reviewers, is enough. It also asks people questions.
 
-**Позже пишем ещё четыре свои программы:**
-- **шлюз** и **исполнитель**, чтобы запускать агентов;
-- **закрытая часть**, она держит ключ от GitHub или GitLab, проверяет людей и правки, отправляет код;
-- **страница**, одно место для всего.
+**Later we write four more programs of our own:**
+- **the gateway** and **the runner**, to run agents;
+- **the closed part**, which holds the GitHub or GitLab key, checks people and changes, and pushes code;
+- **the page**, one place for everything.
 
-Рядом три готовые: база Postgres, вход Keycloak и Incus, он создаёт машины для агентов. Следить надо за семью. Есть Keycloak в компании, значит за шестью. Понадобится свой склад пакетов, будет на одну больше.
+Beside them, three ready-made ones: the Postgres database, Keycloak for sign-in, and Incus, which creates machines for agents. That makes seven to watch. If the company already has Keycloak, six. If we need our own package store, one more.
 
-**sluice вернули из архива 2026-12-21:** шлюз это он. **plow остаётся в архиве:** машину он создавать не умеет, а его требования лежат здесь. vizzori остаётся нашим продуктом, но внутри почти весь новый. loam не трогаем.
+**sluice came back from the archive on 2026-12-21:** it is the gateway. **plow stays in the archive:** it cannot create a machine, and its requirements live here. vizzori stays our product, but inside it is almost all new. loam is not touched.
 
-Готовыми берём того, кто ищет ошибки, и саму программу агента. Чем и на какой модели проверять, задаётся для каждого ревьюера отдельно. Свои у нас запуск, защита и деньги.
+We take ready-made the one that looks for bugs, and the agent program itself. What checks with which model is set for each reviewer separately. Running, protection and money are ours.
 
-**Цена.** Пока нет страницы, нет четырёх вещей, которые вы просили: входа через Keycloak, одного места, списка работ агентов над фичей и настроек, которые действуют сразу.
+**The cost.** Until there is a page, four requested things are missing: sign-in through Keycloak, one place, a list of agents' work on a feature, and settings that take effect at once.
 
-**Первый шаг, без кода.** Запустите `/code-review` в Claude Code на своих PR, от 5 до 10, и отметьте, что стоило исправить. Если полезного меньше трети, программу ревью не строим и выбираем план заново. Сделано 2026-12-21, без отметок: 2026-12-22 вы прочли замечания и решили, что ревьюер нужен. Правило трети выполнено при любом счёте: потом исправили 38%, верных 68%. Числа в [заметках](README.md).
+**First step, no code.** Run `/code-review` in Claude Code on 5 to 10 existing PRs and mark what was worth fixing. If less than a third is useful, we do not build the review program and choose the plan again. Done 2026-12-21, without marks. Decided 2026-12-22: a reviewer is needed. The one-third rule holds under any count: later 38% were fixed, and 68% were correct. The numbers are in [Notes](README.md).
 
-## 2. Что остаётся и что уходит
+## 2. What stays and what goes
 
-| Что | Решение | Почему | Что вместо |
+| What | Decision | Why | What instead |
 |---|---|---|---|
-| **loam** | Остаётся | Так решили вы | |
-| **docs**, этот репозиторий | Остаётся, но худеет | Из 178 требований уходят 66: все из FEAT-2, 3, 4 и 16 требований plow. Из 61 требования vizzori пригодятся около 16 | Потом можно переехать в репозиторий vizzori: loam свои документы держит у себя |
-| **vizzori**, имя и репозиторий | Остаётся | Это наш продукт: ревью, вопрос человеку, страница | |
-| **vizzori**, старый код поиска ошибок | Предлагаю заморозить и удалить после пробы, решаете вы (раздел 10, вопрос 2). Проба прошла 2026-12-21 | С настоящей моделью его не запускали, до первого запуска ещё от 1000 до 1200 строк с тестами. Это оценка. Готовое проверили 2026-12-21 | Ревьюер ошибок: Claude Code с нашим заданием, его запускает программа ревью. Второй вариант: простой запрос к модели |
-| **vizzori**, остальной старый код: служба, базы, обучение, хранение правил, старый путь к модели | Предлагаю убрать после пробы, решаете вы (раздел 10, вопрос 2). Проба прошла 2026-12-21 | Это 61% кода. Программе, которая отработала и закрылась, они не нужны | |
-| **sluice** | Остаётся, вернули из архива | Это наш шлюз. Половина готова, но запрос к модели пока не проходит | Для ревью хватает предела у поставщика модели, по одному на каждый ключ ревью |
-| **plow** | Остаётся в архиве | Ядро это заглушка в 116 строк, машину оно создавать не умеет. Тесты проверяют порядок работы, который нам не подходит | Новый исполнитель. Из 47 требований plow 23 берём, почти все с правками |
-| **Дерево бюджетов** (FEAT-2) | Убрали 2026-12-21 | Ни одно обязательное требование его не просит | Предел на команду в месяц |
-| **Консоль** (FEAT-3, FEAT-4) | Убрали 2026-12-21 в нынешнем виде | Она управляет plow, а его не будет | Одна наша страница |
+| **loam** | Stays | Decided | |
+| **docs**, this repository | Stays, but slims down | Of 178 requirements, 66 go: all of FEAT-2, 3 and 4, and 16 plow requirements. Of 61 vizzori requirements, about 16 will be useful | Later it can move into the vizzori repository: loam keeps its own documents in its own repository |
+| **vizzori**, the name and the repository | Stays | It is our product: review, the question to a person, the page | |
+| **vizzori**, the old bug-finding code | Proposed: freeze it and delete it after the trial; the owner decides (section 10, question 2). The trial passed 2026-12-21 | It was never run with a real model; 1000 to 1200 more lines with tests are needed before the first run. This is an estimate. The ready-made one was checked 2026-12-21 | The bugs reviewer: Claude Code with our task text, started by the review program. The second option: a plain request to the model |
+| **vizzori**, the rest of the old code: the service, databases, learning, rule storage, the old path to the model | Proposed: remove it after the trial; the owner decides (section 10, question 2). The trial passed 2026-12-21 | It is 61% of the code. A program that does its work and exits does not need it | |
+| **sluice** | Stays, back from the archive | It is our gateway. Half is ready, but no request reaches the model yet | For review, the model provider's limit is enough, one per review key |
+| **plow** | Stays in the archive | Its core is a 116-line stub that cannot create a machine. Its tests check a work order that does not suit us | A new runner. Of 47 plow requirements we take 23, almost all with changes |
+| **Tree of budgets** (FEAT-2) | Removed 2026-12-21 | No mandatory requirement asks for it | A limit per team per month |
+| **Console** (FEAT-3, FEAT-4) | Removed 2026-12-21 in its current form | It controls plow, and plow will not exist | One page of our own |
 
-Новых своих репозиториев не нужно: всё новое ложится папками в vizzori. Исключение решено 2026-12-22: у страницы свой репозиторий ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Подробно, вместе с именами, в [«Какие проекты нужны и какие имена»](projects-and-names.md).
+We need no new repositories of our own: everything new goes into vizzori as folders. One exception was decided on 2026-12-22: the page has its own repository ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Details, with names, are in [Projects and names](projects-and-names.md).
 
-На старой схеме 35 частей: 26 программных и 9 хранилищ. Если считать так же, на новой своих девять: собрать, подумать, написать, страница, закрытая часть, шлюз, исполнитель, база и папка снимков.
+The old diagram has 35 parts: 26 programs and 9 stores. Counted the same way, the new one has 9 of our own: Collect, Think, Publish, the page, the closed part, the gateway, the runner, the database and the snapshot folder.
 
-## 3. Схема
+## 3. Diagram
 
-Крупная картинка с переключателем этапов лежит [на странице](https://claude.ai/artifact/Qa7MbvY88wV2WRiSWXNAPp), она видна только вам.
+A larger diagram with a stage switch is on [a separate page](https://claude.ai/artifact/Qa7MbvY88wV2WRiSWXNAPp).
 
 ```mermaid
 flowchart LR
-  people(["Люди"])
-  host["Хост кода<br/>GitHub, GitLab, Bitbucket"]
-  subgraph ci["Программа ревью, три задания в CI"]
-    collect["Собрать<br/>ключ только для чтения"]
-    think["Подумать<br/>ревьюеры: ошибки, имена<br/>ключ модели"]
-    publish["Написать<br/>ключ для комментариев"]
+  people(["People"])
+  host["Code host<br/>GitHub, GitLab, Bitbucket"]
+  subgraph ci["Review program, three CI jobs"]
+    collect["Collect<br/>read-only key"]
+    think["Think<br/>reviewers: bugs, naming<br/>model key"]
+    publish["Publish<br/>key for comments"]
   end
-  sweep["Обход раз в час, до этапа 4<br/>PR без итога, напоминания"]
-  req["Требования команды<br/>файлы, задача или ничего"]
-  gloss["Словарь команды<br/>любой markdown"]
-  model["Поставщики моделей<br/>держат внешний предел"]
-  subgraph srv["Наш сервер, ключи для агентов здесь"]
-    page["Страница, этап 4<br/>ключей нет"]
-    kc["Keycloak, этап 4"]
-    closed["Закрытая часть, этап 3<br/>ключ хоста"]
-    db[("Postgres, этап 3")]
-    gate["Шлюз sluice, этап 3<br/>ключ модели"]
-    packs["Склад пакетов, этап 5<br/>пароли закрытых складов"]
+  sweep["Hourly sweep, until stage 4<br/>PRs without a result, reminders"]
+  req["Team requirements<br/>files, a ticket or nothing"]
+  gloss["Team glossary<br/>any markdown"]
+  model["Model providers<br/>hold the outer limit"]
+  subgraph srv["Our server, the keys for agents live here"]
+    page["Page, stage 4<br/>no keys"]
+    kc["Keycloak, stage 4"]
+    closed["Closed part, stage 3<br/>host key"]
+    db[("Postgres, stage 3")]
+    gate["sluice gateway, stage 3<br/>model key"]
+    packs["Package store, stage 5<br/>passwords to private stores"]
   end
-  subgraph work["Сервер для агентов, здесь Incus. Этих ключей нет"]
-    runner["Исполнитель, этап 3"]
-    vm["Машина агента, этап 3<br/>одна на запуск, внутри пропуск"]
+  subgraph work["Agent server, Incus runs here. None of these keys"]
+    runner["Runner, stage 3"]
+    vm["Agent machine, stage 3<br/>one per run, holds a pass"]
   end
   people --> host
   people --> page
@@ -90,151 +90,151 @@ flowchart LR
   closed --> kc
   closed <--> db
   gate <--> db
-  closed <-->|"код и PR, вопросы, настройки"| host
-  closed <-->|"пропуск, траты, стоп"| gate
-  runner <-->|"берёт задачи, сдаёт снимки"| closed
-  runner <-->|"сообщения, ход работы"| vm
-  vm -->|"к модели только так"| gate
-  gate <-->|"запросы с ключом"| model
+  closed <-->|"code and PRs, questions, settings"| host
+  closed <-->|"pass, spend, stop"| gate
+  runner <-->|"takes tasks, hands in snapshots"| closed
+  runner <-->|"messages, work log"| vm
+  vm -->|"the only way to the model"| gate
+  gate <-->|"requests with the key"| model
   vm --> packs
 ```
 
-**Где лежат настройки.** Сначала правила ревью это файл в основной ветке. В нём сказано, какие ревьюеры работают, на каких моделях, с какими пределами и где лежит словарь. Репозиторий настроек появляется, когда начнём GitLab или придёт вторая команда. Он принадлежит команде и делается из шаблона в vizzori. С появлением страницы вы меняете настройки на ней, закрытая часть записывает правку туда, и следующее ревью её уже видит. Видно, кто менял, и правку можно вернуть. Сервер выключен, а ревью всё равно работает.
+**Where the settings live.** At first the review rules are a file in the main branch. It says which reviewers run, on which models, with which limits, and where the glossary is. The settings repository appears when we start on GitLab or a second team arrives. It belongs to the team and is made from a template in vizzori. Once the page exists, you change the settings there, the closed part writes the change to the settings repository, and the next review already sees it. You can see who changed what, and the change can be reverted. With the server off, review still works.
 
-## 4. Когда что появляется
+## 4. When each part appears
 
-Этапы крупнее кусков из плана, номера кусков в скобках.
+Stages are larger than the pieces of the plan; piece numbers are in brackets.
 
-| Этап | Наше | Готовое | За чем следить |
+| Stage | Ours | Ready-made | What to watch |
 |---|---|---|---|
-| **1. Ревью** (1, 2 и 3) | Программа ревью: собрать, подумать, написать. Ревьюеры: сначала ошибки, потом имена в тени. Ответы на возражения. Обход раз в час | CI хоста, Claude Code, поставщики моделей | Служб нет. Раз в неделю глянуть, что обход жив |
-| **2. Вопрос человеку и чужая команда** (4, 5) | Та же программа ревью. Запись «кого спросили, о чём, до какого дня, кто следующий». Инструкция «как поставить, что хранится, как убрать» | Уведомления хоста | То же |
-| **3. Свой агент** (6–8) | Шлюз, исполнитель и закрытая часть. Запускаете руками | Claude Code как агент, Incus, Postgres | Пока запускаете руками, включать можно только на время задач |
-| **4. Одно место** (9) | Страница. Исполнитель работает сам по очереди задач. Обход и напоминания переезжают сюда из CI | Keycloak | Семь программ: четыре свои и три готовые |
-| **5. Расписания, второй хост и вторая команда** | Расписания, доля машин и денег у каждой команды | Склад пакетов | Восемь |
+| **1. Review** (1, 2 and 3) | The review program: Collect, Think, Publish. Reviewers: bugs first, then naming in shadow mode. Replies to objections. The hourly sweep | The host's CI, Claude Code, model providers | No services. Once a week, check that the sweep is alive |
+| **2. Question to a person and another team** (4, 5) | The same review program. A record of who was asked, about what, by which day, and who is next. A guide: how to install it, what is stored, how to remove it | Host notifications | The same |
+| **3. Our own agent** (6–8) | The gateway, the runner and the closed part. You start runs by hand | Claude Code as the agent, Incus, Postgres | While you start runs by hand, they need to be on only during tasks |
+| **4. One place** (9) | The page. The runner works on its own from a task queue. The sweep and reminders move here from CI | Keycloak | 7 programs: 4 of ours and 3 ready-made |
+| **5. Schedules, a second host and a second team** | Schedules, each team's share of machines and money | Package store | 8 |
 
-**Этап 3 идёт тремя кусками:** закрытая машина с запуском руками, потом работа переживает машину, потом проверка и PR. Что умеет каждый и чем проверяем, в [«Своём запуске агентов»](own-agents.md).
+**Stage 3 comes in three pieces:** an isolated machine started by hand, then the work outlives the machine, then check and PR. What each one can do and how we check it is in [Running our own agents](own-agents.md).
 
-**Порядок.**
-- **Пока вы один:** этап 1, потом 3. Здесь я меняю ваш порядок: вы просили вопрос человеку сразу после ревью. Поэтому простой вопрос делаем уже на этапе 1: один вопрос, один адресат, срок. Пока адресат вы. Задать его может только ревьюер ошибок, и только из-за безопасности, потери данных или поломки. Напоминания и «кто следующий» ждут второго человека. Не согласны, тогда назовите его до этапа 3. Страница нужна, когда открытых PR и задач больше десяти сразу. Число наше, поправьте.
-- **Пришёл второй человек или чужая команда:** этап 2, сразу за ним страница с закрытой частью, агент ждёт.
+**Order.**
+- **While the owner works alone:** stage 1, then 3. This departs from the required order, in which the question to a person comes right after review. So a simple question is built already at stage 1: one question, one addressee, a deadline. For now the addressee is you. Only the bugs reviewer can ask it, and only about security, data loss or breakage. Reminders and "who is next" wait for a second person. If you disagree, name the second person before stage 3. The page is needed when more than 10 PRs and tasks are open at once. The number is ours; correct it.
+- **A second person or another team arrives:** stage 2, then right after it the page with the closed part; the agent waits.
 
-**Что умеет сервер и не умеет CI:**
-- показать всё, что ждёт именно вас, и все работы агентов над одной фичей, даже из разных репозиториев;
-- пустить по учётной записи компании;
-- менять настройки сразу, видеть, кто менял, и вернуть назад;
-- передать агенту ваше сообщение, «стоп» и «продолжи» с телефона;
-- поставить на паузу работу ушедшего человека и расписание, если три результата подряд никто не посмотрел. Посмотрел значит нажал «посмотрел», ответил, слил или закрыл. Простое открытие не записываем.
+**What the server can do and CI cannot:**
+- show everything that waits for you in particular, and all agents' work on one feature, even across repositories;
+- let people in with their company account;
+- change settings at once, show who changed them, and roll them back;
+- pass your message, "stop" and "continue" to the agent from a phone;
+- pause the work of a person who left, and a schedule whose last 3 results nobody looked at. Looked means pressed "seen", answered, merged or closed. Simply opening is not recorded.
 
-Исполнитель не отвечает, тогда на странице стоит «не знаем», а не «работает».
+If the runner does not answer, the page shows "unknown", not "working".
 
-## 5. Правила, без которых так делать опасно
+## 5. Rules without which this is unsafe
 
-Один ИИ защищал старое и искал, что мы потеряем. Доводов оставить sluice и plow он не нашёл, но потребовал условия. Ещё один прошёл по всем случаям из требований и добавил свои.
+One AI defended the old design and looked for what we would lose. It found no case for keeping sluice and plow, but it demanded conditions. Another went through every case in the requirements and added its own.
 
-**Ревью.** С 2026-12-22 эти семь правил записаны в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), для каждого ревьюера. В тот же день [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) поменял правила 1–3: три задания стали процессами доверенной службы, CI её только будит, ключа модели в CI нет.
-1. **Три задания с разными ключами.** Их описание и правила ревью берём из основной ветки, а не из PR. Иначе автор PR перепишет задание и заберёт ключи. Так же берём файл настроек команды, её заметки к ревьюерам и словарь: из основной ветки или из репозитория настроек. Сами ревьюеры приходят с закреплённой версией vizzori.
-2. **Готовый ИИ только читает папку с кодом.** Команд не выполняет, в хост писать не может. Настройки из проверяемого кода ему не передаём. Обычный запуск Claude Code их берёт. Поэтому нужны флаги `--bare`, `--restricted` и `--setting-sources user`, одного `--bare` мало. Флаги одни для каждого ревьюера на Claude Code. Первым делом проверяем на PR с вредными настройками, для всех ревьюеров.
-3. **Каждый ключ модели в CI прочтёт любой, кто пишет в репозиторий.** Пока вы один, хватит малого предела денег на каждом ключе. До второго человека и первого агента ключи убираем: поставщик даёт короткий доступ, и только запуску с основной ветки. CI на ветках агента работает без секретов.
-4. **Замечания помнит наша программа, а не ИИ.** Иначе при втором запуске замечание о безопасности просто пропадёт. Замечание узнаём по месту и виду, а ревьюер только его пометка. Поэтому два ревьюера не покажут одно замечание дважды. Запись лежит в PR, копия в файлах запуска. Запись исправили или стёрли, тогда пишем «не состоялось».
-5. **Если ревью не было, это видно, у каждого ревьюера отдельно.** В PR стоит срок: «нет итога к 14:30, значит не состоялось». Обход раз в час ищет такие PR. В итоге всегда видно, какие файлы прочитаны, какие нет и с какими требованиями сверяли. Берём это из записи о запуске, а не со слов ИИ.
-6. **PR меняет тесты, CI, правила ревью, файлы ревьюеров или словарь,** тогда программа ставит отметку «изменили проверку», и его смотрит человек. На этапе 1 команда может выключить ревьюера ошибок. Тогда в сообщении PR стоит строка «bugs: off (team settings)». Запрет выключать появится с репозиторием настроек на этапе 2. Это умолчание выбрали мы, владелец может его поменять.
-7. **Основную ветку защищаем до первого подключения.** Программа ревью не умеет одобрять и сливать. Из текста ИИ она убирает строки, которые хост выполнит, вроде `/approve`, и всё, что похоже на ключ.
+**Review.** Since 2026-12-22 these seven rules are recorded in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), for each reviewer. The same day [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) changed rules 1–3: the three jobs became processes of the trusted service, CI only wakes it, and CI holds no model key.
+1. **Three jobs with different keys.** Their definition and the review rules are read from the main branch, not from the PR. Otherwise the PR's author rewrites the job and takes the keys. The team's settings file, its notes for reviewers and the glossary are read the same way: from the main branch or from the settings repository. The reviewers themselves come with a pinned version of vizzori.
+2. **The ready-made AI only reads the code folder.** It runs no commands and cannot write to the host. We do not pass it settings from the code under review. A normal Claude Code run picks them up. So the flags `--bare`, `--restricted` and `--setting-sources user` are needed; `--bare` alone is not enough. The flags are the same for each reviewer on Claude Code. The first check is a PR with malicious settings, for all reviewers.
+3. **Anyone who can write to the repository can read every model key in CI.** While the owner works alone, a small money limit on each key is enough. Before the second person and the first agent, the keys go away: the provider gives short-lived access, and only to a run from the main branch. CI on the agent's branches runs without secrets.
+4. **Our program remembers findings, not the AI.** Otherwise a security finding would simply vanish on the second run. A finding is recognized by its place and kind; the reviewer is only a label on it. So two reviewers do not show one finding twice. The record lies in the PR, with a copy in the run files. If the record was edited or erased, we write "did not happen".
+5. **If review did not happen, it is visible, for each reviewer separately.** The PR carries a deadline: "no result by 14:30 means it did not happen". The hourly sweep looks for such PRs. The result always shows which files were read, which were not, and which requirements were compared. We take this from the run record, not from the AI's words.
+6. **If a PR changes tests, CI, review rules, reviewer files or the glossary,** the program sets a "checks changed" label, and a person looks at the PR. At stage 1 a team may turn off the bugs reviewer. Then the PR message carries the line "bugs: off (team settings)". A ban on turning it off comes with the settings repository at stage 2. We chose this default; the owner may change it.
+7. **The main branch is protected before the first connection.** The review program cannot approve or merge. From the AI's text it removes lines the host would execute, such as `/approve`, and anything that looks like a key.
 
-**Где правила 1, 3 и 7 не выполнить просто так.** На GitHub защита ветки в закрытом репозитории есть только на платном тарифе. GitLab берёт описание заданий из ветки автора PR, поэтому там оно лежит в отдельном репозитории. На Bitbucket Cloud способа взять его не из ветки автора мы не нашли. Порядок хостов такой: сначала GitHub, потом GitLab, позже Bitbucket с теми же тремя заданиями. Перед Bitbucket проверим на пробном репозитории, как Bitbucket Pipelines берёт настройки из основной ветки. К одному хосту ревью не привязываем.
+**Where rules 1, 3 and 7 are not easy to meet.** On GitHub, branch protection in a private repository exists only on a paid plan. GitLab takes the job definition from the PR author's branch, so there it lives in a separate repository. On Bitbucket Cloud we found no way to take it from anywhere but the author's branch. The host order is: GitHub first, then GitLab, later Bitbucket with the same three jobs. Before Bitbucket we will check on a trial repository how Bitbucket Pipelines takes settings from the main branch. Review is not tied to one host.
 
-**Люди:**
+**People:**
 
-8. **У агентов своя учётная запись, завести её до этапа 1.** Ответ считаем, только если его дал тот, кого спросили, у него есть право и ответ не правили. Замечание о безопасности ответом в PR не закрыть, оно остаётся видимым.
-9. **Решение со страницы проверяет закрытая часть.** Она сама смотрит, кто вошёл и что ему можно. Взломанная страница всё же может действовать за того, кто сейчас вошёл. Поэтому подтверждение пальцем, лицом или PIN нужно, чтобы закрыть замечание о безопасности, поднять предел, разрешить правку проверок, отправить код туда, где CI видит секреты, поменять правила, команды тестов или того, кто смотрит. Окно подтверждения показывает закрытая часть, а не страница. Всё, что пришло от агента, страница показывает только как простой текст.
-10. **«Стоп» человека работает всегда,** даже когда база или хост не отвечают. Сначала шлюз закрывает пропуск, потом исполнитель удаляет машину.
-11. **Права и предел сам себе никто не поднимает,** это делает другой человек. Пока вы один, делаете это из отдельной записи администратора. Вход администратора хоста, сервера и Keycloak всегда со вторым подтверждением.
+8. **Agents have their own account; create it before stage 1.** An answer counts only if the person asked gave it, that person has the right, and the answer was not edited. A security finding cannot be closed by an answer in the PR; it stays visible.
+9. **The closed part checks a decision made on the page.** It checks by itself who signed in and what they may do. A compromised page can still act for whoever is signed in. So a confirmation by fingerprint, face or PIN is needed to close a security finding, raise a limit, allow a change to checks, push code where CI sees secrets, or change the rules, the test commands or who looks. The closed part shows the confirmation window, not the page. The page shows everything that came from an agent only as plain text.
+10. **A person's "stop" always works,** even when the database or the host does not answer. First the gateway closes the pass, then the runner deletes the machine.
+11. **Nobody raises their own rights or limit;** another person does it. While the owner works alone, the owner does it from a separate administrator account. Administrator sign-in to the host, the server and Keycloak always needs a second factor.
 
-**Агенты:**
+**Agents:**
 
-12. **В машине агента нет ни ключа хоста, ни ключа модели.** Есть только пропуск на один запуск. Сеть закрыта снаружи машины, открыт только шлюз, а позже ещё свой склад пакетов.
-13. **Всё, что вышло из машины, чужое.** Проверяем отдельно от ключа, потом отправляем. Строку вроде `/merge` вычищаем.
-14. **Тесты запускаем мы в чистой машине.** Слову агента «готово» не верим.
+12. **The agent machine holds neither the host key nor the model key.** It holds only a pass for one run. The network is closed from outside the machine; only the gateway is open, and later our own package store.
+13. **Everything that leaves the machine is untrusted.** We check it apart from the key, then push. A line such as `/merge` is scrubbed.
+14. **Another agent writes the tests before the code, a person approves them, and we run them:** in a clean machine and in the team's CI. An agent's word "done" is not trusted. The order of steps, a requirement of 2026-12-23, is in [Running our own agents](own-agents.md), section 3.
 
-Полный список из двенадцати правил и с какого куска каждое нужно, в [«Своём запуске агентов»](own-agents.md).
+The full list of twelve rules, and from which piece each is needed, is in [Running our own agents](own-agents.md).
 
-## 6. Свой запуск агентов
+## 6. Running our own agents
 
-**Старая модель в главном верна.** Одноразовая машина, ключей внутри нет, путь к модели только через шлюз, код проверяют до отправки. Меняем одно: работа не должна умирать вместе с машиной.
+**The old model is right in the main.** A disposable machine, no keys inside, the only way to the model through the gateway, code checked before it is pushed. We change one thing: the work must not die with the machine.
 
-| Часть | Что делаем |
+| Part | What we do |
 |---|---|
-| **Исполнитель** | Пишем с нуля, на TypeScript, в репозитории vizzori отдельной программой |
-| **Шлюз** | Продолжаем sluice на Rust. Дописать 1100–1800 строк без тестов, это оценка |
-| **Машина агента** | Настоящая виртуальная машина на каждый запуск, создаёт её Incus. Нужен сервер, который это разрешает |
-| **Программа агента** | Готовая, первой Claude Code. Живёт внутри машины |
+| **Runner** | Written from scratch, in TypeScript, in the vizzori repository as a separate program |
+| **Gateway** | We continue sluice in Rust. 1100–1800 lines left to write without tests; this is an estimate |
+| **Agent machine** | A real virtual machine for each run, created by Incus. It needs a server that allows this |
+| **Agent program** | Ready-made, Claude Code first. It lives inside the machine |
 
-**Проверили на деле,** без настоящей модели: Claude Code работает с пропуском вместо ключа. Убитый посреди работы, он продолжил её в другой папке. Сообщение по ходу до него доходит. Настоящую закрытую машину ещё не создавали.
+**Checked in practice,** without a real model: Claude Code works with a pass instead of a key. Killed in the middle of work, it continued in another folder. A message sent along the way reaches it. A real isolated machine has not been created yet.
 
-Подробности и причины, почему не готовые платформы, в [«Своём запуске агентов»](own-agents.md).
+Details, and the reasons for not taking ready-made platforms, are in [Running our own agents](own-agents.md).
 
-## 7. Что берём из старого кода
+## 7. What we take from the old code
 
-Код почти не переедет, переедут мысли.
+Almost no code moves; the ideas do.
 
-- **Из старого кода vizzori:** задания для модели, перепроверку каждого замечания вторым запросом (теперь задание и перепроверка у каждого ревьюера свои), правило «непонятный ответ это сбой», проверку строк. Две ошибки не переносим: номер замечания зависит от слов, а снятое замечание исчезает без следа.
-- **Из sluice:** всё. Управляющая часть работает по своим тестам, мы их сами не запускали. Для недостающей половины тесты уже написаны.
-- **Из plow:** список строк, которые хост выполнит, вроде `/approve`, перечень вопросов к хосту и 23 требования.
-- **Из этого репозитория:** заметки о хостах в [hosts](../hosts/README.md).
+- **From the old vizzori code:** the task texts for the model, verification of each finding by a second request (now each reviewer has its own task text and verification), the rule "an unclear answer is a failure", and the line checks. Two mistakes we do not carry over: a finding's number depends on its words, and a withdrawn finding disappears without a trace.
+- **From sluice:** everything. The control part passes its own tests, though we have not run them ourselves. Tests for the missing half are already written.
+- **From plow:** the list of lines the host would execute, such as `/approve`, the list of queries to the host, and 23 requirements.
+- **From this repository:** the notes on hosts in [hosts](../hosts/README.md).
 
-**Новый код на TypeScript, а шлюз остаётся на Rust.** На нём написан loam, Node на вашем компьютере есть, а Rust нет. Цена: ни строки старого кода vizzori не переедет как есть, и в CI нужен Node. Это сужает [ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md).
+**New code is in TypeScript, and the gateway stays in Rust.** loam is written in TypeScript, and the development computer has Node but not Rust. The cost: not one line of the old vizzori code moves as is, and CI needs Node. This narrows [ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md).
 
-## 8. Как убирать, чтобы ничего не потерять
+## 8. How to remove things without losing anything
 
-1. **Закоммитить и отправить этот репозиторий.** Только на вашем диске лежали 21 новый файл и правки ещё в 17. Среди них FEAT-4, ADR 21 и 22 и вся папка research. Сделано 2026-12-21: всё это отправлено в основную ветку на GitHub, коммит 49b31ad. FEAT-4 потом убрали, коммит c18f80c.
-2. **sluice вернули из архива 2026-12-21.** Его перевели туда в тот же день по моему совету, до решения запускать агентов самим. plow остаётся в архиве.
-3. **В vizzori новый код начать рядом.** Старый убрать отдельным коммитом, когда готовое ревью пройдёт пробу, если согласитесь (раздел 10, вопрос 2). В истории он останется. Проба прошла 2026-12-21, слово за вами.
-4. **Документы одним изменением:** убрать FEAT-2, 3, 4 и ADR 16, переписать FEAT-0 и FEAT-1. FEAT-0 теперь не удаляем. Сделано 2026-12-21 коммитом c18f80c: убрали FEAT-2, 3, 4, ADR 16 и ещё ADR 17. FEAT-0 и FEAT-1 ещё переписать. Раньше здесь стояло, что останется одна ошибка, из-за ссылки в ADR 16. Это было неполно: ADR 17 ссылался на ADR 16, а ADR 21 на ADR 17. ADR 17 убрали, а ADR 21 теперь ссылается на ADR 17 в старой версии в git. loam даёт 0 ошибок и 15 предупреждений.
-5. **Решения (ADR).** Остаются с правками 7, 11, 21. Меняются 1, 2, 3, 5, 6, 8, 9, 12, 13, 15, 18, 19, 20, 22. Уходят 4, 10, 14, 16, 17. Это оценка по тексту решений. Правки такие: [ADR 7](../architecture/adrs/0007-own-narrow-gateway.md) говорит, что каждый запрос к модели идёт через шлюз, а ревью ходит к модели без него; в [ADR 11](../architecture/adrs/0011-fail-closed.md) примеры про plow; [ADR 21](../architecture/adrs/0021-people-sign-in-with-openid-connect-only.md) опирается на убранный ADR 17. Сделано 2026-12-21: вместо [ADR 1](../architecture/adrs/0001-five-repositories.md) «пять репозиториев» записали [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) о репозиториях, всё новое кладём папками в vizzori. [ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md) сузили, [ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md) поменяли, 16 и 17 убрали. ADR 4, 10 и 14 уберём, когда перепишем FEAT-0. Одно правило ADR 14 осталось в ADR 23: loam и sluice ни от чего не зависят, vizzori может брать любой из них и не нуждается ни в одном, общего пакета контрактов нет. Правила из раздела 5 хотели записать в новое ADR вместо ADR 1, но в ADR 23 их нет. 2026-12-22 их записали в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), для каждого ревьюера. Место выбрали мы, владелец может его поменять.
+1. **Commit and push this repository.** 21 new files and edits to 17 more existed only on the local disk. Among them were FEAT-4, ADR 21 and 22, and the whole research folder. Done 2026-12-21: all of it was pushed to the main branch on GitHub, commit 49b31ad. FEAT-4 was removed later, commit c18f80c.
+2. **sluice came back from the archive on 2026-12-21.** It had been archived the same day on our advice, before the decision to run agents ourselves. plow stays in the archive.
+3. **In vizzori, start the new code beside the old.** Remove the old code in a separate commit once the ready-made review passes the trial, if the owner agrees (section 10, question 2). It stays in the history. The trial passed 2026-12-21; the owner decides.
+4. **Documents in one change:** remove FEAT-2, 3, 4 and ADR 16, rewrite FEAT-0 and FEAT-1. FEAT-0 is no longer deleted. Done 2026-12-21 in commit c18f80c: FEAT-2, 3, 4, ADR 16 and also ADR 17 were removed. FEAT-0 and FEAT-1 still need rewriting. Earlier this item said one error would remain, because of a link in ADR 16. That was incomplete: ADR 17 linked to ADR 16, and ADR 21 to ADR 17. ADR 17 was removed, and ADR 21 now links to the old version of ADR 17 in git. loam reports 0 errors and 15 warnings.
+5. **Decisions (ADR).** Staying with changes: 7, 11, 21. Changing: 1, 2, 3, 5, 6, 8, 9, 12, 13, 15, 18, 19, 20, 22. Going: 4, 10, 14, 16, 17. This is an estimate from the text of the decisions. The changes: [ADR 7](../architecture/adrs/0007-own-narrow-gateway.md) says every model request goes through the gateway, but review reaches the model without it; [ADR 11](../architecture/adrs/0011-fail-closed.md) has examples about plow; [ADR 21](../architecture/adrs/0021-people-sign-in-with-openid-connect-only.md) relies on the removed ADR 17. Done 2026-12-21: in place of [ADR 1](../architecture/adrs/0001-five-repositories.md), "five repositories", we recorded [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) on repositories: everything new goes into vizzori as folders. [ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md) was narrowed, [ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md) changed, 16 and 17 removed. ADR 4, 10 and 14 will be removed when FEAT-0 is rewritten. One rule of ADR 14 stayed in ADR 23: loam and sluice depend on nothing, vizzori may use either of them and needs neither, and there is no shared contracts package. The rules of section 5 were meant to go into a new ADR in place of ADR 1, but ADR 23 does not have them. On 2026-12-22 they were recorded in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), for each reviewer. We chose the place; the owner may change it.
 
-## 9. Где я меняю свои прежние советы
+## 9. Where we change our earlier advice
 
-| Было | Стало | Почему |
+| Before | Now | Why |
 |---|---|---|
-| Починить vizzori и сравнить троих вслепую | Сначала готовое ревью, vizzori не чинить | Вы разрешили удалять, а починка нужна раньше, чем станет ясно, нужен ли он |
-| Писать на Rust | TypeScript, а шлюз на Rust | Старый код почти не берём, кроме шлюза |
-| Сначала проба готовых платформ, свой запуск запасной | Свой запуск сразу | Вы решили: готовые не подходят |
-| sluice в архив | Вернули из архива | Шлюз нужен до первого агента |
-| Резать документы по одной фиче | Убрать FEAT-2, 3 и 4 сразу | Они про бюджеты и консоль, а не про запуск агентов |
-| Своя страница после своего агента | Сразу после второго человека | Вопрос другому человеку без входа проверить трудно |
+| Fix vizzori and compare the three blind | Ready-made review first; do not fix vizzori | Deleting is allowed, and the fix would come before it is clear whether vizzori is needed |
+| Write in Rust | TypeScript, with the gateway in Rust | We take almost none of the old code, except the gateway |
+| First a trial of ready-made platforms, our own run as the fallback | Our own run at once | Decided: ready-made ones do not fit |
+| sluice to the archive | Back from the archive | The gateway is needed before the first agent |
+| Cut the documents one feature at a time | Remove FEAT-2, 3 and 4 at once | They are about budgets and the console, not about running agents |
+| Our own page after our own agent | Right after the second person | A question to another person is hard to check without sign-in |
 
-**Пять изменений из [сравнения](two-architectures-compared.md) вошли все:**
-- слепой проход: задание для ИИ пишем мы, значит первый запрос не видит описания PR;
-- отметка «изменили проверку»: правило 6;
-- правила про людей: правила 10 и 11, список в разделе 4;
-- страница раньше: раздел 4;
-- опрос хоста запасным: если CI не подойдёт, программу ревью запускает маленькая программа по кругу. Это уже служба.
+**All five changes from the [comparison](two-architectures-compared.md) are in:**
+- the blind pass: we write the AI's task text, so the first request does not see the PR description;
+- the "checks changed" label: rule 6;
+- the rules on people: rules 10 and 11, the list in section 4;
+- the page earlier: section 4;
+- polling the host as a fallback: if CI does not fit, a small program starts the review program in a loop. That is already a service.
 
-## 10. Что решаете вы
+## 10. What the owner decides
 
-1. **sluice вернули из архива** по вашему слову 2026-12-21. plow остаётся в архиве, его имя больше не берём: решено 2026-12-21, записано в [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md). Вопросы 1, 4 и 10 прежнего плана отпали.
-2. **Старый код vizzori пока заморозить, а удалить, когда готовое ревью пройдёт пробу?** Это около 12 тысяч строк. Советую да. Условие выполнено: проба прошла 2026-12-21, а 2026-12-22 вы решили, что ревьюер нужен. Удалять ли, решаете вы.
-3. **Новый код на TypeScript?** Решено 2026-12-21: да, на Rust только sluice ([ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md)).
-4. **Оставить имя plumb?** Решено 2026-12-21: продукт называется Vizzori, репозиторий plumb переименован в vizzori. Слово plumb в документах заменили в тот же день. Подробно в [«Какие проекты нужны и какие имена»](projects-and-names.md).
-5. **Начать пробу совсем без своего кода?** Готовое ревью на GitHub умеет писать в PR само. Для пробы хватит. Для постоянной работы мало: оно не обещает честно сказать о сбое и может потерять замечание о безопасности. Советую да, но только как пробу. **Решено 2026-12-22.** Проба прошла 2026-12-21 совсем без своего кода, на `/code-review` в Claude Code. 2026-12-22 вы решили, что ревьюер нужен, а ревьюеры разные и настраиваются: [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), устройство в [«Ревьюерах»](reviewers.md).
+1. **sluice came back from the archive** by a decision of 2026-12-21. plow stays in the archive, and its name is no longer used: decided 2026-12-21, recorded in [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md). Questions 1, 4 and 10 of the earlier plan fell away.
+2. **Freeze the old vizzori code for now, and delete it once the ready-made review passes the trial?** It is about 12,000 lines. Recommended: yes. The condition is met: the trial passed 2026-12-21, and on 2026-12-22 it was decided that a reviewer is needed. Whether to delete is the owner's decision.
+3. **New code in TypeScript?** Decided 2026-12-21: yes; only sluice is in Rust ([ADR 20](../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md)).
+4. **Keep the name plumb?** Decided 2026-12-21: the product is called Vizzori, and the plumb repository was renamed to vizzori. The word plumb was replaced in the documents the same day. Details are in [Projects and names](projects-and-names.md).
+5. **Start the trial with no code of our own at all?** The ready-made review on GitHub can write to the PR by itself. That is enough for a trial. It is not enough for regular work: it does not promise to report a failure honestly, and it can lose a security finding. Recommended: yes, but only as a trial. **Decided 2026-12-22.** The trial passed on 2026-12-21 with no code of our own, on `/code-review` in Claude Code. On 2026-12-22 it was decided that a reviewer is needed, and that reviewers differ and are configurable: [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), with the design in [Reviewers](reviewers.md).
 
-**Для первого этапа ещё нужны ответы:**
-- сколько денег в месяц на ключ ревью. Подписка Claude для запуска из CI в таком режиме не подходит, нужен ключ API, и платите за каждое ревью. Пределы на один запуск поставят первые прогоны с ключом: проба шла по подписке, цены одного ревью у нас нет;
-- согласны ли вы с умолчаниями, которые мы выбрали без вас. На этапе 1 один ключ Anthropic. Ошибки проверяет Opus 5.5: это единственная измеренная настройка. Имена проверяет Haiku 5.5, в тени. В PR он начнёт писать, когда вы отметите хотя бы 20 его замечаний и полезных среди них будет не меньше трети. Первую пробу имён делаем в новом коде vizzori с его словарём, когда этот код появится. На этапе 1 команда может выключить `bugs`, это видно в каждом PR (раздел 5, правило 6). Любое из этого можно поменять;
-- можно ли отправлять код компании поставщику модели;
-- какой у компании GitLab и какой тариф на вашем GitHub. От тарифа зависят правила 3 и 7.
+**Stage 1 still needs answers:**
+- how much money per month for the review key. A Claude subscription does not fit runs from CI in this mode; an API key is needed, and each review is paid for. The first runs with the key will set the per-run limits: the trial ran on a subscription, and we have no price for one review;
+- whether the owner agrees with the defaults we chose without asking. At stage 1, one Anthropic key. Opus 5.5 checks bugs: it is the only measured setup. Haiku 5.5 checks naming, in shadow mode. It starts writing to PRs once at least 20 of its findings are marked and at least a third of them are useful. The first naming trial runs in the new vizzori code with its glossary, once that code exists. At stage 1 a team may turn off `bugs`, and this shows in every PR (section 5, rule 6). Any of this can be changed;
+- whether company code may be sent to the model provider;
+- which GitLab the company runs, and which GitHub plan is in use. Rules 3 and 7 depend on the plan.
 
-Из прежнего плана ещё ждут ответа вопросы 2, 8 и 9. Вопросы 3 и 5, про таблицу пробы и деньги на неё, закрыты 2026-12-22. Вопросы 6 и 7 перепишем: они про старую пробу и про plow.
+Questions 2, 8 and 9 of the earlier plan still wait for an answer. Questions 3 and 5, about the trial table and the money for it, were closed on 2026-12-22. Questions 6 and 7 will be rewritten: they are about the old trial and about plow.
 
-**Для агента нужны ещё:** Linux-сервер, который разрешает виртуальные машины, и первый репозиторий, где CI на новых ветках не видит секретов.
+**The agent also needs:** a Linux server that allows virtual machines, and a first repository where CI on new branches sees no secrets.
 
-## 11. Чему верить с осторожностью
+## 11. What to trust with caution
 
-- Запускали программу агента с поддельной моделью и `/code-review` на 10 ваших старых PR (проба 2026-12-21). Свою программу ревью, sluice и закрытую машину не запускали.
-- Не проверили, разрешает ли лицензия Claude Code давать его другим командам внутри нашего продукта. Если нет, ревьюер на Claude Code переходит на простой запрос к модели.
-- Предел на один запуск ревьюера Claude Code считает сам и может немного его превысить. Предел стоит у каждого ревьюера свой. Твёрдый предел только месячный, у поставщика, на каждый ключ.
-- Обход раз в час на бесплатном GitHub съест около трети месячных минут CI на каждый закрытый репозиторий. Поэтому он один на все. На бесплатном GitLab.com минут ещё меньше. Минуты самого ревью растут с числом ревьюеров.
-- Обход может опоздать или пропасть. В открытом репозитории GitHub выключает его после 60 тихих дней. На GitLab ответ человека до этапа 4 заметит только следующий обход.
-- Исследовали и спорили ИИ одного семейства, они могут ошибаться одинаково.
-- Сколько времени займёт новая программа ревью, не считали.
-- Программ для одного человека много: семь или восемь. Поэтому куски идут по одному, и после любого можно остановиться.
+- We ran the agent program with a fake model, and `/code-review` on 10 earlier PRs (the trial of 2026-12-21). We have not run our own review program, sluice or an isolated machine.
+- We have not checked whether the Claude Code license allows giving it to other teams inside our product. If not, the reviewer on Claude Code switches to a plain request to the model.
+- Claude Code counts the per-run limit of a reviewer by itself and may exceed it slightly. Each reviewer has its own limit. The only hard limit is the monthly one at the provider, per key.
+- On free GitHub the hourly sweep uses about a third of the monthly CI minutes per private repository. So there is one sweep for all of them. Free GitLab.com has even fewer minutes. The minutes of review itself grow with the number of reviewers.
+- The sweep can run late or not at all. In a public repository GitHub turns it off after 60 days without activity. On GitLab, before stage 4, a person's answer is noticed only by the next sweep.
+- The research and the debate were done by AIs of one family; they can make the same mistakes.
+- We have not estimated how long the new review program will take to build.
+- That is many programs for one person: 7 or 8. So the pieces go one at a time, and we can stop after any of them.

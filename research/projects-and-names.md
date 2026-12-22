@@ -1,127 +1,127 @@
-# Какие проекты нужны и какие имена
+# Which projects we need and what to call them
 
-Дата: 2026-12-21. Решены имя продукта и правило о репозиториях, см. «Решение». Остальное это предложение, решает владелец. Общая картина в [«Какие сервисы нам нужны»](services-we-need.md) и [«Свой запуск агентов»](own-agents.md).
+Date: 2026-12-21. The product name and the repository rule are decided, see Decision. The rest is a proposal; the owner decides. The overall picture is in [Services we need](services-we-need.md) and [Running our own agents](own-agents.md).
 
-## Решение (2026-12-21)
+## Decision (2026-12-21)
 
-- **Продукт называется Vizzori.** Репозиторий plumb переименован в **vizzori**. Старые адреса plumb GitHub переадресует и в браузере, и для git. Строки `uses:` в файлах CI он не переадресует.
-- **Старый репозиторий Vizzori удалён** по решению владельца, чтобы освободить имя. Имена репозиториев на GitHub не различают большие и маленькие буквы. По документации GitHub удалённый репозиторий можно восстановить в течение 90 дней.
-- **Правило о репозиториях из раздела 2 записано в [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)** вместо ADR 1 «пять репозиториев». Всё новое кладём папками в vizzori. Новый репозиторий заводим, только если его требует хост или если границу доверия не удержать внутри vizzori.
-- **Ревью с вопросом человеку можно звать Vizzori Inspector.** Правило из раздела 4: впереди всегда имя продукта.
-- **Слово plumb в документах заменили 2026-12-21** механической правкой: 1514 замен в 62 файлах и две папки. loam даёт то же, что и до замены: 0 ошибок, 50 предупреждений. Осталось слово только там, где речь о самом имени. Чтобы правку было видно, коммитить её надо отдельно от остальных правок.
-- **Что поменять в sluice и в коде vizzori, когда они сдвинут версию документов (`DOCS_REV`) за эту правку.** До этого у них ничего не ломается.
-  - vizzori: в `loam.json` и в CI `--service plumb` на `vizzori`, пересоздать сценарии, переписать шаги со словом plumb и обновить их хэши в `tests/levels.toml`. В проверке границ `svc_plumb` на `svc_vizzori`. Код принимает только `plumb.review/v1` и `plumb.audit/v1`, а контракт теперь говорит `vizzori.review/v1` и `vizzori.audit/v1`. Старый код мы предлагаем убрать: проба пройдена 2026-12-22, а решение за владельцем (вопрос 2 в [services-we-need.md](services-we-need.md)). Поэтому новый пишем сразу с новыми именами.
-  - sluice: два шага в `tests/acceptance/src/steps/arch.rs` ищут текст «plumb's», а в документах теперь «vizzori's». В `expected-failures.txt` строки 58–60 называют старый файл сценария. Это поменять в том же PR, где сдвигаем `DOCS_REV`. Имя сертификата `plumb-review` лучше поменять до первой установки шлюза.
+- **The product is called Vizzori.** The plumb repository was renamed to **vizzori**. GitHub redirects the old plumb addresses both in the browser and for git. It does not redirect `uses:` lines in CI files.
+- **The old Vizzori repository was deleted** to free the name. Repository names on GitHub are not case-sensitive. According to GitHub's documentation, a deleted repository can be restored within 90 days.
+- **The repository rule from section 2 is recorded in [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)** in place of ADR 1, "five repositories". Everything new goes into vizzori as folders. A new repository is created only if the code host requires it or if the trust boundary cannot be held inside vizzori.
+- **Review with a question to a person can be called Vizzori Inspector.** Rule from section 4: the product name always comes first.
+- **The word plumb in the documents was replaced on 2026-12-21** by a mechanical edit: 1514 replacements in 62 files and 2 folders. loam reports the same as before the replacement: 0 errors, 50 warnings. The word remains only where the text is about the name itself. To keep the edit visible, it must be committed separately from other edits.
+- **What to change in sluice and in the vizzori code when they move their docs version (`DOCS_REV`) past this edit.** Until then nothing breaks for them.
+  - vizzori: in `loam.json` and in CI, change `--service plumb` to `vizzori`, regenerate the scenarios, rewrite the steps that contain the word plumb and update their hashes in `tests/levels.toml`. In the boundary check, change `svc_plumb` to `svc_vizzori`. The code accepts only `plumb.review/v1` and `plumb.audit/v1`, while the contract now says `vizzori.review/v1` and `vizzori.audit/v1`. We propose to remove the old code: the trial passed on 2026-12-22, and the owner decides (question 2 in [services-we-need.md](services-we-need.md)). So the new code is written with the new names from the start.
+  - sluice: 2 steps in `tests/acceptance/src/steps/arch.rs` look for the text "plumb's", while the documents now say "vizzori's". In `expected-failures.txt`, lines 58–60 name the old scenario file. Change this in the same PR that moves `DOCS_REV`. The certificate name `plumb-review` is better changed before the gateway's first installation.
 
-## 1. Ответ
+## 1. Answer
 
-**Новых своих репозиториев не нужно.** Живых остаётся четыре: loam, docs, vizzori (бывший plumb) и sluice. plow лежит в архиве. Исключение решено 2026-12-22: у страницы будет свой репозиторий `vizzori-page`, он появится, когда начнём её код ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)).
+**No new repositories of our own are needed.** 4 remain live: loam, docs, vizzori (formerly plumb) and sluice. plow is archived. An exception was decided on 2026-12-22: the page will have a repository of its own, `vizzori-page`. It will appear when work on the page's code starts ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)).
 
-**Всё новое кладём папками в vizzori:** программу ревью, подключения к хостам, исполнитель, закрытую часть, рецепт образа для машины агента, файлы установки сервера, стенд и шаблоны. В sluice не хватает только Dockerfile и выпуска образа.
+**Everything new goes into vizzori as folders:** the review program, the code host connections, the runner, the closed part, the image recipe for the agent machine, the server installation files, the stand and the templates. sluice lacks only a Dockerfile and an image release.
 
-**Имена:** sluice, loam и docs оставляем. plow остаётся в архиве, его имя больше не используем. plumb переименован в vizzori, см. «Решение».
+**Names:** sluice, loam and docs stay. plow stays archived, and its name is not used again. plumb was renamed to vizzori, see Decision.
 
-## 2. Проекты
+## 2. Projects
 
-| Что | Когда | Где лежит | Почему |
+| What | When | Where it lives | Why |
 |---|---|---|---|
-| Программа ревью | Этап 1 | Папка в vizzori | Один код на все хосты |
-| Подключения к GitHub, GitLab, Bitbucket | Этап 1 | Папка в vizzori, внутри границы закрытой части | Ими пользуются и ревью, и закрытая часть с ключом хоста |
-| Файлы CI для GitHub и GitLab | Этап 1 | Папка в vizzori, пользователь копирует к себе | Без витрины всё работает |
-| Пробные репозитории на хостах | Этап 1 | Отдельный репозиторий на каждом хосте, содержимое из папки в vizzori | CI хоста работает только на этом хосте. Это стенд, а не продукт |
-| Учётная запись для бота на каждом хосте | Этап 1 | У хоста | На бесплатном gitlab.com токен проекта не дают, нужен отдельный пользователь |
-| Репозиторий настроек команды | Когда начнём GitLab или придёт вторая команда | У пользователя, из шаблона в vizzori | На GitLab описание заданий должно лежать в другом проекте |
-| Образ sluice | Кусок 3а | Папка в sluice | Сейчас нет ни Dockerfile, ни compose |
-| Исполнитель, закрытая часть | Этап 3 | Папки в vizzori, у каждой свой образ | Граница доверия проходит внутри репозитория |
-| Образ машины агента | Кусок 3а | Папка в vizzori | Нужен с первой машины |
-| Файлы установки сервера | Кусок 3а | Папка в vizzori | Их ставит каждый, кто ставит сервер |
-| Страница | Этап 4 | Свой репозиторий `vizzori-page`, решено 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Раньше здесь стояла папка в vizzori | Её библиотеки не должны попасть ни в образ закрытой части, ни в CI vizzori |
-| Документация для людей | Этап 2 | Папка в vizzori | План просит её на этапе 2 |
-| Витрины: GitHub Marketplace, каталог GitLab, список Atlassian | Может быть, никогда | Отдельный репозиторий, так требует хост | Нужны только для витрины |
+| Review program | Stage 1 | Folder in vizzori | One codebase for all code hosts |
+| Connections to GitHub, GitLab, Bitbucket | Stage 1 | Folder in vizzori, inside the closed part's boundary | Both review and the closed part with the host key use them |
+| CI files for GitHub and GitLab | Stage 1 | Folder in vizzori; the user copies them to their own repository | Everything works without a marketplace listing |
+| Trial repositories on code hosts | Stage 1 | A separate repository on each code host, with content from a folder in vizzori | A code host's CI works only on that host. This is a stand, not a product |
+| A bot account on each code host | Stage 1 | At the code host | Free gitlab.com does not give project tokens, so a separate user is needed |
+| Team settings repository | When we start GitLab or a second team arrives | With the user, from a template in vizzori | On GitLab the job definition must live in another project |
+| sluice image | Piece 3a | Folder in sluice | There is no Dockerfile or compose yet |
+| Runner, closed part | Stage 3 | Folders in vizzori, each with its own image | The trust boundary runs inside the repository |
+| Agent machine image | Piece 3a | Folder in vizzori | Needed from the first machine |
+| Server installation files | Piece 3a | Folder in vizzori | Everyone who installs the server installs them |
+| Page | Stage 4 | Its own repository `vizzori-page`, decided 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Before, this row said a folder in vizzori | Its libraries must not get into the closed part's image or into vizzori's CI |
+| Documentation for people | Stage 2 | Folder in vizzori | The plan asks for it at stage 2 |
+| Marketplace listings: GitHub Marketplace, the GitLab catalog, the Atlassian listing | Maybe never | A separate repository, as the code host requires | Needed only for the listing |
 
-**Одно правило внутри vizzori.** Закрытая часть держит ключ хоста. Поэтому её образ собираем только из её кода. Общий код для хостов лежит внутри её границы, и каждую его правку смотрит названный человек. Ревью берёт этот код у закрытой части, а не наоборот.
+**One rule inside vizzori.** The closed part holds the host key. So its image is built only from its own code. Shared code for code hosts lives inside its boundary, and a named person reviews every change to it. Review takes this code from the closed part, not the other way round.
 
-**Что меняется в [ADR 1](../architecture/adrs/0001-five-repositories.md) «пять репозиториев».** Правило «границу доверия рисуем внутри репозитория» остаётся. Вместо «ровно пять» записали в [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md): новый репозиторий заводим, только если его требует хост или граница, которую внутри не удержать. Пробные репозитории и витрины в этот счёт не входят. Репозиторий настроек команды тоже: он принадлежит команде, а не нам. Шаблоны теперь берём из vizzori, а не из plow.
+**What changes in [ADR 1](../architecture/adrs/0001-five-repositories.md), "five repositories".** The rule "draw the trust boundary inside the repository" stays. In place of "exactly five", [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) records: a new repository is created only if the code host requires it or for a boundary that cannot be held inside. Trial repositories and marketplace listings do not count. Nor does the team settings repository: it belongs to the team, not to us. Templates now come from vizzori, not from plow.
 
-## 3. Хосты: где описание заданий не из PR
+## 3. Code hosts: where the job definition does not come from the PR
 
-Правило 1 ревью: описание заданий берём из основной ветки, иначе автор PR перепишет задание и заберёт ключи.
+Review rule 1: the job definition is taken from the main branch. Otherwise the PR author rewrites the job and takes the keys.
 
-| Хост | Как выполнить |
+| Code host | How to do it |
 |---|---|
-| GitHub | Событие `pull_request_target`. Код из PR только читаем и не запускаем |
-| GitLab | Файл CI лежит в другом проекте. Работает на любом тарифе |
-| Bitbucket Cloud | **Способа не нашли.** Похоже, берётся файл из ветки автора. Тогда понадобится маленькая служба, которая опрашивает хост, или платный тариф. Проверим на пробном репозитории до того, как подключать Bitbucket. Bitbucket будет позже, с теми же тремя заданиями |
+| GitHub | The `pull_request_target` event. Code from the PR is only read, never run |
+| GitLab | The CI file lives in another project. Works on any plan |
+| Bitbucket Cloud | **No way found.** It seems the file is taken from the author's branch. Then we will need a small service that polls the code host, or a paid plan. We will check on a trial repository before connecting Bitbucket. Bitbucket comes later, with the same three jobs |
 
-**Короткий ключ модели для CI** можно получить без своей службы. API Claude принимает токен, который подписывает CI. Для GitHub есть инструкция. GitLab и Bitbucket должны работать так же, но мы это не пробовали.
+**A short-lived model key for CI** can be had without a service of our own. The Claude API accepts a token that CI signs. GitHub has instructions for it. GitLab and Bitbucket should work the same way, but we have not tried them.
 
-## 4. Имена
+## 4. Names
 
-| Имя | Подходит | Почему |
+| Name | Fits | Why |
 |---|---|---|
-| **sluice** | Да, лучше всех | Шлюз и есть sluice, объяснять не надо. Имя crate в Rust занято чужой библиотекой с 18 млн скачиваний. Нам это не мешает: выпускаем образ, а не crate |
-| **loam** | Да | Ваше правило. Пакет уже выпущен под своим префиксом |
-| **docs** | Да | Его никто не ищет и не ставит |
-| **plow** | В архиве | Под этим именем в Homebrew уже стоит чужая программа. Для исполнителя имя не берём |
-| **plumb** | Отчасти | Отвес проверяет, ровно ли. Ревью это подходит, исполнителю и странице нет. Буква b не читается, говорят «плам» |
+| **sluice** | Yes, best of all | The name says what it is, a gateway; nothing to explain. The Rust crate name is taken by another library with 18 million downloads. That does not hurt us: we release an image, not a crate |
+| **loam** | Yes | Kept by rule. The package is already published under its own prefix |
+| **docs** | Yes | Nobody searches for it or installs it |
+| **plow** | Archived | Homebrew already has another program under this name. The name is not used for the runner |
+| **plumb** | Partly | A plumb line checks whether something is straight. That fits review, but not the runner or the page. The b is silent: people say "plum" |
 
-**Главный минус plumb.** В декабре 2026 года на GitHub появился быстро растущий проект Plumb, 886 звёзд за девять дней. Это инструмент, который сам ищет и проверяет уязвимости. Он нам не конкурент, но служба безопасности компании может найти его по запросу «plumb agent» и подумать не то.
+**plumb's main drawback.** In December 2026 a fast-growing project called Plumb appeared on GitHub, with 886 stars in nine days. It is a tool that finds and checks vulnerabilities by itself. It is not our competitor, but a company's security team might find it by searching "plumb agent" and get the wrong idea.
 
-**Если менять, кандидаты:**
+**If we change it, the candidates:**
 
-| Имя | Смысл | Занято ли |
+| Name | Meaning | Is it taken |
 |---|---|---|
-| **polder** | Польдер: земля, которую отвоевали у воды и держат дамбами. Вода проходит через шлюзы в них. Агенты работают внутри, а sluice это шлюз в дамбе | npm: брошенный пакет 2022 года. crates.io и Homebrew: свободно. Сильных проектов с таким именем нет |
-| **ruslo** | Русло: земля, по которой течёт вода | Свободно везде. Но в английском это ничего не значит, а украинский читатель может увидеть в «Rus-» намёк на Россию |
-| **berm** | Берма: земляная ступень, которая защищает насыпь от воды | crates.io занят свежим проектом в нашей же нише |
+| **polder** | A polder: land won back from the water and held by dikes. Water passes through sluices in them. Agents work inside, and sluice is the sluice in the dike | npm: an abandoned package from 2022. crates.io and Homebrew: free. No strong projects with this name |
+| **ruslo** | Ruslo: a riverbed, the ground over which water flows | Free everywhere. But it means nothing in English, and a Ukrainian reader may see a hint of Russia in "Rus-" |
+| **berm** | A berm: an earth step that protects an embankment from water | crates.io: taken by a recent project in our own niche |
 
-Голые имена в npm и crates.io заняты у всех вариантов, включая нынешние. Поэтому выпускать будем под своим префиксом, как loam.
+The bare names on npm and crates.io are taken for every option, the current ones included. So we will publish under our own prefix, like loam.
 
-**Имена со смыслом «тот, кто приезжает и проверяет».** Проверили 2026-12-21, перепроверка подтвердила все выводы.
+**Names meaning "the one who comes and inspects".** Checked on 2026-12-21; the verification confirmed every conclusion.
 
-| Имя | Смысл | Итог |
+| Name | Meaning | Verdict |
 |---|---|---|
-| **reeve** | В средневековой Англии смотрел за землёй и работами в деревне | Годится, но с оговорками. Звучит просто, «рив». Но в 2026 году так назвали много мелких проектов про ИИ-агентов. Один из них почти точно наш исполнитель: берёт задачу и делает PR через Claude Code. А у Cardano Foundation в США зарегистрирована марка REEVE для программ |
-| **dijkgraaf** | Голландский смотритель дамб, главный в польдере | Свободно везде, конфликтов нет. Но его трудно и написать, и произнести, а поиск ведёт к известному физику с такой фамилией |
-| **hayward** | Смотрел за полями и изгородями | Не берём. Так уже называется маленький инструмент безопасности для CI и ИИ-агентов, а марка принадлежит производителю оборудования для бассейнов |
-| **surveyor** | Землемер, в Британии ещё и инспектор здания | Не берём. Занято в нашей области: анализатор кода в Laravel, инструмент безопасности Red Canary, марка в США |
-| **assayer** | Проверяет чистоту металла | Не берём. Уже есть ИИ-ревью кода с таким именем и программа Baidu для запуска агентов |
-| **inspector** | Инспектор: смотрит и, если надо, зовёт человека | Как имя продукта не берём. Kusari Inspector с 2025 года делает ИИ-ревью PR на GitHub, Amazon Inspector проверяет PR на GitHub и GitLab. В ИИ-агентах есть MCP Inspector, A2A Inspector и Agent Inspector Microsoft. Слово общее, по нему нас не найдут. Варианты не спасают: inspektor занят проектом Inspektor Gadget, inspekt звучит как Inspect, а так называется агент Ramp, который делает PR. Как имя части годится, см. ниже |
-| **warden** | Смотритель, надзиратель | Не берём. У Sentry есть Warden: ИИ-агент, который делает ревью PR. Это ровно наше, 19 тысяч скачиваний в месяц |
+| **reeve** | In medieval England, oversaw the land and the work in a village | Usable, with caveats. It sounds simple, "reev". But in 2026 many small AI agent projects took this name. One of them is almost exactly our runner: it takes a task and makes a PR through Claude Code. And the Cardano Foundation holds a US trademark REEVE for software |
+| **dijkgraaf** | A Dutch dike warden, the head of a polder | Free everywhere, no conflicts. But it is hard to spell and to say, and a search leads to a well-known physicist with that surname |
+| **hayward** | Looked after fields and hedges | Rejected. A small security tool for CI and AI agents already has this name, and the trademark belongs to a maker of pool equipment |
+| **surveyor** | A land surveyor; in Britain also a building inspector | Rejected. Taken in our field: a code analyzer in Laravel, a Red Canary security tool, a US trademark |
+| **assayer** | Checks the purity of metal | Rejected. There is already an AI code review with this name and a Baidu program for running agents |
+| **inspector** | An inspector: looks and, if needed, calls a person | Rejected as the product name. Kusari Inspector has done AI review of PRs on GitHub since 2025, and Amazon Inspector checks PRs on GitHub and GitLab. Among AI agents there are MCP Inspector, A2A Inspector and Microsoft's Agent Inspector. The word is generic, and nobody will find us by it. Variants do not help: inspektor is taken by the Inspektor Gadget project, and inspekt sounds like Inspect, the name of Ramp's agent that makes PRs. Usable as the name of a part, see below |
+| **warden** | A keeper, a warden | Rejected. Sentry has Warden, an AI agent that reviews PRs. That is exactly what we build, with 19,000 downloads a month |
 
-**inspector как имя части.** Внутри продукта общее слово для части это нормально, как Actions у GitHub. Ревью с вопросом человеку можно звать «инспектор», а команду `polder inspect`. Два условия. Впереди всегда имя продукта: приложение на GitHub, бот и пакеты называем polder, а не Inspector. И пишем, что он смотрит и зовёт названного человека. Иначе его примут за ещё один сканер уязвимостей рядом с Amazon Inspector.
+**inspector as the name of a part.** Inside a product, a generic word for a part is normal, like GitHub's Actions. Review with a question to a person can be called "inspector", and the command `polder inspect`. Two conditions. The product name always comes first: the GitHub app, the bot and the packages are called polder, not Inspector. And we say that it looks and calls a named person. Otherwise it will be taken for one more vulnerability scanner next to Amazon Inspector.
 
-**Место plumb.** Перепроверка поставила его ниже, чем мы думали. Кроме Plumb для поиска уязвимостей, есть plumber для безопасности CI (863 звезды), несколько мелких проектов ИИ-ревью и две действующие марки PLUMB в США, которые касаются программ.
+**plumb's place.** The verification ranked it lower than we thought. Besides Plumb for finding vulnerabilities, there is plumber for CI security (863 stars), several small AI review projects and 2 active US PLUMB trademarks that cover software.
 
-**Итог:** первое место polder, второе reeve, третье dijkgraaf. Владелец выбрал не их, а Vizzori, см. «Решение». polder пока свободен на crates.io. Рядом с нами по имени только маленький Polder HQ: он проверяет дизайн-системы и пишет оценку в PR.
+**Outcome:** first place polder, second reeve, third dijkgraaf. Vizzori was chosen instead of them, see Decision. polder is still free on crates.io. The only name near ours is the small Polder HQ: it checks design systems and writes a score in the PR.
 
-**Отдельные имена для исполнителя, страницы и закрытой части не нужны.** Одному человеку хватит одного имени продукта, плюс sluice и loam. Части внутри называем по роли: ревью, исполнитель, страница, закрытая часть. Слово «core» не берём, в старых документах так звали ядро plow.
+**Separate names for the runner, the page and the closed part are not needed.** A person needs only one product name, plus sluice and loam. Parts inside are named by role: review, runner, page, closed part. The word "core" is not used: in old documents it named plow's core.
 
-## 5. Сколько стоит переименование
+## 5. What renaming costs
 
-**Документы.** Прогнали на копии этого репозитория:
-- до замены plumb встречался 1500 раз в 61 файле, sluice 1426 раз в 92 файлах;
-- полная замена обоих имён затрагивает 124 файла. loam после неё не нашёл ни новых ошибок, ни новых предупреждений;
-- 1340 упоминаний plumb лежали в FEAT-0 и FEAT-1, которые мы и так переписываем.
+**Documents.** We ran it on a copy of this repository:
+- before the replacement, plumb appeared 1500 times in 61 files, and sluice 1426 times in 92 files;
+- a full replacement of both names touches 124 files. After it, loam found no new errors and no new warnings;
+- 1340 mentions of plumb were in FEAT-0 and FEAT-1, which we are rewriting anyway.
 
-**Опасно делать наполовину.** Забыли имя в строках `Covers:`, и loam не покажет ни одной ошибки, только предупреждений станет 143 вместо 50. CI этого репозитория смотрит только на ошибки и пропустит такую правку. Значит, после переименования предупреждений должно остаться 50, а поиск старого имени должен находить его только там, где речь о самом имени.
+**Doing it halfway is dangerous.** Forget the name in `Covers:` lines, and loam shows no errors, only 143 warnings instead of 50. This repository's CI looks only at errors and lets such an edit through. So after the rename 50 warnings must remain, and a search for the old name must find it only where the text is about the name itself.
 
-**Код.** Старый код бывшего plumb мы предлагаем убрать (проба пройдена, решает владелец), тогда его переименовывать не нужно. Новый на TypeScript ничего не стоит, если назвать его правильно с первой строки. В sluice надо поменять имена пакетов, `loam.json`, CI и пересоздать 19 файлов сценариев. После первой установки шлюза это станет дорого: схема базы, сертификаты, префикс пропуска и заголовок, который знают все клиенты.
+**Code.** We propose to remove the old code of the former plumb (the trial passed; the owner decides). Then it need not be renamed. New TypeScript code costs nothing if it is named right from the first line. In sluice, the package names, `loam.json` and CI must change, and 19 scenario files must be regenerated. After the gateway's first installation this becomes expensive: the database schema, the certificates, the pass prefix and the header that every client knows.
 
-**Хосты.** GitHub после переименования перенаправляет ссылки и git, но не `uses:` в CI. GitLab перенаправляет, но `include` надо поправить. Bitbucket не перенаправляет ничего.
+**Code hosts.** After a rename GitHub redirects links and git, but not `uses:` in CI. GitLab redirects, but `include` must be fixed. Bitbucket redirects nothing.
 
-**Когда.**
-- plumb: до первой строки нового кода и до того, как чужой CI на него сошлётся.
-- sluice: до первой установки шлюза. Но менять его незачем.
-- Делать отдельным механическим изменением рядом с чисткой документов, а не внутри неё. Иначе за сотнями замен не видно настоящих правок.
+**When.**
+- plumb: before the first line of new code and before someone else's CI refers to it.
+- sluice: before the gateway's first installation. But there is no reason to change it.
+- Do it as a separate mechanical change next to the docs cleanup, not inside it. Otherwise the real edits are hidden behind hundreds of replacements.
 
-**Никогда не трогаем:** loam, историю git (sluice в CI ссылается на версию документов по хэшу), plow и старые имена. Старое имя не отдаём новому репозиторию, иначе перенаправления пропадут.
+**Never touched:** loam, the git history (sluice's CI refers to the docs version by hash), plow and the old names. An old name is not given to a new repository, or the redirects disappear.
 
-## 6. Чему верить с осторожностью
+## 6. What to trust with caution
 
-- Товарные знаки не проверяли ни для одного имени. По памяти, Polder это ещё и марка кухонной посуды.
-- Свободны ли имена доменов, организаций на GitHub и Docker Hub, не проверяли.
-- Какой файл CI берёт Bitbucket для PR, официальная документация не говорит. Мы опирались на ответы на форумах.
-- Короткий ключ модели для GitLab и Bitbucket не пробовали.
-- vizzori (бывший plumb) и sluice на GitHub публичные, проверено 2026-12-21. На бесплатном тарифе секреты организации доступны только публичным репозиториям.
-- Реестры проверены 2026-12-21. Перед выбором имени проверить ещё раз.
+- No name was checked for trademarks. From memory, Polder is also a kitchenware brand.
+- We did not check whether the domain names and the GitHub and Docker Hub organization names are free.
+- The official documentation does not say which CI file Bitbucket takes for a PR. We relied on forum answers.
+- The short-lived model key was not tried for GitLab and Bitbucket.
+- vizzori (formerly plumb) and sluice are public on GitHub, checked 2026-12-21. On the free plan, organization secrets are available only to public repositories.
+- The registries were checked on 2026-12-21. Check again before choosing a name.

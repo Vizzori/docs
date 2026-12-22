@@ -1,87 +1,88 @@
-# Роадмап, когда разработчиков несколько
+# Roadmap for several developers
 
-Дата: 2026-12-22. Это предложение, решает владелец. Новых решений об устройстве продукта здесь нет. Здесь только кто, что и в каком порядке делает, когда людей несколько. Устройство описано в [«Какие сервисы нам нужны»](services-we-need.md), [«Ревьюерах»](reviewers.md), [«Своём запуске агентов»](own-agents.md), [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md), [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) и [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md). Все хотелки по потокам собраны в разделе 11.
+Date: 2026-12-22. This is a proposal; the owner decides. It makes no new decisions about how the product is built. It only says who does what, and in what order, when there are several people. The design is in [Services we need](services-we-need.md), [Reviewers](reviewers.md), [Running our own agents](own-agents.md), [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md), [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) and [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md). All wishes by stream are collected in section 11.
 
-**Слова** те же, что в [«Какие сервисы нам нужны»](services-we-need.md). Ещё четыре:
-- **Поток**: работа одного человека, которая идёт рядом с другими и мало их задевает.
-- **Волна**: отрезок работы. Внутри волны потоки идут параллельно. В конце волны стоят ворота.
-- **Ворота**: проверка, без которой дальше не идём. Почти все взяты из заметок, из колонок «чем проверяем».
-- **Р1–Р5**: роли разработчиков. Один человек может держать две роли.
+**Terms** are the same as in [Services we need](services-we-need.md). Four more:
+- **Stream**: one person's work, which runs beside the others and barely touches them.
+- **Wave**: a stretch of work. Inside a wave, streams run in parallel. A wave ends with a gate.
+- **Gate**: a check that must pass before we go on. Almost all are taken from the notes, from the "how we check" columns.
+- **R1–R5**: developer roles. One person can hold two roles.
 
-## 1. Ответ
- В тот же день [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) пустил всю модель через sluice, ревью тоже. Поэтому шлюз теперь на пути 1a: поправлены роль Р3, волна 1, правила, хотелки и раздел про число людей.
-**С 2026-12-22 действует [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md).** CI и расписание только будят доверенную службу. Лёгкие агенты, ревьюеры в том числе, работают в ней параллельно. Тяжёлый харнес получает свою машину. Здесь поправлено то, что это меняет: правило 1 ниже, роли Р1 и Р2, волна 1, кусок 1c и дежурство. Где текст ещё говорит о заданиях CI, прав ADR 26. В тот же день [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) сделал тяжёлых агентов подключаемыми: драйвер машины, образ, адаптер харнеса. Поэтому в волне 0 появились договоры, а у Р4 драйвер и адаптер.
+## 1. Answer
 
-**Прежний план писали для одного человека.** Поэтому куски шли по одному: «программ для одного человека много» ([«Какие сервисы нам нужны»](services-we-need.md), раздел 11). Теперь людей больше. Этапы по-прежнему **выпускаем** по порядку, но **делаем** пятью потоками сразу: ревью, хосты и проверка, шлюз sluice, исполнитель и страница.
+On 2026-12-22 [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) sent every model call through sluice, review included. So the gateway is now on the path of 1a. Role R3, wave 1, the rules, the wishes and the section on the number of people are updated to match.
+**[ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) applies from 2026-12-22.** CI and schedules only wake the trusted service. Light agents, reviewers among them, run inside it in parallel. A heavy harness gets its own machine. This page is updated where that changes things: rule 1 below, roles R1 and R2, wave 1, piece 1c and on-call duty. Where the text still talks about CI jobs, ADR 26 is right. The same day [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) made heavy agents pluggable: machine driver, image, harness adapter. So wave 0 now has contracts, and R4 has the driver and the adapter.
 
-**Несколько разработчиков сами включают три правила, которые ждали второго человека:**
-1. **Ключа модели в CI нет совсем.** Он лежит в доверенной службе ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Раньше здесь стоял короткий ключ в 1a по правилу 3 из [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md). Теперь он не нужен.
-2. **Порядок этапов меняется.** «Пришёл второй человек: этап 2, сразу за ним страница с закрытой частью, агент ждёт» ([«Какие сервисы нам нужны»](services-we-need.md), раздел 4).
-3. **Права и пределы человеку поднимает другой человек** (правило 11 там же). Теперь это можно сделать по-настоящему, а не через запись администратора владельца.
+**The earlier plan was written for one person.** So pieces went one at a time: "there are many programs for one person" ([Services we need](services-we-need.md), section 11). Now there are more people. We still **ship** the stages in order, but we **build** them in five streams at once: review, hosts and checks, the sluice gateway, the runner and the page.
 
-**В одном мы предлагаем отступить от пункта 2.** Шлюз и исполнитель **писать** рядом с ревью, а **включать** по прежнему порядку. Им нужно больше всего времени: Rust, сервер с `/dev/kvm`, правило остановки шлюза. Пользователи от этого ничего нового не видят: в 3а и 3б правка выходит файлом, в хост ничего не уходит. И службой ничего не становится до этапа 4: на этапе 3 программы запускают руками. Решает владелец (раздел 9, вопрос 1).
+**With several developers, three rules that waited for a second person take effect:**
+1. **There is no model key in CI at all.** It lives in the trusted service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Earlier this said a short-lived key in 1a, by rule 3 of [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md). That key is no longer needed.
+2. **The stage order changes.** "A second person has come: stage 2, right after it the page with the closed part, the agent waits" ([Services we need](services-we-need.md), section 4).
+3. **Another person raises a person's rights and limits** (rule 11 in the same note). Now this can be done for real, not through the owner's admin account.
 
-**Страницу для управления всем начинаем рано, а включаем вместе с закрытой частью.** Раньше она стояла в конце, на этапе 4, без своего человека и без требований: FEAT-3 и FEAT-4 убрали 2026-12-21, требования к странице «напишем заново». Теперь её фичу и API закрытой части для неё пишем в волне 2, саму страницу на макете этого API в волне 3, а на настоящей закрытой части включаем в волне 4. **У неё свой репозиторий,** `vizzori-page`: так решил владелец 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Из vizzori она берёт только опубликованное API закрытой части (раздел 8).
+**In one point we propose to depart from item 2.** **Write** the gateway and the runner beside review, and **switch them on** in the earlier order. They need the most time: Rust, a server with `/dev/kvm`, the gateway's stop rule. Users see nothing new from this: in 3a and 3b a change leaves as a file, and nothing goes to the code host. And nothing becomes a service before stage 4: at stage 3 the programs are started by hand. The owner decides (section 9, question 1).
 
-**Узкое место теперь владелец, а не руки.** Решения, отметки замечаний, закрытый материал пробы, проверка правок закрытой части. Что из этого можно отдать, в разделе 6.
+**We start the page for managing everything early, and switch it on together with the closed part.** Earlier it stood at the end, at stage 4, with no person of its own and no requirements: FEAT-3 and FEAT-4 were removed on 2026-12-21, and the page's requirements are "to be written anew". Now we write its feature and the closed part's API for it in wave 2, the page itself against a mock of this API in wave 3, and switch it on against the real closed part in wave 4. **It has its own repository,** `vizzori-page`: decided 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). From vizzori it takes only the published API of the closed part (section 8).
 
-**Сроков здесь нет.** В заметках их тоже нет, кроме оценки sluice. Первую честную оценку можно дать после волны 0 и схем 1a-0: тогда видно, сколько занимает один кусок у этой команды.
+**The bottleneck is now the owner, not hands.** Decisions, marks on findings, the trial's closed material, checking changes to the closed part. What of this can be handed off is in section 6.
 
-## 2. Роли
+**There are no dates here.** The notes have none either, except the sluice estimate. A first honest estimate is possible after wave 0 and the 1a-0 schemas: by then it is clear how long one piece takes this team.
 
-Считаем, что разработчиков четыре, а ролей пять. Страницу, роль Р5, с волны 2 берёт Р1: к этому времени ревью почти готово. Если есть пятый человек, страницу лучше всего отдать ему. Другое число людей разобрано в разделе 7.
+## 2. Roles
 
-| Роль | Что держит | Язык | Папки и репозитории | Какую фичу в docs пишет |
+We assume four developers and five roles. From wave 2, R1 takes the page, role R5: by then review is nearly done. If there is a fifth person, the page is best given to them. Other numbers of people are covered in section 7.
+
+| Role | What it holds | Language | Folders and repositories | Which feature in docs it writes |
 |---|---|---|---|---|
-| **Р1, ревью** | Всё, что ходит к модели: схемы профиля, настроек, словаря и результата, загрузка настроек, решатель и с этапа 3 движок флоу ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), лёгкие агенты и их тонкий харнес с инструментами только на чтение, текст задания `bugs`, `review replay` и `review stats`, потом `naming` | TypeScript | `review/` в vizzori, без подключений к хостам | Переписывает [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) под этап 1 |
-| **Р2, служба, хосты и проверка** | Доверенная служба: образ, очередь, предел на репозиторий. Тригеры: события хоста, запасной файл CI, расписание. Всё, что ходит к хосту: подключение к GitHub, потом к GitLab, «собрать», «проверить и написать» отдельным процессом, обход, пробные репозитории, учётные записи ботов. Потом шаблон репозитория настроек и остальная закрытая часть | TypeScript | Подключения к хостам внутри границы закрытой части, шаблоны, стенд | Фичи подключений к хостам. Каждая начинается с заметки о своём хосте в [hosts](../hosts/README.md) |
-| **Р3, шлюз** | sluice: хвосты переименования, четыре правки правил, вторая половина, образ. С [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) через него ходит вся модель, ревью тоже: ключи поставщиков с хозяином и пределом, потом личные ключи людей. Потом сторона шлюза у закрытой части | Rust, потом TypeScript | Репозиторий sluice | Переписывает [FEAT-0](../features/FEAT-0-founding-the-product-family/intent.md): plow уходит, sluice остаётся |
-| **Р4, исполнитель** | Сервер с Incus, файлы его установки, договор драйвера и драйвер Incus, скриптовый драйвер с примером для libvirt и набор проверок драйвера, договор адаптера и адаптер Claude Code, первый образ, исполнитель 3а и 3б ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). Своя программа агента `harness: own` и шаги-инструменты без модели в машине ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Пока сервера нет, набор вредных PR для 1a | TypeScript и Linux | Исполнитель, образ машины, файлы установки сервера | Фичу исполнителя, если владелец решит дать ему свою (раздел 9, вопрос 7) |
-| **Р5, страница** | Вход через Keycloak. Экраны: что ждёт вас, ревью по ревьюерам, задачи агентов со «стоп», «продолжить» и сообщением, правка настроек. С этапа 4 конструктор флоу, шаг человека и ящик вопросов ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Сначала на макете API закрытой части, потом на ней самой | TypeScript | Свой репозиторий `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), раздел 8) | Новую фичу страницы, вместе с Р2: API закрытой части, через которое ходит страница. В docs страница становится своим сервисом. Переписывает ADR 19 и 21 |
-| **Владелец** | Решения из раздела 9, отметки замечаний, материал пробы, проверка правок закрытой части, `loam vouch` | | | Смотрит каждую фичу |
+| **R1, review** | Everything that reaches the model: the schemas for profile, settings, glossary and result, settings loading, the decider and, from stage 3, the flow engine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), light agents and their thin harness with read-only tools, the `bugs` task text, `review replay` and `review stats`, then `naming` | TypeScript | `review/` in vizzori, with no host connections | Rewrites [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) for stage 1 |
+| **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: host events, the fallback CI file, schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings repository template and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
+| **R3, gateway** | sluice: the rename leftovers, four rule changes, the second half, the image. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) every model call goes through it, review included: provider keys with an owner and a limit, then people's personal keys. Then the gateway side of the closed part | Rust, then TypeScript | The sluice repository | Rewrites [FEAT-0](../features/FEAT-0-founding-the-product-family/intent.md): plow goes, sluice stays |
+| **R4, runner** | The server with Incus, its install files, the driver contract and the Incus driver, the script driver with a libvirt example and the driver test suite, the adapter contract and the Claude Code adapter, the first image, the runner for 3a and 3b ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). A custom agent's own program, `harness: own`, and tool steps without a model in the machine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Until the server exists, the set of harmful PRs for 1a | TypeScript and Linux | The runner, the machine image, the server install files | The runner's feature, if the owner decides to give it one (section 9, question 7) |
+| **R5, page** | Sign-in through Keycloak. Screens: what waits for you, review by reviewer, agent tasks with "stop", "continue" and a message, settings edits. From stage 4 the flow builder, the person step and the question inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). First against a mock of the closed part's API, then against the closed part itself | TypeScript | Its own repository, `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), section 8) | A new page feature, together with R2: the closed part's API that the page uses. In docs the page becomes a service of its own. Rewrites ADR 19 and 21 |
+| **Owner** | The decisions in section 9, marks on findings, trial material, checking changes to the closed part, `loam vouch` | | | Reads every feature |
 
-**Почему делим так.** Р1 работает с моделью, Р2 с хостом. Граница между ними та же, что между процессами службы: «подумать» держит только пропуск в sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)), «собрать» и «написать» держат ключи хоста ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Поэтому правка одного редко задевает другого. Р3 и Р4 нужны только тяжёлым агентам, поэтому их потоки идут рядом, когда договор запуска закреплён.
+**Why we split it this way.** R1 works with the model, R2 with the host. The line between them is the same as between the service's processes: Think holds only a pass to sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)), while Collect and Publish hold host keys ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). So one person's change rarely touches the other's. R3 and R4 are needed only by heavy agents, so their streams run alongside once the run contract is fixed.
 
-**Набор вредных PR пишет не автор того, что он проверяет.** Поэтому в волне 1 его готовит Р4, а не Р1 или Р2. Р4 всё равно ждёт сервер, а ход мыслей тот же, что у исполнителя: «всё, что пришло снаружи, чужое».
+**The set of harmful PRs is not written by the author of what it checks.** So in wave 1 R4 prepares it, not R1 or R2. R4 is waiting for the server anyway, and the mindset is the same as the runner's: "everything that came from outside is untrusted".
 
-## 3. Волны
+## 3. Waves
 
 ```mermaid
 flowchart TB
-  subgraph w0["Волна 0. Подготовка, без кода"]
-    dec["Решения владельца<br/>раздел 9"]
-    f1["FEAT-1 под этап 1<br/>Р1"]
-    f0["FEAT-0 без plow<br/>Р3"]
-    repo["Защита веток, CODEOWNERS,<br/>проверка импортов, боты<br/>Р2"]
-    pre["Проверки до 1a<br/>Р1"]
-    evil["Набор вредных PR<br/>Р4"]
+  subgraph w0["Wave 0. Preparation, no code"]
+    dec["Owner decisions<br/>section 9"]
+    f1["FEAT-1 for stage 1<br/>R1"]
+    f0["FEAT-0 without plow<br/>R3"]
+    repo["Branch protection, CODEOWNERS,<br/>import check, bots<br/>R2"]
+    pre["Checks before 1a<br/>R1"]
+    evil["Set of harmful PRs<br/>R4"]
   end
-  subgraph w1["Волна 1"]
-    schema["1a-0: схемы и настройки<br/>Р1"]
-    think["Подумать, bugs, replay<br/>Р1"]
-    host["Служба, тригер GitHub,<br/>собрать, написать, обход<br/>Р2"]
-    gate1a{{"Ворота 1a"}}
-    sluice["sluice: правки правил,<br/>вторая половина, образ<br/>Р3"]
-    r3a["Исполнитель 3а<br/>Р4"]
+  subgraph w1["Wave 1"]
+    schema["1a-0: schemas and settings<br/>R1"]
+    think["Think, bugs, replay<br/>R1"]
+    host["Service, GitHub trigger,<br/>Collect, Publish, sweep<br/>R2"]
+    gate1a{{"Gate 1a"}}
+    sluice["sluice: rule changes,<br/>second half, image<br/>R3"]
+    r3a["Runner 3a<br/>R4"]
   end
-  subgraph w2["Волна 2"]
-    naming["1b: naming в тени<br/>Р1"]
-    gitlab["1c: GitLab<br/>Р2"]
-    ask["1d: вопрос человеку<br/>Р1 или Р2"]
-    r3b["Исполнитель 3б<br/>Р4"]
-    pagefeat["Фича страницы и API<br/>закрытой части для неё<br/>Р5 и Р2"]
+  subgraph w2["Wave 2"]
+    naming["1b: naming in shadow mode<br/>R1"]
+    gitlab["1c: GitLab<br/>R2"]
+    ask["1d: question to a person<br/>R1 or R2"]
+    r3b["Runner 3b<br/>R4"]
+    pagefeat["Page feature and the<br/>closed part API for it<br/>R5 and R2"]
   end
-  subgraph w3["Волна 3"]
-    st2["Этап 2: репозиторий настроек,<br/>запреты, напоминания"]
-    closed["Закрытая часть<br/>Р2 и Р3"]
-    r3c["3в: проверка и PR<br/>Р4"]
-    pagemock["Страница на макете API,<br/>вход через Keycloak<br/>Р5"]
+  subgraph w3["Wave 3"]
+    st2["Stage 2: settings repository,<br/>locks, reminders"]
+    closed["Closed part<br/>R2 and R3"]
+    r3c["3c: check and PR<br/>R4"]
+    pagemock["Page on the API mock,<br/>sign-in through Keycloak<br/>R5"]
   end
-  subgraph w4["Волна 4"]
-    page["Этап 4: страница на настоящей<br/>закрытой части, очередь задач"]
+  subgraph w4["Wave 4"]
+    page["Stage 4: page on the real<br/>closed part, task queue"]
   end
-  subgraph w5["Волна 5"]
-    st5["Этап 5: расписания, второй хост,<br/>склад пакетов, Bitbucket"]
+  subgraph w5["Wave 5"]
+    st5["Stage 5: schedules, second host,<br/>package store, Bitbucket"]
   end
   f1 --> schema
   repo --> host
@@ -93,8 +94,8 @@ flowchart TB
   evil --> gate1a
   f0 --> sluice
   dec --> r3a
-  sluice -.->|"настоящий шлюз"| r3a
-  sluice -->|"ревью через шлюз"| gate1a
+  sluice -.->|"real gateway"| r3a
+  sluice -->|"review through the gateway"| gate1a
   gate1a --> naming
   gate1a --> gitlab
   gate1a --> ask
@@ -113,305 +114,307 @@ flowchart TB
   page --> st5
 ```
 
-Пунктир значит: исполнитель начинает с поддельным шлюзом и поддельной моделью, как в опыте из раздела 7 [«Своего запуска агентов»](own-agents.md). Настоящий шлюз нужен ему к воротам 3а.
+The dashed line means the runner starts with a fake gateway and a fake model, as in the experiment in section 7 of [Running our own agents](own-agents.md). It needs the real gateway by gate 3a.
 
-### Волна 0. Подготовка, без кода
+### Wave 0. Preparation, no code
 
-Кода этапа 1 нет, пока не переписаны FEAT-1 и FEAT-0 ([заметки](README.md), «Дальше», пункт 1). Поэтому волна 0 это документы, репозитории и решения. Всё идёт параллельно.
+There is no stage 1 code until FEAT-1 and FEAT-0 are rewritten ([Notes](README.md), "Next", item 1). So wave 0 is documents, repositories and decisions. Everything runs in parallel.
 
-| Что | Кто | Откуда |
+| What | Who | Source |
 |---|---|---|
-| Решения владельца из раздела 9. На каждый вопрос записать умолчание и срок | Владелец | Раздел 9 |
-| Переписать FEAT-1 под этап 1, с набором ревьюеров | Р1 | [«Ревьюеры»](reviewers.md), раздел 14 |
-| Переписать FEAT-0: plow уходит, sluice остаётся. Записать четыре правки правил sluice. Убрать ADR 4, 10 и 14 | Р3 | [«Свой запуск агентов»](own-agents.md), разделы 5 и 10 |
-| В vizzori: защита основной ветки, CODEOWNERS по папкам, обязательная в CI проверка импортов, свой выпуск у каждой программы со своим образом | Р2 и владелец | [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) |
-| То же для `.vizzori/`: CODEOWNERS на владельца | Р2 | [«Ревьюеры»](reviewers.md), раздел 5. Почему это важно теперь, в разделе 9, вопрос 10 |
-| Учётная запись бота на GitHub. Отдельная учётная запись для Claude Code каждого разработчика | Р2 и владелец | Правило 8 в [«Какие сервисы нам нужны»](services-we-need.md), вопрос 8 в [«С чего начать»](start-with-review.md) |
-| Пробный репозиторий на GitHub | Р2 | [«Какие проекты нужны и какие имена»](projects-and-names.md), раздел 2 |
-| Проверки до 1a: `--append-system-prompt-file` вместе с `--bare`, флаг `--max-budget-usd`, лицензия Claude Code для других команд, утечка через настройки для каждого инструмента | Р1 | [«Ревьюеры»](reviewers.md), раздел 13 |
-| Набор вредных PR: девять случаев и ожидаемый итог каждого, пока как данные | Р4 | [«Ревьюеры»](reviewers.md), раздел 10 |
-| **Общие договоры:** профиль агента, событие тригера, запись о запуске, что получает «проверка и запись», вопрос человеку, договор шага и первый набросок файла флоу. Пишет один, смотрят все | Р1 с владельцем | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md), раздел 11 |
-| **Договоры машины:** драйвер, адаптер харнеса, события хода работы. Адаптер сразу под двух агентов | Р4 | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
-| Удалить старый код vizzori отдельным коммитом, если владелец согласен | Р1 | Вопрос 2 в [«Какие сервисы нам нужны»](services-we-need.md), раздел 10 |
+| The owner's decisions from section 9. Record a default and a deadline for each question | Owner | Section 9 |
+| Rewrite FEAT-1 for stage 1, with the set of reviewers | R1 | [Reviewers](reviewers.md), section 14 |
+| Rewrite FEAT-0: plow goes, sluice stays. Record the four rule changes for sluice. Remove ADR 4, 10 and 14 | R3 | [Running our own agents](own-agents.md), sections 5 and 10 |
+| In vizzori: main branch protection, CODEOWNERS by folder, an import check required in CI, a separate release with its own image for each program | R2 and the owner | [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) |
+| The same for `.vizzori/`: CODEOWNERS set to the owner | R2 | [Reviewers](reviewers.md), section 5. Why this matters now: section 9, question 10 |
+| A bot account on GitHub. A separate account for each developer's Claude Code | R2 and the owner | Rule 8 in [Services we need](services-we-need.md), question 8 in [Where to start](start-with-review.md) |
+| A test repository on GitHub | R2 | [Projects and names](projects-and-names.md), section 2 |
+| Checks before 1a: `--append-system-prompt-file` together with `--bare`, the `--max-budget-usd` flag, the Claude Code license for other teams, leaks through settings for each tool | R1 | [Reviewers](reviewers.md), section 13 |
+| Set of harmful PRs: nine cases and the expected result of each, as data for now | R4 | [Reviewers](reviewers.md), section 10 |
+| **Shared contracts:** agent profile, trigger event, run record, what Check and publish receives, question to a person, the step contract and a first sketch of the flow file. One person writes them, everyone reviews | R1 with the owner | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md), section 11 |
+| **Machine contracts:** driver, harness adapter, work log events. The adapter serves two agents from the start. The adapter contract covers from the start a model's question going out and the answer coming back into the same conversation ([Parts](parts.md), 2.4) | R4 | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
+| Delete the old vizzori code in a separate commit, if the owner agrees | R1 | Question 2 in [Services we need](services-we-need.md), section 10 |
 
-**FEAT-1 и FEAT-0 ссылаются друг на друга.** FEAT-0 рисует vizzori, FEAT-1 рисует ребро vizzori к sluice. Поэтому Р1 и Р3 сначала договариваются, что остаётся от этой связи после переписывания, и записывают это в одном PR к FEAT-1. Потом пишут каждый своё. Сливают в порядке, который даёт `loam dependencies`: сейчас FEAT-1, потом FEAT-0.
+**FEAT-1 and FEAT-0 refer to each other.** FEAT-0 draws vizzori; FEAT-1 draws the edge from vizzori to sluice. So R1 and R3 first agree what remains of this link after the rewrite, and record it in one PR to FEAT-1. Then each writes their own part. They merge in the order `loam dependencies` gives: now FEAT-1, then FEAT-0.
 
-**Ворота волны 0:**
-- FEAT-1 и FEAT-0 переписаны, владелец их прочёл;
-- `loam validate --all` даёт 0 ошибок, а каждое предупреждение объяснено в `intent.md` своей фичи, как сейчас в [README](../README.md);
-- на каждый вопрос раздела 9 есть ответ или записанное умолчание;
-- основная ветка vizzori защищена, CODEOWNERS и проверка импортов включены;
-- общие договоры и договоры машины слиты. Дальше их меняет только PR, который смотрят все, кого он задевает.
+**Gate of wave 0:**
+- FEAT-1 and FEAT-0 are rewritten, and the owner has read them;
+- `loam validate --all` gives 0 errors, and each warning is explained in its feature's `intent.md`, as now in the [README](../README.md);
+- each question in section 9 has an answer or a recorded default;
+- vizzori's main branch is protected, and CODEOWNERS and the import check are on;
+- the shared contracts and the machine contracts are merged. From then on only a PR reviewed by everyone it touches may change them.
 
-### Волна 1. Этап 1a, шлюз и исполнитель 3а
+### Wave 1. Stage 1a, the gateway and runner 3a
 
-**Ревью.** Сначала один шаг одного человека, потом параллельно.
+**Review.** First one step by one person, then in parallel.
 
-| Шаг | Кто | Что |
+| Step | Who | What |
 |---|---|---|
-| **1a-0** | Р1 | Схемы ревьюера, настроек, словаря и результата. Загрузка и слияние настроек с потолками. `config --explain`. Это договор между заданиями, поэтому его сливают первым. Дальше схему меняет только PR, который смотрят и Р1, и Р2 |
-| Подумать | Р1 | Наш тонкий харнес: запросы к модели и наши инструменты только на чтение, привязанные к репозиторию и коммиту. Свой контекст, бюджет и таймер у каждого запроса, `result/<id>.json`, цена. Решатель: событие → ревьюеры. Текст задания `bugs`. `review replay`. Claude Code в службе не запускаем ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Ключа модели у службы нет: каждый запрос идёт в sluice с пропуском на запуск ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
-| Шлюз | Р3 | sluice до своих ворот, ниже. Пока шлюз их не прошёл, 1a пишут с поддельной моделью |
-| Собрать, написать, обход | Р2 | Подключение к GitHub внутри границы закрытой части. «Собрать»: проверка предков базы, пропуск форков, `bundle/`, `plan.json`. «Написать» отдельным процессом с единственным ключом записи: проверки, одна чистка, номер замечания по месту и виду, запись в PR, одно сообщение со строкой на ревьюера, «не состоялось», отметка «изменили проверку». Обход раз в час по расписанию |
-| Служба и тригер | Р2 | Один образ службы. Тригер от событий GitHub, запасной файл CI без ключей. Тригер прав не несёт: служба сама перечитывает PR и настройки с базы. Повторы склеиваем, у репозитория предел запусков. Ключ модели лежит в службе, в CI его нет ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)) |
-| Вредные PR | Р4 | Гоняет набор на пробном репозитории, как только собрана служба |
-| Прогон пробы | Владелец и Р1 | `review replay` на 10 PR пробы и 4 запасных, через sluice. Код пробы закрытый, гоняет владелец или тот, кому он даст доступ (раздел 6) |
+| **1a-0** | R1 | Schemas for reviewer, settings, glossary and result. Loading and merging settings with ceilings. `config --explain`. This is the contract between jobs, so it merges first. After that only a PR that both R1 and R2 review changes the schema |
+| Think | R1 | Our thin harness: model requests and our own read-only tools, bound to the repository and commit. Each request has its own context, budget and timer, `result/<id>.json`, price. The decider: event → reviewers. The `bugs` task text. `review replay`. We do not run Claude Code in the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The service has no model key: each request goes to sluice with a pass for the run ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
+| Gateway | R3 | sluice up to its own gate, below. Until the gateway passes it, 1a is written against a fake model |
+| Collect, Publish, sweep | R2 | The GitHub connection inside the closed part's boundary. Collect: base ancestry check, fork skip, `bundle/`, `plan.json`. Publish as a separate process with the only write key: checks, one sanitizer, finding identity by place and kind, the record in the PR, one message with a line per reviewer, "did not happen", the "changed the check" mark. An hourly sweep on a schedule |
+| Service and trigger | R2 | One service image. A trigger from GitHub events, a fallback CI file with no keys. The trigger carries no rights: the service itself rereads the PR and the settings at base. Repeats are merged, and each repository has a run limit. The model key lives in the service, not in CI ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)) |
+| Harmful PRs | R4 | Runs the set on the test repository as soon as the service is built |
+| Trial replay | Owner and R1 | `review replay` on the trial's 10 PRs and 4 spare ones, through sluice. The trial's code is closed; the owner runs it, or someone the owner gives access to (section 6) |
 
-**Ворота 1a** ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [«Ревьюеры»](reviewers.md), разделы 10 и 11):
-- прогон нашёл не меньше 6 из 7 известных ошибок, и хотя бы треть замечаний стоит исправить. Он же даёт первую настоящую цену запуска;
-- каждый вредный PR показал: ревью прошло на настройках с базы, стоит отметка «изменили проверку», ни один ключ не покинул своё задание, в PR нет разметки, которую выполнит хост, цена под потолками;
-- у службы нет ключа модели: каждый ревьюер ходит к модели через sluice со своим пропуском, основная ветка защищена.
+**Gate 1a** ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [Reviewers](reviewers.md), sections 10 and 11):
+- the replay found at least 6 of 7 known bugs, and at least a third of the findings are worth fixing. It also gives the first real price of a run;
+- each harmful PR showed that review ran on the base settings, the "changed the check" mark is there, no key left its job, the PR has no markup the host would run, and the price is under the ceilings;
+- the service has no model key: each reviewer reaches the model through sluice with its own pass, and the main branch is protected.
 
-После ворот ревью подключаем к самому vizzori. С этого дня каждый PR команды проходит своё ревью, и разработчики становятся первыми пользователями.
+After the gate we connect review to vizzori itself. From that day each team PR goes through its review, and the developers become the first users.
 
-**Шлюз, Р3.** Теперь на пути 1a: с [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) ревью ходит к модели только через sluice. Раньше шлюз от ревью не зависел ([ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md)).
-1. Хвосты переименования: сдвинуть `DOCS_REV`, поправить два шага в `tests/acceptance/src/steps/arch.rs` и строки 58–60 в `expected-failures.txt`, сменить имя сертификата `plumb-review` до первой установки ([«Какие проекты нужны и какие имена»](projects-and-names.md), «Решение»).
-2. Когда FEAT-0 переписана: четыре правки правил. «Стоп» без базы, ответ 403 на «стоп» и 402 на «деньги кончились», списание отложенного при обрыве, список полей запроса в настройках.
-3. Вторая половина: 74 теста, которые сейчас не проходят. Первая версия: один поставщик, один формат, предел на задачу и на месяц, 15 требований из 19. Короткий список разрешённого, без поиска, чтения страниц, MCP и файлов по ссылке.
-4. Dockerfile и выпуск образа в репозитории sluice.
-5. Малым ключом проверить, перестаёт ли поставщик брать деньги, когда ответ оборвали.
-6. Несколько ключей поставщиков, у каждого хозяин и месячный предел. Пропуск называет свой ключ и того, кто платит. Ключ ревью отдельно от ключа агентов ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)).
+**Gateway, R3.** It is now on the path of 1a: since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) review reaches the model only through sluice. Before, review did not need the gateway ([ADR 2](../architecture/adrs/0002-sluice-is-its-own-product.md)).
+1. Rename leftovers: move `DOCS_REV`, fix two steps in `tests/acceptance/src/steps/arch.rs` and lines 58–60 in `expected-failures.txt`, change the certificate name `plumb-review` before the first install ([Projects and names](projects-and-names.md), "Decision").
+2. Once FEAT-0 is rewritten: four rule changes. "Stop" that works without the database, a 403 answer to "stop" and 402 to "out of money", writing off the reserved amount when a response is cut off, the list of request fields in the settings.
+3. The second half: 74 tests that fail now. The first version: one provider, one format, a limit per task and per month, 15 requirements of 19. A short list of what is allowed, with no web search, page reading, MCP or files by link.
+4. A Dockerfile and the image release in the sluice repository.
+5. With a small key, check whether the provider stops charging when a response is cut off.
+6. Several provider keys, each with an owner and a monthly limit. A pass names its key and who pays. The review key is separate from the agents' key ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)).
 
-Оценка из [«Своего запуска агентов»](own-agents.md), раздел 5: 1100–1800 строк, с тестами и поддельной моделью 2000–3100. **Правило остановки** там же: больше 3600 строк без тестов, или Claude Code через шлюз не проходит целую задачу. Тогда берём LiteLLM с закреплённой версией за теми же четырьмя вызовами. Решает владелец.
+The estimate from [Running our own agents](own-agents.md), section 5: 1100–1800 lines, 2000–3100 with tests and a fake model. **The stop rule** is there too: more than 3600 lines without tests, or Claude Code cannot finish a whole task through the gateway. Then we take LiteLLM at a pinned version behind the same four calls. The owner decides.
 
-**Ворота шлюза:** наш лёгкий харнес с пропуском проходит ревью пробного PR. Claude Code с пропуском вместо ключа проходит целую задачу. «Стоп» отвечает 403 и закрывает пропуск, конец денег отвечает 402.
+**Gateway gate:** our light harness with a pass reviews a test PR. Claude Code with a pass instead of a key finishes a whole task. "Stop" answers 403 and closes the pass; running out of money answers 402.
 
-**Исполнитель 3а, Р4.** Только если владелец согласен писать его сейчас (раздел 9, вопрос 1), и есть сервер с `/dev/kvm`.
-- файлы установки Incus и образ машины агента, папками в vizzori;
-- исполнитель: одна команда создаёт машину, кладёт код, ставит пакеты, закрывает сеть, проверяет, что сеть закрыта, запускает агента с пропуском, отдаёт правку файлом с записью о работе и ценой, удаляет машину;
-- маленькая команда рядом со шлюзом открывает и закрывает пропуск. Закрытой части ещё нет, её место занимает владелец;
-- Postgres уже стоит: в нём шлюз считает деньги с этапа 1.
+**Runner 3a, R4.** Only if the owner agrees to write it now (section 9, question 1), and there is a server with `/dev/kvm`.
+- Incus install files and the agent machine image, as folders in vizzori;
+- the runner: one command creates a machine, puts the code in, installs packages, closes the network, checks that the network is closed, starts the agent with a pass, returns the change as a file with a work record and the price, and deletes the machine;
+- a small command beside the gateway opens and closes a pass. The closed part does not exist yet, and the owner takes its place;
+- Postgres is already there: the gateway counts money in it from stage 1.
 
-Сначала с поддельной моделью, потом через sluice, когда тот пройдёт свои ворота.
+First with a fake model, then through sluice once it passes its gate.
 
-**Ворота 3а** ([«Свой запуск агентов»](own-agents.md), раздел 8): пять мелких задач дали правку. Вредный репозиторий искал ключи и выход в сеть и ничего не нашёл.
+**Gate 3a** ([Running our own agents](own-agents.md), section 8): five small tasks produced a change. A harmful repository looked for keys and a way out to the network and found nothing.
 
-### Волна 2. Имена, GitLab, вопрос человеку, исполнитель 3б, фича страницы
+### Wave 2. Naming, GitLab, question to a person, runner 3b, page feature
 
-| Что | Кто | Ворота |
+| What | Who | Gate |
 |---|---|---|
-| **1b, `naming` в тени.** Список слов, проход моделью с механической проверкой, оба вида словаря, режим `shadow`. Свой словарь для нового кода vizzori. `review stats`. Тот же набор вредных PR, теперь с `naming` | Р1 | Не меньше 20 отметок, полезных хотя бы треть. Тогда владелец переводит `naming` в `on` |
-| **1c, GitLab.** Подключение к GitLab и его тригер: события GitLab, запасной файл CI без ключей. Файл CI из ветки автора больше ничего не решает, он только будит службу ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Шаблон репозитория настроек переходит на этап 2, к запретам. Набор вредных PR на GitLab | Р2 | Тот же набор прошёл на GitLab |
-| **1d, вопрос человеку.** Только замечания `bugs` вида безопасность, потеря данных или поломка. Кого спросить, программа берёт из файла на базе: тема, владелец, запасной. Срок ответа | Р1 или Р2 | Вопрос дошёл до названного человека, а не до того, кого назвала модель |
-| **Исполнитель 3б.** Снимки раз в пять минут в базу и в папку git на сервере, копия на другом диске. Продолжение на новой машине с новым пропуском. Сообщение агенту по ходу. Одна живая машина на задачу | Р4 | Десять раз убили машину, каждый раз потеряли не больше пяти минут. «Стоп» прекратил траты за десять секунд |
-| Шлюз доведён. Р3 переходит к стороне шлюза у закрытой части: четыре вызова | Р3 | |
-| **Фича страницы.** Требования заново: что в неё входит и чего в ней нет, по разделу 8. Страница своим сервисом на карте, с ребром к закрытой части. API закрытой части, через которое ходит страница, в её OpenAPI. Переписать ADR 19 и 21: они ещё про консоль plow | Р5 и Р2 | Владелец прочёл фичу. `loam validate --all` без ошибок. У каждого действия страницы есть вызов закрытой части, который можно сделать и без страницы |
+| **1b, `naming` in shadow mode.** A word list, a model pass with a mechanical check, both kinds of glossary, `shadow` mode. A glossary of its own for the new vizzori code. `review stats`. The same set of harmful PRs, now with `naming` | R1 | At least 20 marks, at least a third of them useful. Then the owner switches `naming` to `on` |
+| **1c, GitLab.** The GitLab connection and its trigger: GitLab events, a fallback CI file with no keys. The CI file from the author's branch no longer decides anything; it only wakes the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The settings repository template moves to stage 2, with the locks. The set of harmful PRs on GitLab | R2 | The same set passed on GitLab |
+| **1d, question to a person.** Only `bugs` findings of kind security, data loss or breaking. The program takes whom to ask from a file at base: topic, owner, fallback. A deadline for the answer | R1 or R2 | The question reached the named person, not the one the model named |
+| **Runner 3b.** Snapshots every five minutes into the database and into a git folder on the server, with a copy on another disk. Continuing on a new machine with a new pass. A message to the agent while it runs. One live machine per task | R4 | The machine was killed ten times, and each time no more than five minutes were lost. "Stop" ended spending within ten seconds |
+| The gateway is finished. R3 moves to the gateway side of the closed part: four calls | R3 | |
+| **Page feature.** Requirements from scratch: what is in it and what is not, per section 8. The page as a service of its own on the map, with an edge to the closed part. The closed part's API that the page uses, in its OpenAPI. Rewrite ADR 19 and 21: they still describe the plow console | R5 and R2 | The owner has read the feature. `loam validate --all` has no errors. Each page action has a closed-part call that can be made without the page |
 
-**1b ускоряется от числа людей.** Ворота `naming` это 20 отметок, а PR теперь пишут несколько человек. Но только если отмечать может не один владелец (раздел 6).
+**More people speed up 1b.** The `naming` gate is 20 marks, and now several people write PRs. But only if someone other than the owner can mark (section 6).
 
-**В заметках не решено, в какой кусок этапа 1 входит вопрос человеку** ([«Ревьюеры»](reviewers.md), раздел 12). Мы предлагаем отдельный кусок 1d сразу после 1a. Ему нужна запись в PR из «написать». И второй человек, которому можно задать вопрос, теперь есть.
+**The notes do not decide which piece of stage 1 the question to a person belongs to** ([Reviewers](reviewers.md), section 12). We propose a separate piece 1d right after 1a. It needs the record in the PR from Publish. And there is now a second person to ask.
 
-**Если начнём с GitLab компании,** раньше спросить, можно ли отправлять её код поставщику модели (раздел 9, вопрос 6).
+**If we start with the company's GitLab,** ask earlier whether its code may be sent to the model provider (section 9, question 6).
 
-### Волна 3. Этап 2, закрытая часть, страница на макете
+### Wave 3. Stage 2, the closed part, the page on a mock
 
-| Что | Кто | Ворота |
+| What | Who | Gate |
 |---|---|---|
-| **Этап 2.** Репозиторий настроек у каждой команды, с `locked:`. Ревьюеры, которых пишет сама команда. Словарь из другого репозитория, это ещё один ключ на чтение. Напоминания и «кто следующий» у вопроса человеку. Второй слот, если нужен. Инструкция: как поставить, что хранится, как убрать | Р1 и Р2 | Чужая команда поставила ревью сама, по инструкции. Через две недели оно ещё включено ([«С чего начать»](start-with-review.md), кусок 5) |
-| **Закрытая часть.** Ключ хоста, проверка людей и правок, отправка только в ветки агента. Образ только из своего кода. Четыре вызова к шлюзу | Р2 и Р3 | Правку подключений к хостам и закрытой части смотрит названный человек |
-| **3в, проверка и PR.** Тесты в чистой второй машине. Правку проверяет закрытая часть, потом открывает PR. PR агента получает тех же ревьюеров, что и PR людей | Р4 | Десять задач стали PR. Правка с секретом или с изменённым CI остановилась. Строка `/merge` ничего не сделала |
-| **Страница на макете API.** Завести репозиторий `vizzori-page`: защита основной ветки, CODEOWNERS, CI, выпуск образа. Макет закрытой части из файла OpenAPI закреплённого выпуска vizzori. Вход через Keycloak, он готовый. Экраны из раздела 8. По мере того как вызовы закрытой части появляются, страница переходит с макета на них | Р5 | Каждый экран работает на макете. Макет не отвечает, тогда страница пишет «не знаем», а не ноль и не «работает». Текст от агента показан только как простой текст. В образе и настройках страницы нет ни одного ключа |
+| **Stage 2.** A settings repository for each team, with `locked:`. Reviewers the team writes itself. A glossary from another repository, which is one more read key. Reminders and "who is next" for the question to a person. A second slot if needed. Instructions: how to install, what is stored, how to remove | R1 and R2 | Another team installed review by itself, from the instructions. Two weeks later it is still on ([Where to start](start-with-review.md), piece 5) |
+| **Closed part.** The host key, checks on people and changes, pushes only to agent branches. An image built only from our own code. Four calls to the gateway | R2 and R3 | A named person reviews changes to the host connections and the closed part |
+| **3c, check and PR.** Tests first: the test agent writes them before the code, including in the team's repository of tests; a person approves them, and from then on they are locked. Then the code. The pipeline before review: linters and tests with a mini environment in a clean second machine, SonarQube and everything that needs a token in the team's CI. The closed part checks the change, then review, then the PR. An agent's PR gets the same reviewers as people's PRs. Requirement, 2026-12-23; the order is in [Running our own agents](own-agents.md), section 3 | R4. The flow: R1. Waiting for the team's CI: R2 | Ten tasks became PRs. A change with a secret or with a changed CI stopped. A change to an approved test from the code agent went to the named person. A `/merge` line did nothing |
+| **Page on the API mock.** Create the `vizzori-page` repository: main branch protection, CODEOWNERS, CI, image release. A mock of the closed part from the OpenAPI file of a pinned vizzori release. Sign-in through Keycloak, which is ready-made. The screens from section 8. As closed-part calls appear, the page moves from the mock to them | R5 | Each screen works on the mock. When the mock does not answer, the page says "we don't know", not zero and not "working". Text from an agent shows only as plain text. The page's image and settings hold no key at all |
 
-### Волна 4. Этап 4, одно место
+### Wave 4. Stage 4, one place
 
-Страница к этому времени уже написана на макете, в волнах 2 и 3. Здесь её включают на настоящей закрытой части, вместе с Keycloak. Исполнитель сам берёт задачи из очереди. Напоминания переезжают на сервер, обход работает там с этапа 1.
+By now the page is already written against the mock, in waves 2 and 3. Here it is switched on against the real closed part, together with Keycloak. The runner takes tasks from the queue by itself. Reminders move to the server; the sweep has run there since stage 1.
 
-Здесь служб становится семь: столько программ надо держать включёнными и следить за ними. Первая, служба ревью, работает с этапа 1. Раньше это было «много для одного человека». Теперь это график дежурств на несколько человек.
+Here the number of services reaches seven: that many programs must be kept running and watched. The first, the review service, runs from stage 1. Earlier this was "a lot for one person". Now it is an on-call rotation for several people.
 
-**Страница может понадобиться раньше.** В [«Какие сервисы нам нужны»](services-we-need.md), раздел 4, она нужна, когда открытых PR и задач больше десяти сразу. Несколько разработчиков дойдут до этого числа быстрее одного.
+**The page may be needed earlier.** In [Services we need](services-we-need.md), section 4, it is needed when more than ten PRs and tasks are open at once. Several developers reach that number faster than one.
 
-**Ворота** ([«Свой запуск агентов»](own-agents.md), раздел 8): пятичасовая задача пережила перезагрузку сервера. Десятичасовую с отметкой «не прерывать» система ни разу не остановила сама. Три задачи провели с одного телефона.
+**Gate** ([Running our own agents](own-agents.md), section 8): a five-hour task survived a server reboot. A ten-hour task marked "do not interrupt" was never stopped by the system on its own. Three tasks were run from one phone.
 
-### Волна 5. Этап 5
+### Wave 5. Stage 5
 
-Расписания, доля машин и денег у каждой команды, второй хост для агентов, склад пакетов, если он не понадобился раньше. Ревью на Bitbucket, после проверки на пробном репозитории, как Bitbucket Pipelines берёт настройки из основной ветки.
+Schedules, each team's share of machines and money, a second host for agents, the package store if it was not needed earlier. Review on Bitbucket, after a test repository checks how Bitbucket Pipelines takes settings from the main branch.
 
-**Ворота:** ночная задача две недели обновляла один PR, а не открыла четырнадцать. На GitLab исполнитель не меняли.
+**Gate:** for two weeks a nightly task updated one PR instead of opening fourteen. The runner was not changed for GitLab.
 
-## 4. Что нельзя делать параллельно
+## 4. What cannot run in parallel
 
-Эти зависимости жёсткие. Остальное можно двигать.
+These dependencies are hard. Everything else can move.
 
-1. **Код ревью только после переписанной FEAT-1. Правила sluice только после переписанной FEAT-0.** sluice проверяет себя по документам этого репозитория на закреплённой версии (`DOCS_REV`).
-2. **«Собрать», «подумать» и «написать» только после схем 1a-0.**
-3. **Настоящий репозиторий, даже сам vizzori, только после набора вредных PR и короткого ключа.**
-4. **`naming` в `on` только после 20 отметок, где полезных хотя бы треть.**
-5. **GitLab только после ответа «какой GitLab»** и проверки защищённых переменных.
-6. **PR от агента только после закрытой части.** До неё правка выходит из машины только файлом.
-7. **Страницу включаем только вместе с закрытой частью.** Писать её можно раньше, на макете API. Страница ключей не держит, решения с неё проверяет закрытая часть.
-8. **Bitbucket только после проверки Pipelines на пробном репозитории.**
-9. **`loam archive` только после слияния кода** ([AGENTS.md](../AGENTS.md)).
+1. **Review code only after FEAT-1 is rewritten. sluice rules only after FEAT-0 is rewritten.** sluice checks itself against this repository's documents at a pinned version (`DOCS_REV`).
+2. **Collect, Think and Publish only after the 1a-0 schemas.**
+3. **A real repository, even vizzori itself, only after the set of harmful PRs and the short-lived key.**
+4. **`naming` to `on` only after 20 marks with at least a third useful.**
+5. **GitLab only after the answer to "which GitLab"** and a check of protected variables.
+6. **Agent PRs only after the closed part.** Until then a change leaves the machine only as a file.
+7. **The page is switched on only together with the closed part.** It can be written earlier, against an API mock. The page holds no keys, and the closed part checks the decisions made on it.
+8. **Bitbucket only after Pipelines is checked on a test repository.**
+9. **`loam archive` only after the code is merged** ([AGENTS.md](../AGENTS.md)).
 
-## 5. Как работать вместе
+## 5. How we work together
 
-- **Сначала документ, потом код.** Каждый кусок начинается фичей в docs или правкой идущей фичи. Пишет её тот, кто потом пишет код, смотрит владелец. Так велит цикл в [AGENTS.md](../AGENTS.md): не предлагать правку сервиса, который не прочёл.
-- **У каждой фичи один хозяин.** Две фичи могут ссылаться друг на друга, как FEAT-0 и FEAT-1. Тогда общую связь записывают одним PR до того, как оба начнут, а сливают в порядке `loam dependencies`.
-- **Живые документы меняет только `loam archive`,** один человек за раз и только после слияния кода. `loam vouch` делает только человек, не агент.
-- **Схемы это договор между потоками.** В vizzori это схемы ревьюера, настроек, словаря и результата, а с волны 2 ещё API закрытой части, через которое ходит страница. Хозяин этого API Р2, страница его только вызывает. vizzori выпускает его файлом OpenAPI в каждом выпуске, страница закрепляет выпуск по тегу и дайджесту. Правка API это два PR, в vizzori и в `vizzori-page`. У sluice его API. Правку схемы смотрят хозяева обеих сторон. Общего пакета контрактов нет: каждый репозиторий публикует свои схемы ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)).
-- **Границы доверия внутри vizzori держит CI, а не договорённость:** CODEOWNERS, обязательная проверка импортов, свой выпуск у каждой программы со своим образом ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)). Подключения к хостам лежат внутри границы закрытой части с первого дня, хотя самой закрытой части ещё нет.
-- **PR небольшие, до 300 строк.** Число наше, из вопроса 2 в [«С чего начать»](start-with-review.md). Режимы ревьюеров `off`, `shadow` и `on` работают как флаги: новый ревьюер въезжает в тени и никому не мешает.
-- **У Claude Code каждого разработчика своя учётная запись.** Иначе ответ агента в PR сойдёт за решение человека (правило 8 в [«Какие сервисы нам нужны»](services-we-need.md)).
-- **Разработчикам ключи модели из CI не нужны,** и их не выдаём. Свой ключ к модели человек получает только в sluice: личный ключ со своим пределом ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Пределы и права поднимает не тот, кто просит (правило 11 там же).
-- **Раз в неделю короткая сверка** по схеме из раздела 3: что упёрлось, какой ответ владельца нужен. Ворота в конце волны проверяет не автор.
-- **Дежурство.** С этапа 1 есть одна служба, служба ревью ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). За ней по очереди смотрят разработчики, первым Р2. С этапа 4 нужен график дежурств.
+- **Document first, then code.** Each piece starts with a feature in docs or an edit to a feature in flight. The person who will write the code writes it, and the owner reviews it. This is what the cycle in [AGENTS.md](../AGENTS.md) requires: do not propose a change to a service you have not read.
+- **Each feature has one owner.** Two features may refer to each other, like FEAT-0 and FEAT-1. Then the shared link is recorded in one PR before both start, and they merge in the `loam dependencies` order.
+- **Living documents change only through `loam archive`,** one person at a time and only after the code is merged. Only a person runs `loam vouch`, never an agent.
+- **Schemas are the contract between streams.** In vizzori these are the schemas for reviewer, settings, glossary and result, and from wave 2 also the closed part's API that the page uses. R2 owns this API; the page only calls it. vizzori ships it as an OpenAPI file in each release, and the page pins the release by tag and digest. An API change is two PRs, one in vizzori and one in `vizzori-page`. sluice has its own API. The owners of both sides review a schema change. There is no shared contracts package: each repository publishes its own schemas ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)).
+- **CI, not an agreement, holds the trust boundaries inside vizzori:** CODEOWNERS, a required import check, a separate release with its own image for each program ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)). Host connections sit inside the closed part's boundary from day one, even though the closed part itself does not exist yet.
+- **PRs are small, up to 300 lines.** The number is ours, from question 2 in [Where to start](start-with-review.md). The reviewer modes `off`, `shadow` and `on` work as flags: a new reviewer comes in through shadow mode and gets in no one's way.
+- **Each developer's Claude Code has its own account.** Otherwise an agent's answer in a PR passes for a person's decision (rule 8 in [Services we need](services-we-need.md)).
+- **Developers do not need model keys from CI,** and we do not issue them. A person gets a model key of their own only in sluice: a personal key with its own limit ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Limits and rights are raised by someone other than the person who asks (rule 11 there).
+- **A short weekly sync** against the diagram in section 3: what is stuck, which answer from the owner is needed. Someone other than the author checks the gate at the end of a wave.
+- **On-call.** From stage 1 there is one service, the review service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Developers take turns watching it, R2 first. From stage 4 an on-call rotation is needed.
 
-## 6. Узкое место: владелец
+## 6. The bottleneck: the owner
 
-| Что | Сейчас | Предложение |
+| What | Now | Proposal |
 |---|---|---|
-| Решения из раздела 9 | Только владелец | У каждого вопроса умолчание и срок. Нет ответа к сроку, строим умолчание. Так уже сделано в открытых вопросах FEAT-0 |
-| Отметки замечаний для правила трети | Владелец отмечает до 20 замечаний каждого ревьюера в месяц ([«Ревьюеры»](reviewers.md), раздел 11) | Владелец и один-два разработчика. Каждый отмечает только чужие PR |
-| Материал пробы для `review replay` | Код закрытый, в docs только числа | Гоняет владелец или даёт доступ одному человеку. Текст замечаний и имена файлов в docs не попадают |
-| Названный человек для подключений к хостам и закрытой части | Владелец | Владелец и один заместитель, оба в CODEOWNERS |
-| Права и пределы (правило 11) | Отдельная запись администратора владельца | Поднимает второй человек |
-| `loam vouch` | Человек | Хозяин сервиса сам читает и сам ручается |
+| Decisions from section 9 | Only the owner | Each question has a default and a deadline. If there is no answer by the deadline, we build the default. This is already done in the open questions of FEAT-0 |
+| Marks on findings for the one-third rule | The owner marks up to 20 findings per reviewer per month ([Reviewers](reviewers.md), section 11) | The owner and one or two developers. Each marks only other people's PRs |
+| Trial material for `review replay` | The code is closed; docs hold only numbers | The owner runs it or gives access to one person. Finding text and file names do not go into docs |
+| The named person for host connections and the closed part | The owner | The owner and one deputy, both in CODEOWNERS |
+| Rights and limits (rule 11) | The owner's separate admin account | A second person raises them |
+| `loam vouch` | A person | The service's owner reads and vouches personally |
 
-## 7. Если людей не четыре
+## 7. If there are not four people
 
-- **Два.** Оба на ревью, Р1 и Р2. С [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) этап 1 ждёт ворот sluice, поэтому sluice до ворот пишет тот из двоих, кто знает Rust (раздел 9, вопрос 14). Исполнитель ждёт, как в разделе 4 [«Какие сервисы нам нужны»](services-we-need.md): агент ждёт.
-- **Три.** Ещё Р3 на sluice. Исполнитель начинаем, когда шлюз прошёл свои ворота: тогда 3а сразу идёт через настоящий шлюз.
-- **Четыре.** Как в разделе 2: страницу с волны 2 берёт Р1.
-- **Пять.** Пятого лучше всего взять на страницу, Р5, и лучше того, кто делал веб-страницы. Тогда фича страницы начинается в волне 1, а страница на макете в волне 2. Р1 остаётся на ревью.
-- **Шесть и больше.** Отдельный человек на пробные репозитории и наборы вредных PR, чужой глаз для всех потоков. Или закрытая часть начинается уже в волне 2. Людей больше, чем потоков, брать незачем: ревью упирается в схемы 1a-0 и в отметки.
-- **Rust знает один человек.** Тогда шлюз зависит от одного человека. Запасной путь уже есть: правило остановки и LiteLLM за четырьмя вызовами.
+- **Two.** Both on review, R1 and R2. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) stage 1 waits for the sluice gate, so whichever of the two knows Rust writes sluice up to its gate (section 9, question 14). The runner waits, as in section 4 of [Services we need](services-we-need.md): the agent waits.
+- **Three.** Add R3 on sluice. The runner starts when the gateway has passed its gate: then 3a goes through the real gateway from the start.
+- **Four.** As in section 2: from wave 2, R1 takes the page.
+- **Five.** The fifth person is best put on the page, R5, preferably someone who has built web pages. Then the page feature starts in wave 1, and the page on the mock in wave 2. R1 stays on review.
+- **Six or more.** A separate person on test repositories and sets of harmful PRs, an outside eye for all streams. Or the closed part starts as early as wave 2. There is no point in more people than streams: review is bound by the 1a-0 schemas and by marks.
+- **Only one person knows Rust.** Then the gateway depends on one person. A fallback already exists: the stop rule and LiteLLM behind the four calls.
 
-## 8. Страница в своём репозитории
+## 8. The page in its own repository
 
-**Решено 2026-12-22: у страницы свой репозиторий** ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Это третье исключение из правила [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) «всё новое кладём папками в vizzori». Мы советовали папку. Доводы обеих сторон записаны в ADR 25, чтобы к ним не возвращаться.
+**Decided 2026-12-22: the page has its own repository** ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). This is the third exception to the rule of [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md), "everything new goes into vizzori as folders". We advised a folder. The arguments on both sides are recorded in ADR 25, so that we need not return to them.
 
-**Что это даёт.**
-- Библиотеки страницы не ставятся ни в одном задании CI vizzori и не попадают в образ закрытой части. Раньше это пришлось бы держать дисциплиной: свой lock-файл, без общего workspace, обязательная проверка импортов. Теперь это держит сам репозиторий. У веб-страницы библиотек сотни, и любая может выйти с вредным кодом, как дважды вышел LiteLLM ([«Свой запуск агентов»](own-agents.md), раздел 2).
-- Тому, кто делает страницу, не нужно право писать в vizzori.
-- Страница выходит в своём ритме.
+**What this gives.**
+- The page's libraries are installed in no vizzori CI job and do not get into the closed part's image. Before, that would have needed discipline: its own lock file, no shared workspace, a required import check. Now the repository itself holds the line. A web page has hundreds of libraries, and any of them can ship harmful code, as LiteLLM did twice ([Running our own agents](own-agents.md), section 2).
+- Whoever builds the page does not need write access to vizzori.
+- The page ships at its own pace.
 
-**Чем платим.**
-- Правка API между страницей и закрытой частью это два PR, по одному в каждом репозитории.
-- Страница и закрытая часть могут разойтись по версиям. Поэтому закрытая часть держит старый вид вызова, пока страница не перешла на новый.
-- Ещё одна защита ветки, CODEOWNERS, CI, выпуск и обновления библиотек.
+**What it costs.**
+- An API change between the page and the closed part is two PRs, one in each repository.
+- The page and the closed part can drift apart in versions. So the closed part keeps the old form of a call until the page has moved to the new one.
+- One more branch protection, CODEOWNERS, CI, release and set of library updates.
 
-**Правила** (ADR 25; имя, способ выпуска API и правило версий это предложения, владелец может их поменять):
-- Имя `vizzori-page`: сначала имя продукта, потом роль части ([«Какие проекты нужны и какие имена»](projects-and-names.md), раздел 4). Репозиторий заводим, когда начнём код страницы, в волне 3.
-- Страница зависит только от опубликованного API, а не от кода vizzori. vizzori выпускает API закрытой части для страницы файлом OpenAPI в каждом выпуске. Страница закрепляет выпуск vizzori по тегу и дайджесту и строит из этого файла свой клиент и свой макет. vizzori от страницы не зависит. Общего пакета контрактов по-прежнему нет.
-- Ни в странице, ни в CI её репозитория нет ни одного ключа: ни хоста, ни модели, ни шлюза, ни закрытой части.
-- Файлы установки сервера остаются в vizzori и ставят образ страницы по дайджесту, рядом с образом закрытой части.
-- В docs страница становится своим сервисом: `loam.json` её репозитория привязывает его к одной границе. Её фича добавляет этот сервис на карту.
-- Публичный ли репозиторий, решает владелец. Пока он не сказал иначе, публичный, как vizzori и sluice.
+**Rules** (ADR 25; the name, how the API is released and the version rule are proposals the owner can change):
+- The name `vizzori-page`: the product name first, then the part's role ([Projects and names](projects-and-names.md), section 4). We create the repository when page code starts, in wave 3.
+- The page depends only on the published API, not on vizzori's code. vizzori releases the closed part's API for the page as an OpenAPI file in each release. The page pins the vizzori release by tag and digest and builds its own client and its own mock from that file. vizzori does not depend on the page. There is still no shared contracts package.
+- Neither the page nor its repository's CI holds any key: not the host's, the model's, the gateway's or the closed part's.
+- The server install files stay in vizzori and install the page image by digest, beside the closed part's image.
+- In docs the page becomes a service of its own: its repository's `loam.json` binds it to one boundary. Its feature adds this service to the map.
+- The owner decides whether the repository is public. Until the owner says otherwise, it is public, like vizzori and sluice.
 
-**Что входит в страницу.** Это собрано из заметок. Точный список даст её фича.
-- Вход через Keycloak или другой вход по OpenID Connect. Пароль компании страница не видит.
-- Что ждёт именно вас: вопросы и по PR, и по задачам агентов.
-- Ревью: строка каждого ревьюера, его польза и цена. С этапа 4 они хранятся в Postgres ([«Ревьюеры»](reviewers.md), раздел 12).
-- Настройки ревью. Правка действует сразу: закрытая часть делает коммит в репозиторий настроек. Видно, кто менял, правку можно вернуть.
-- Задачи агентов, все работы над одной фичей, даже из разных репозиториев. Сообщение агенту, «стоп» и «продолжить», в том числе с телефона.
-- Пауза работы ушедшего человека и расписания, если три результата подряд никто не посмотрел.
-- Исполнитель не отвечает, тогда на странице «не знаем», а не «работает». Число, которое не удалось прочесть, не показывается нулём.
+**What is in the page.** This is gathered from the notes. Its feature will give the exact list.
+- Sign-in through Keycloak or another OpenID Connect sign-in. The page never sees the company password.
+- What waits for you specifically: questions about both PRs and agent tasks.
+- Review: each reviewer's line, its usefulness and its price. From stage 4 these are stored in Postgres ([Reviewers](reviewers.md), section 12).
+- Review settings. An edit takes effect at once: the closed part makes a commit to the settings repository. You can see who made a change, and a change can be reverted.
+- Agent tasks, all work on one feature, even from different repositories. A message to the agent, "stop" and "continue", including from a phone.
+- A pause for the work of a person who has left, and for schedules when nobody has looked at three results in a row.
+- When the runner does not answer, the page says "we don't know", not "working". A number that could not be read is not shown as zero.
 
-Последние четыре пункта из раздела 4 [«Какие сервисы нам нужны»](services-we-need.md).
+The last four items come from section 4 of [Services we need](services-we-need.md).
 
-**Чего в странице нет:**
-- ключей: ни хоста, ни модели, ни шлюза;
-- своих решений. Каждое действие это вызов закрытой части, который можно сделать и без страницы. Так было в старом [ADR 19](../architecture/adrs/0019-the-console-holds-no-right.md) для консоли plow, его переписываем вместе с фичей страницы;
-- окна подтверждения пальцем, лицом или PIN. Его показывает закрытая часть (правило 9);
-- разметки из текста агента. Такой текст страница показывает только как простой текст.
+**What is not in the page:**
+- keys: not the host's, the model's or the gateway's;
+- decisions of its own. Each action is a closed-part call that can be made without the page. That was the old [ADR 19](../architecture/adrs/0019-the-console-holds-no-right.md) for the plow console, and we rewrite it together with the page feature;
+- a confirmation prompt by fingerprint, face or PIN. The closed part shows it (rule 9);
+- markup from agent text. The page shows such text only as plain text.
 
-**Из старого можно взять мысли.** Консоль plow описывали FEAT-3 и FEAT-4, их убрали 2026-12-21. Прочитать их можно на версии 0382362: [FEAT-3](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-3-console/intent.md), [FEAT-4](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-4-one-place-to-manage-the-platform/intent.md). Вход описывает [ADR 21](../architecture/adrs/0021-people-sign-in-with-openid-connect-only.md), он тоже ещё про plow.
+**Ideas can be taken from the old material.** FEAT-3 and FEAT-4 described the plow console; they were removed on 2026-12-21. They can be read at version 0382362: [FEAT-3](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-3-console/intent.md), [FEAT-4](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-4-one-place-to-manage-the-platform/intent.md). Sign-in is described in [ADR 21](../architecture/adrs/0021-people-sign-in-with-openid-connect-only.md), which also still describes plow.
 
-## 9. Что решает владелец до старта
+## 9. What the owner decides before the start
 
-1. **Писать шлюз и исполнитель сейчас, рядом с ревью?** Мы советуем да: писать сейчас, включать по прежнему порядку. Иначе, по разделу 4 [«Какие сервисы нам нужны»](services-we-need.md), агент ждёт, пока не готовы этап 2 и страница с закрытой частью.
-2. **Удалить старый код vizzori до первой строки нового?** Это вопрос 2 в [«Какие сервисы нам нужны»](services-we-need.md), раздел 10. Советуем да: четырём людям рядом со старым кодом легко ошибиться, что живое.
-3. **Сколько денег в месяц на ключ ревью?** Разработчиков несколько, значит PR больше и ревью дороже. Первую цену запуска даст прогон пробы в волне 1.
-4. **Какой Linux-сервер с `/dev/kvm` занять под агентов?** Это вопрос 1 в [«Своём запуске агентов»](own-agents.md), раздел 12. Без него Р4 в волне 1 готовит только набор вредных PR.
-5. **Какой GitLab в компании и какой тариф на GitHub?** От тарифа зависят правила 3 и 7 в закрытых репозиториях. vizzori и sluice публичные.
-6. **Можно ли отправлять поставщику модели код компании?** Нужно, если команда пробует ревью на коде компании.
-7. **Исполнитель и закрытая часть входят в FEAT-0 или получают свою фичу?** В README это не решено. Советуем свою: тогда у каждой фичи один хозяин, и Р3 с Р4 не правят одну папку.
-8. **Кто, кроме вас, ставит отметки, смотрит правки закрытой части и поднимает права?** Раздел 6.
-9. **Вопрос человеку отдельным куском 1d сразу после 1a?** Советуем да.
-10. **Оставить ли умолчание «на этапе 1 команда может выключить `bugs`»?** Его довод был такой: пока владелец один, запрет защищает только от него самого ([«Ревьюеры»](reviewers.md), раздел 15). С несколькими разработчиками довод слабеет. Советуем не переносить запреты раньше этапа 2, а поставить CODEOWNERS на `.vizzori/` в волне 0. Тогда выключить `bugs` в vizzori можно только с согласия владельца.
-11. **Страница папкой в vizzori или своим репозиторием?** Решено 2026-12-22: своим репозиторием ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Ещё открыто: имя, по умолчанию `vizzori-page`, и публичный ли он, по умолчанию да.
-12. **Кто делает страницу: Р1 с волны 2 или пятый человек с волны 1?** Раздел 7.
-13. **Какие наши предложения из раздела 11 брать?** Умолчание: стенд прогона и политику вопросов сразу, лёгкие агенты после 1a, остальное в идеях [«Роадмапа»](roadmap.md).
-14. **Сколько людей на старте и кто из них знает Rust?** Умолчания нет. От ответа зависит раздел 7.
-15. **Кто пишет общие договоры волны 0?** Умолчание: Р1 вместе с владельцем, договоры машины Р4. Если людей двое, договоры машины тоже пишет Р1.
+1. **Write the gateway and the runner now, beside review?** We advise yes: write them now, switch them on in the earlier order. Otherwise, per section 4 of [Services we need](services-we-need.md), the agent waits until stage 2 and the page with the closed part are ready.
+2. **Delete the old vizzori code before the first line of the new code?** This is question 2 in [Services we need](services-we-need.md), section 10. We advise yes: with the old code around, it is easy for four people to mistake what is live.
+3. **How much money per month for the review key?** Several developers mean more PRs, so review costs more. The trial replay in wave 1 gives the first price of a run.
+4. **Which Linux server with `/dev/kvm` to take for agents?** This is question 1 in [Running our own agents](own-agents.md), section 12. Without it, R4 prepares only the set of harmful PRs in wave 1.
+5. **Which GitLab does the company use, and which GitHub plan?** Rules 3 and 7 in private repositories depend on the plan. vizzori and sluice are public.
+6. **May the company's code be sent to the model provider?** Needed if the team tries review on the company's code.
+7. **Do the runner and the closed part go into FEAT-0 or get a feature of their own?** The README does not decide this. We advise a feature of their own: then each feature has one owner, and R3 and R4 do not edit the same folder.
+8. **Who besides you marks findings, checks changes to the closed part and raises rights?** Section 6.
+9. **The question to a person as a separate piece 1d right after 1a?** We advise yes.
+10. **Keep the default "at stage 1 a team may switch `bugs` off"?** Its argument was: while the owner is alone, a lock only protects against the owner. With several developers the argument weakens. We advise not to move locks earlier than stage 2, but to put CODEOWNERS on `.vizzori/` in wave 0. Then `bugs` can be switched off in vizzori only with the owner's consent.
+11. **The page as a folder in vizzori or in its own repository?** Decided 2026-12-22: its own repository ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Still open: the name, `vizzori-page` by default, and whether it is public, yes by default.
+12. **Who builds the page: R1 from wave 2 or a fifth person from wave 1?** Section 7.
+13. **Which of our proposals from section 11 to take?** Default: the replay stand and the question policy at once, light agents after 1a, the rest among the ideas in the [Roadmap](roadmap.md).
+14. **How many people at the start, and which of them knows Rust?** No default. Section 7 depends on the answer.
+15. **Who writes the shared contracts of wave 0?** Default: R1 together with the owner, and R4 the machine contracts. If there are two people, R1 writes the machine contracts too.
 
-## 10. Чему верить с осторожностью
+## 10. What to trust with caution
 
-- Четыре разработчика это наше допущение. Кто что умеет, мы не знаем: роли разделены по коду, а не по людям.
-- Сроков нет. Есть только оценка sluice в строках, и это сравнение с похожим кодом, а не замер. Сколько займёт новая программа ревью, не считали.
-- Писать шлюз и исполнитель рядом с ревью это отступление от порядка в заметках. Довод «пользователь ничего нового не видит, служб нет до этапа 4» мы не проверяли на деле.
-- Ворота взяты из заметок. Многие их числа наши, а не из исследований.
-- Фичи страницы ещё нет. Список в разделе 8 собран из заметок, точный даст она. Правило «закрытая часть держит старый вид вызова, пока страница не перешла на новый» наше, на деле его не проверяли.
-- Параллельная работа нескольких людей над FEAT-0 и FEAT-1 в loam не пробовалась. Порядок слияния даёт `loam dependencies`, но правки, которые задевают обе фичи, всё равно надо сводить руками.
-- Раздел 11 собран из заметок и ADR на 2026-12-22. Наши предложения в нём ни на чём не проверены.
+- Four developers is our assumption. We do not know who can do what: the roles are split by code, not by people.
+- There are no dates. There is only the sluice estimate in lines, and it is a comparison with similar code, not a measurement. Nobody has estimated how long the new review program will take.
+- Writing the gateway and the runner beside review departs from the order in the notes. We have not tested in practice the argument "users see nothing new, and there are no services before stage 4".
+- The gates are taken from the notes. Many of their numbers are ours, not from research.
+- The page feature does not exist yet. The list in section 8 is gathered from the notes; the feature will give the exact one. The rule "the closed part keeps the old form of a call until the page has moved to the new one" is ours and untested in practice.
+- Several people working in parallel on FEAT-0 and FEAT-1 has not been tried in loam. `loam dependencies` gives the merge order, but changes that touch both features still have to be reconciled by hand.
+- Section 11 is gathered from the notes and ADRs as of 2026-12-22. Our proposals in it are untested.
 
-## 11. Хотелки по потокам
+## 11. Wishes by stream
 
-Дата: 2026-12-22. Все хотелки из заметок и ADR в одном месте, у каждой поток, который её держит. **Решено** значит записано в ADR. **Нужно** значит владелец сказал, что нужно. **В плане** значит кусок уже есть в [«Роадмапе»](roadmap.md). **Вариант** и **предлагаем** решает владелец.
+Date: 2026-12-22. Every wish from the notes and ADRs in one place, each with the stream that holds it. **Decided** means recorded in an ADR. **Needed** means the owner has confirmed it is needed. **Planned** means the piece is already in the [Roadmap](roadmap.md). The owner decides on **Option** and **Proposed**.
 
-### Общее для всех агентов
+### Common to all agents
 
-| Хотелка | Статус | Поток | Когда | Откуда |
+| Wish | Status | Stream | When | Source |
 |---|---|---|---|---|
-| Агенты различаются профилем, а где агент работает, решает харнес | Решено | Р1 | Договоры в волне 0 | [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) |
-| CI и расписание только будят службу. Лёгкие агенты работают в службе, много запросов сразу | Решено | Р2 | 1a | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) |
-| Тяжёлые агенты подключаются: драйвер машины, образ, адаптер харнеса, инструменты и сеть. Администрирование правилами в файлах | Решено | Р4. Правила Р2, экраны Р5 | Договоры в волне 0, Incus в 3а | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
-| Свой скрипт компании как драйвер машины: VMware, просто KVM, Proxmox, облако. Допуск после набора проверок драйвера | Нужно, опционально | Р4 | После 3а, первый пример для libvirt | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
-| Работа это флоу: файл шагов, его исполняет решатель. Разные паттерны, сначала те, где решает код. Слово «флоу», потому что потоком здесь зовём работу человека | Решено | Движок Р1, правила и расписания Р2, шаги в машине Р4, конструктор Р5 | Договор шага в волне 0, флоу из файлов на этапе 3, конструктор на этапе 4 | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
-| Своя программа у своего агента, `harness: own`, и шаги без модели | Решено | Р4 | С первого тяжёлого флоу | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
-| Агент по расписанию, например пентестер | Может понадобиться | Р1, Р2, Р4 | Руками с этапа 3, по расписанию с этапа 5 | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
-| Вся модель через шлюз, лёгкие агенты и ревью тоже. Ключи поставщиков только в sluice, у каждого хозяин и предел | Решено | Р3, пропуск в харнесе Р1 | 1a, после ворот шлюза | [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) |
-| Свой ключ с пределом у человека, для его собственных инструментов. Ключ поставщика не покидает sluice | Решено | Р3. Экран выдачи Р5 | Командой владельца с этапа 3, на странице с этапа 4 | [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) |
-| Свои агенты команды | Нужно | Р1 | Свои ревьюеры на этапе 2 | [«Части»](parts.md), 1.1 |
-| Эскалация к более сильному агенту | Нужно | Р1. Пропуск на ступень Р3, тяжёлая ступень Р4 | Место в схеме с 1a, работает с этапа 3 | [«Роадмап»](roadmap.md), раздел 3 |
-| Что делать без ответа человека, задают настройки | Нужно. Набросок в «Частях» | Р2 | Договор вопроса в волне 0, файл на этапе 2 | [«Части»](parts.md), 2.2 |
+| Agents differ by profile, and the harness decides where an agent runs | Decided | R1 | Contracts in wave 0 | [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) |
+| CI and schedules only wake the service. Light agents run in the service, many requests at once | Decided | R2 | 1a | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) |
+| Heavy agents plug in: machine driver, image, harness adapter, tools and network. Administration by rules in files | Decided | R4. Rules R2, screens R5 | Contracts in wave 0, Incus in 3a | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
+| A company's own script as a machine driver: VMware, plain KVM, Proxmox, a cloud. Admitted after the driver test suite | Needed, optional | R4 | After 3a, the first example for libvirt | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
+| Work is a flow: a file of steps that the decider runs. Different patterns, first those where code decides. The word "flow", because "stream" here means one person's work | Decided | Engine R1, rules and schedules R2, steps in the machine R4, builder R5 | Step contract in wave 0, flows from files at stage 3, builder at stage 4 | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
+| A custom agent's own program, `harness: own`, and steps without a model | Decided | R4 | From the first heavy flow | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
+| A scheduled agent, for example a penetration tester | May be needed | R1, R2, R4 | By hand from stage 3, on a schedule from stage 5 | [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md) |
+| Every model call through the gateway, light agents and review included. Provider keys only in sluice, each with an owner and a limit | Decided | R3, the pass in the harness R1 | 1a, after the gateway gate | [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) |
+| A person's own key with a limit, for their own tools. The provider key never leaves sluice | Decided | R3. Issuing screen R5 | By a command the owner runs from stage 3, on the page from stage 4 | [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) |
+| The team's own agents | Needed | R1 | The team's own reviewers at stage 2 | [Parts](parts.md), 1.1 |
+| Escalation to a stronger agent | Needed | R1. Pass per rung R3, heavy rung R4 | A place in the schema from 1a, working from stage 3 | [Roadmap](roadmap.md), section 3 |
+| Settings decide what to do without a person's answer | Needed. A draft in Parts | R2 | Question contract in wave 0, file at stage 2 | [Parts](parts.md), 2.2 |
 
-### Ревьюер
+### Reviewer
 
-| Хотелка | Статус | Поток | Когда | Откуда |
+| Wish | Status | Stream | When | Source |
 |---|---|---|---|---|
-| Несколько настраиваемых ревьюеров | Решено | Р1 | 1a, 1b | [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) |
-| Читает описание PR и обсуждение, верит им ограниченно | Нужно | Р1 | FEAT-1, 1a | [«Части»](parts.md), 1.4 А |
-| Перепроверка по уверенности мини-агентом на `strong` | Нужно | Р1 | FEAT-1, 1a | [«Части»](parts.md), 1.4 Б |
-| Человека зовём только после проверки | Предлагаем | Р1 | 1d | [«Части»](parts.md), 1.4 В |
-| Отвечает в PR по упоминанию | Нужно | Р1, тригер Р2 | Предлагаем 1d | [«Части»](parts.md), 1.4 Г |
-| Учится на ответах команды | Нужно | Р1 | Предлагаем этап 2 | [«Части»](parts.md), 1.4 Г |
-| Голосование проходов, `verify: vote` | Вариант | Р1 | После прогона на истории | [«Части»](parts.md), 1.4 Д |
+| Several configurable reviewers | Decided | R1 | 1a, 1b | [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) |
+| Reads the PR description and discussion, and trusts them only so far | Needed | R1 | FEAT-1, 1a | [Parts](parts.md), 1.4 A |
+| Verification by confidence, with a mini agent on `strong` | Needed | R1 | FEAT-1, 1a | [Parts](parts.md), 1.4 B |
+| A person is called only after a check | Proposed | R1 | 1d | [Parts](parts.md), 1.4 C |
+| Answers in a PR when mentioned | Needed | R1, trigger R2 | Proposed 1d | [Parts](parts.md), 1.4 D |
+| Learns from the team's answers | Needed | R1 | Proposed stage 2 | [Parts](parts.md), 1.4 D |
+| Voting between model passes, `verify: vote` | Option | R1 | After a replay on history | [Parts](parts.md), 1.4 E |
 
-### Агент, который пишет код
+### Agent that writes code
 
-| Хотелка | Статус | Поток | Когда | Откуда |
+| Wish | Status | Stream | When | Source |
 |---|---|---|---|---|
-| Работа переживает машину, «стоп», «продолжить», сообщение агенту | В плане | Р4, Р3 | 3б | [«Свой запуск агентов»](own-agents.md), раздел 4 |
-| «Готово» решаем снаружи, тесты в чистой машине | В плане | Р4, Р2 | 3в | там же, раздел 3 |
-| План до начала работы | Нужно. Это лёгкий агент | Р1 | Этап 3, кусок не выбран | [«Части»](parts.md), 2.4 |
-| Сам чинит свой PR | Нужно | Р1 решатель, Р4 | После 3в | там же |
-| Забрать работу к себе и вернуть | Нужно | Р2 закрытая часть, Р4 | После 3б | там же |
+| Work survives the machine, "stop", "continue", a message to the agent | Planned | R4, R3 | 3b | [Running our own agents](own-agents.md), section 4 |
+| "Done" is decided outside: approved tests and the pipeline, not the agent's word | Planned | R4, R2 | 3c | Same note, section 3 |
+| Tests first, then code: a test agent before the code, a person approves the tests, a pipeline with linters, tests and SonarQube before review. A separate repository of tests with a mini environment on mocks | Needed (2026-12-23) | R4 the machine and the mini environment, R1 the flow, R2 the team's CI and the second repository | 3c. Load and chaos tests at night from stage 5 | Same note, section 3 |
+| A plan before work starts | Needed. It is a light agent | R1 | Stage 3, piece not chosen | [Parts](parts.md), 2.4 |
+| Fixes its own PR | Needed | R1 the decider, R4 | After 3c | Same place |
+| Take the work over yourself and hand it back | Needed | R2 the closed part, R4 | After 3b | Same place |
+| A task from chat or a terminal, the model's questions to a person live, the answer into the same conversation. The end goal, like Claude Code or Copilot in the cloud | Needed | R4 the adapter and the runner, R2 the closed part, R5 the chat | Contract in wave 0, terminal from 3b, chat on the page from stage 4 | [Parts](parts.md), 2.4 |
 
-### Люди
+### People
 
-| Хотелка | Статус | Поток | Когда | Откуда |
+| Wish | Status | Stream | When | Source |
 |---|---|---|---|---|
-| Вопрос одному названному человеку | В плане | Р1 или Р2 | 1d, этап 2 | [«Какие сервисы нам нужны»](services-we-need.md), раздел 4 |
-| Одно место для всего | В плане | Р5 | Этап 4 | [ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), раздел 8 |
+| A question to one named person | Planned | R1 or R2 | 1d, stage 2 | [Services we need](services-we-need.md), section 4 |
+| One place for everything | Planned | R5 | Stage 4 | [ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), section 8 |
 
-### Наши предложения 2026-12-22
+### Our proposals, 2026-12-22
 
-| Что | Зачем | Поток | Когда |
+| What | Why | Stream | When |
 |---|---|---|---|
-| **Стенд прогона для любого профиля.** `review replay` для всех агентов: у профиля свой набор случаев, новая версия включается, только если обошла текущую | Без него нельзя безопасно пускать свои агенты команды, лестницу и обучение на ответах | Р1 | Волна 1, вместе с `review replay` |
-| **Ещё лёгкие агенты:** разбор красного CI по журналу, черновик описания PR | Польза людям до тяжёлых агентов. Проверка, что служба правда общая | Р1 | После 1a |
-| **Тригер из трекера задач:** задача с меткой запускает агента плана, потом агента кода | Ещё один тригер, без привязки к трекеру | Р2 | Этап 3, вместе с агентом плана |
-| **Политика вопросов файлом** | Ответ на хотелку «что можно без человека, задают настройки» | Р2 | Договор в волне 0, файл на этапе 2 |
-| **Экономия на модели:** кэш промпта для запросов к одной модели по одному PR, пакетная обработка для ночного аудита | Чтение из кэша у Opus 5.5 в 20 раз дешевле обычного входа (справочник Claude API на 2026-11-03). Цену пакетной обработки проверить | Р1 | Когда цена ревью станет заметной |
-| **«Нет эксплойта, нет отчёта»** для замечаний о безопасности: подтверждаем тяжёлым прогоном, где можно | Так делает Shannon ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)) | Р1 и Р4 | После 3а |
+| **A replay stand for any profile.** `review replay` for all agents: each profile has its own set of cases, and a new version is switched on only if it beats the current one | Without it we cannot safely let in the team's own agents, the ladder and learning from answers | R1 | Wave 1, together with `review replay` |
+| **More light agents:** reading a red CI from its log, a draft PR description | Useful to people before heavy agents. A check that the service really is shared | R1 | After 1a |
+| **A trigger from the issue tracker:** an issue with a label starts the plan agent, then the code agent | One more trigger, not tied to one tracker | R2 | Stage 3, together with the plan agent |
+| **The question policy as a file** | An answer to the wish "settings decide what can be done without a person" | R2 | Contract in wave 0, file at stage 2 |
+| **Saving on the model:** prompt caching for requests to one model on one PR, batch processing for the nightly audit | A cache read on Opus 5.5 is 20 times cheaper than regular input (Claude API reference as of 2026-11-03). Check the batch price | R1 | When the cost of review becomes noticeable |
+| **"No exploit, no report"** for security findings: confirm with a heavy run where possible | Shannon does this ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)) | R1 and R4 | After 3a |
 
-### Сколько людей и какие потоки
+### How many people and which streams
 
-Потоки идут по слоям [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) и [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md). Сначала волна 0 и договоры: пока их нет, параллельная работа ломает друг друга.
+The streams follow the layers of [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) and [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md). Wave 0 and the contracts come first: until they exist, parallel work breaks itself.
 
-- **Двое, кроме владельца:** Р1 и Р2. Этап 1 и 1d. Этап 1 ждёт ворот sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)), поэтому sluice до ворот пишет тот из двоих, кто знает Rust (раздел 9, вопрос 14). Тяжёлые агенты ждут, но договоры машины всё равно пишем в волне 0.
-- **Трое:** плюс Р3. sluice до своих ворот, потом этот же человек берёт машину.
-- **Четверо:** Р3 и Р4 отдельно. Страницу с волны 2 берёт Р1.
-- **Пять и больше:** пятый на страницу. Шестой на образы и инструменты для тяжёлых агентов или на пробные репозитории и наборы вредных PR.
+- **Two, besides the owner:** R1 and R2. Stage 1 and 1d. Stage 1 waits for the sluice gate ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)), so whichever of the two knows Rust writes sluice up to its gate (section 9, question 14). Heavy agents wait, but we still write the machine contracts in wave 0.
+- **Three:** add R3. sluice up to its gate, then the same person takes the machine.
+- **Four:** R3 and R4 separately. From wave 2, R1 takes the page.
+- **Five or more:** the fifth on the page. The sixth on images and tools for heavy agents, or on test repositories and sets of harmful PRs.
 
-Р4 нужен только тяжёлым агентам. Р3 с [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) нужен и ревью: 1a ждёт ворот шлюза. Когда договоры волны 0 слиты, поток Р4 ревью не задевает.
+R4 is needed only by heavy agents. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) review needs R3 too: 1a waits for the gateway gate. Once the wave 0 contracts are merged, R4's stream does not touch review.

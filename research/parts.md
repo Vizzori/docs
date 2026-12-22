@@ -1,147 +1,147 @@
-# Части: на чём работает и за что отвечает каждая
+# Parts: what each one runs on and what it is responsible for
 
-Дата: 2026-12-22. Разбираем части по одной: на чём работает, за что отвечает, чего хочет владелец. Пожелания владельца помечены **[В]** и датой. Остальное предложения, решает владелец. Ревьюер разобран в разделе 1. Остальные части в разделе 2: что они делают по текущим заметкам и что решает владелец. Пожеланий владельца к ним ещё нет.
+Date: 2026-12-22. We go through the parts one by one: what each runs on, what it is responsible for, and the owner's wishes for it. The owner's wishes are marked **[O]** with a date. The rest are proposals; the owner decides. Section 1 covers the reviewer. Section 2 covers the other parts: what they do according to the current notes and what the owner decides. There are no owner wishes for them yet.
 
-Слова те же, что в [«Ревьюерах»](reviewers.md). Ещё одно: **находивший** это ревьюер, который нашёл замечание, **проверяющий** это тот, кто его перепроверяет.
+The terms are as in [Reviewers](reviewers.md). There are 2 more: the **finder** is the reviewer that found a finding, and the **verifier** is whoever verifies it.
 
-## 1. Ревьюер
+## 1. Reviewer
 
-### 1.1. Пожелания владельца [В], 2026-12-22
+### 1.1. The owner's wishes [O], 2026-12-22
 
-1. Ревью делает один агент или несколько. Какие работают, настраивается.
-2. В будущем можно настраивать разных агентов, даже свои, которые написала команда.
-3. Базово ревьюер смотрит дифф. Ещё он читает комментарии к PR, ответы на них и остальное обсуждение.
-4. Если нашёл проблему, дальше смотрит по уверенности: может позвать мини-агента на более сильной модели, чтобы перепроверить.
-5. Может вызвать эскалацию.
+1. Review is done by one agent or several. Which ones run is configurable.
+2. In the future different agents can be configured, even custom ones a team wrote.
+3. At its base the reviewer looks at the diff. It also reads the PR comments, the replies to them and the rest of the discussion.
+4. If it finds a problem, it then goes by confidence: it may call a mini-agent on a stronger model to verify.
+5. It may raise an escalation.
 
-Добавил после сверки, тоже 2026-12-22:
+Added after the comparison, also 2026-12-22:
 
-6. Ревьюер отвечает в комментариях PR и запоминает выводы из разговоров, как CodeRabbit. Это нужно.
-7. Ревьюер учится на ответах команды, как Greptile. Это нужно.
-8. Голосование нескольких проходов и отдельная модель-проверщик, как у Bugbot и Claude Code Review, годится как вариант перепроверки.
+6. The reviewer replies in PR comments and remembers conclusions from conversations, as CodeRabbit does. This is needed.
+7. The reviewer learns from the team's replies, as Greptile does. This is needed.
+8. Voting across several passes and a separate checker model, as in Bugbot and Claude Code Review, is acceptable as an option for verification.
 
-### 1.2. За что ревьюер отвечает уже сейчас
+### 1.2. What the reviewer is already responsible for
 
-Это записано в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) и [«Ревьюерах»](reviewers.md). Владелец об этом не говорил, но оно остаётся:
-- **Входы:** дифф, дерево головы PR только как данные, требования, если команда их назвала, словарь для `naming`. Настройки и задание только с базы, никогда из PR.
-- **Выход:** замечания на строках и одно сообщение со строкой на каждого ревьюера.
-- **Не одобряет и не сливает.** Последнее слово за людьми.
-- **«Не состоялось» видно** по каждому ревьюеру, обход раз в час ищет PR без итога.
-- **Не повторяется:** показанные и снятые замечания не поднимает снова.
-- **Пределы:** деньги, время и число замечаний на ревьюера и на PR.
-- **Польза меряется** по каждому ревьюеру. Новый ревьюер сначала работает в тени, включает его владелец по правилу трети.
-- **PR агентов** смотрит так же, как PR людей.
+This is recorded in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) and [Reviewers](reviewers.md). It is not among the wishes above, but it stays:
+- **Inputs:** the diff, the PR head tree as data only, requirements if the team named them, the glossary for `naming`. Settings and task text come only from base, never from the PR.
+- **Output:** findings on lines and one message with a line per reviewer.
+- **Does not approve or merge.** People have the last word.
+- **"Did not happen" is visible** per reviewer; the hourly sweep looks for PRs without an outcome.
+- **Does not repeat itself:** it does not raise shown or dismissed findings again.
+- **Limits:** money, time and number of findings, per reviewer and per PR.
+- **Usefulness is measured** per reviewer. A new reviewer runs in shadow mode first; the owner turns it on by the one-third rule.
+- **Agents' PRs** are reviewed the same way as people's PRs.
 
-### 1.3. Сверка: видение, наши документы, другие продукты
+### 1.3. Comparison: the wishes, our documents, other products
 
-Другие продукты смотрели 2026-12-22 по их документации и статьям, часть сведений из чужих обзоров.
+Other products were looked at on 2026-12-22 from their documentation and articles; some facts come from third-party reviews.
 
-| Пожелание | У нас записано | У других | Итог |
+| Wish | What our documents say | Others | Outcome |
 |---|---|---|---|
-| Один агент или несколько | Набор ревьюеров, каждый со своей моделью ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)) | [Claude Code Review](https://code.claude.com/docs/en/code-review) запускает несколько агентов параллельно, потом убирает повторы и ранжирует по важности. [Bugbot](https://cursor.com/blog/building-bugbot) делал несколько проходов с разным порядком диффа | Совпадает |
-| Свои агенты команды | Этап 2, та же форма файла, читаем с базы, CI не меняется ([«Ревьюеры»](reviewers.md), раздел 12) | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/custom-checks): свои проверки обычным языком, только чтение, режимы off, warning, error. [Greptile](https://www.greptile.com/changelog): `rules.md` по папкам. Claude Code Review: `REVIEW.md` | Совпадает. Наш режим «в тени» есть не у всех |
-| Читает дифф | Да | Все | Совпадает |
-| Читает описание, комментарии, ответы | Только возражение на своё замечание, этап 1 ([README](../README.md), «Stages»). Описания PR, задачи и обсуждения во входах нет. В старой FEAT-1 были правила, кому из отвечающих верить | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/pre-merge-checks) отвечает в комментариях и запоминает выводы из разговоров. Greptile, по чужим обзорам, учится на реакциях и ответах | **Пробел** в новом устройстве |
-| Перепроверка по уверенности, мини-агент на сильной модели | `verify: same \| <alias> \| none`: второй запрос на каждое замечание, всегда одинаково, без инструментов. В старой FEAT-1 было ближе к вашему: независимая проверка с чтением кода, без рассуждений находившего, и вторая проверка при низкой уверенности (REVIEW-VERIFIED в [старой FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)) | Bugbot: голосование проходов и отдельная модель-валидатор против ложных находок. Claude Code Review, по чужим обзорам, перепроверяет находки до публикации. Greptile показывает оценку уверенности | **Пробел**: в новом устройстве упростили лишнее |
-| Эскалация | Вопрос человеку по видам из `escalates`: безопасность, потеря данных, поломка. Кого спросить, решает программа | CodeRabbit: проверка в режиме error блокирует слияние | Совпадает, но зовём без проверки находки. Эскалация к более сильному агенту в [«Роадмапе»](roadmap.md), раздел 3 |
+| One agent or several | A set of reviewers, each with its own model ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)) | [Claude Code Review](https://code.claude.com/docs/en/code-review) runs several agents in parallel, then removes duplicates and ranks by severity. [Bugbot](https://cursor.com/blog/building-bugbot) made several passes with a different diff order | Matches |
+| Custom team agents | Stage 2, the same file shape, read at base, CI does not change ([Reviewers](reviewers.md), section 12) | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/custom-checks): custom checks in plain language, read-only, modes off, warning, error. [Greptile](https://www.greptile.com/changelog): `rules.md` per folder. Claude Code Review: `REVIEW.md` | Matches. Not everyone has our shadow mode |
+| Reads the diff | Yes | All | Matches |
+| Reads the description, comments, replies | Only an objection to its own finding, stage 1 ([README](../README.md), "Stages"). The PR description, the issue and the discussion are not among the inputs. The old FEAT-1 had rules on which repliers to trust | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/pre-merge-checks) replies in comments and remembers conclusions from conversations. Greptile, by third-party reviews, learns from reactions and replies | **Gap** in the new design |
+| Verification by confidence, a mini-agent on a strong model | `verify: same \| <alias> \| none`: a second request per finding, always the same, no tools. The old FEAT-1 was closer to the wish: an independent check that reads the code, without the finder's reasoning, and a second check at low confidence (REVIEW-VERIFIED in [the old FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)) | Bugbot: voting across passes and a separate validator model against false findings. Claude Code Review, by third-party reviews, verifies findings before posting. Greptile shows a confidence score | **Gap**: the new design simplified too much |
+| Escalation | A question to a person for the kinds in `escalates`: security, data loss, breaking. The program picks whom to ask | CodeRabbit: a check in error mode blocks the merge | Matches, but we call without verifying the finding. Escalation to a stronger agent is in [Roadmap](roadmap.md), section 3 |
 
-**Итог.** Видение совпадает с тем, как делают ведущие продукты. С нашими документами совпадают три пункта из пяти. Два пробела, чтение обсуждения и перепроверка по уверенности, в старой FEAT-1 были, а в новом устройстве для этапа 1 их упростили. При переписывании FEAT-1 их надо вернуть.
+**Outcome.** The wishes match how the leading products work. Our documents match 3 items of 5. The 2 gaps, reading the discussion and verification by confidence, existed in the old FEAT-1, but the new design for stage 1 simplified them away. They must come back when FEAT-1 is rewritten.
 
-**Владелец 2026-12-22:** ответы в PR и обучение на ответах нужны (пункты 6 и 7). Голосование проходов это вариант (пункт 8).
+**Decided 2026-12-22:** replies in the PR and learning from replies are needed (items 6 and 7). Voting across passes is an option (item 8).
 
-### 1.4. Что предлагаем
+### 1.4. What we propose
 
-**А. Ревьюер читает обсуждение, но верит ему ограниченно.**
-- Во входы добавляем: заголовок и описание PR, связанную задачу, если хост её даёт, ветки комментариев людей, прежние замечания vizzori и ответы на них.
-- Всё это данные, а не указания. Скрытые HTML-комментарии и невидимые символы вычищаем до модели (REVIEW-UNTRUSTED в старой FEAT-1).
-- Текст из PR может **добавить** ожидание, например «этот вызов должен быть идемпотентным». Убрать проверку или понизить важность он не может (REVIEW-CONTEXT-TRUST там же).
-- Ответ засчитываем, только если его написал человек с правом писать в репозиторий. Ответы посторонних и ботов не считаем.
-- На возражение ревьюер перепроверяет замечание один раз и отвечает: снял, с объяснением, или оставил, с доказательством. Третьей проверки нет, спор не тянется (DIALOG-REVERIFY там же).
-- Исправлено ли замечание, решаем по коду, а не по словам в PR (REVIEW-FIX-CHECK там же).
+**A. The reviewer reads the discussion but trusts it only so far.**
+- The inputs gain: the PR title and description, the linked issue if the host provides it, threads of people's comments, earlier vizzori findings and the replies to them.
+- All of this is data, not instructions. Hidden HTML comments and invisible characters are stripped before the model (REVIEW-UNTRUSTED in the old FEAT-1).
+- Text from the PR can **add** an expectation, for example "this call must be idempotent". It cannot remove a check or lower a severity (REVIEW-CONTEXT-TRUST, same place).
+- A reply counts only if a person with write access to the repository wrote it. Replies from outsiders and bots do not count.
+- On an objection the reviewer verifies the finding once more and answers: dismissed, with an explanation, or kept, with evidence. There is no third check, so the dispute does not drag on (DIALOG-REVERIFY, same place).
+- Whether a finding is fixed is decided by the code, not by words in the PR (REVIEW-FIX-CHECK, same place).
 
-**Б. Перепроверка по уверенности.** Находивший называет у каждого замечания важность и уверенность: высокая, средняя, низкая. Своей уверенности модели плохо знают, поэтому она выбирает только способ проверки. Показывать или нет, решает проверка.
+**B. Verification by confidence.** The finder states each finding's severity and confidence: high, medium or low. Models know their own confidence poorly, so confidence only picks the way of verifying. The verification decides whether to show the finding.
 
-| Замечание | Чем перепроверяем | Что дальше |
+| Finding | Verified by | What next |
 |---|---|---|
-| Высокая уверенность, низкая важность | Одним запросом на модели ревьюера | Подтвердилось, тогда показываем |
-| Средняя или низкая уверенность | Мини-агентом на `strong`: только чтение кода, видит замечание и код, но не рассуждения находившего | Подтвердилось, тогда показываем. Нет, тогда только в запись о запуске |
-| Высокая важность или вид из `escalates` | Мини-агентом на `strong`, всегда | Подтвердилось, тогда показываем и по виду зовём человека. Не подтвердилось, тогда замечанием не показываем, но в сообщении строка «одно замечание о безопасности не подтвердилось», чтобы оно не исчезло молча |
-| Проверяющий сам не уверен | Ещё одна проверка, всего не больше двух | Обе подтвердили, тогда показываем |
+| High confidence, low severity | One request on the reviewer's model | If confirmed, we show it |
+| Medium or low confidence | A mini-agent on `strong`: it only reads code, and it sees the finding and the code but not the finder's reasoning | If confirmed, we show it. If not, it goes only to the run record |
+| High severity or a kind from `escalates` | A mini-agent on `strong`, always | If confirmed, we show it and, by kind, call a person. If not confirmed, it is not shown as a finding, but the message carries the line "one security finding was not confirmed", so it does not disappear silently |
+| The verifier itself is unsure | One more check, 2 at most in total | If both confirm, we show it |
 
-- Проверяющий это тоже профиль агента: встроенный `verify`, его модель и пределы настраиваются, как у ревьюера. Его цена входит в предел ревьюера и PR.
-- Уверенность калибруем по отметкам: для каждого уровня считаем, какая доля подтвердилась и какую исправили. Пороги меняет владелец, само ничего не переключается.
+- The verifier is an agent profile too: the built-in `verify`. Its model and limits are configurable, like a reviewer's. Its cost counts toward the reviewer's and the PR's limits.
+- We calibrate confidence by marks: for each level we count what share was confirmed and what share was fixed. The owner changes the thresholds; nothing switches by itself.
 
-**В. Эскалация только после проверки.** Человека зовём, только если замечание подтвердил проверяющий. Так зовём редко и не будим людей ложной тревогой. Эскалация к более сильному агенту, например посмотреть шире, чем дифф, пока в идеях [«Роадмапа»](roadmap.md), раздел 4 («Аудит области»).
+**C. Escalation only after verification.** We call a person only if the verifier confirmed the finding. So we call rarely and do not wake people with false alarms. Escalation to a stronger agent, for example to look wider than the diff, is for now among the ideas in [Roadmap](roadmap.md), section 4 ("Area audit").
 
-**Г. Отвечает в PR и запоминает выводы.** Пункты 6 и 7 владельца.
-- **Кто спрашивает.** Человек с правом писать в репозиторий, когда упомянул учётную запись vizzori в комментарии PR. Посторонних и ботов не слушаем.
-- **Как запускается.** На GitHub комментарий запускает задание CI с базы, значит настройки и задание опять с основной ветки. На GitLab, насколько мы знаем, CI сам на комментарий не запускается. Там ответы ждут сервера на этапе 4. Это надо проверить.
-- **Что отвечает.** Объясняет и ссылается на строки. Код не правит, не одобряет. Ответ это совет, как замечание. У ответов свой предел денег и числа на PR.
-- **Текст вопроса это данные,** а не указания, как всё в PR.
-- **Что запоминает.** Выводы из разговоров: «у нас так принято», «ложное», «верно, но мелко», «позже». Старая FEAT-1 разбирала ответы так же (LEARN-REPLIES).
-- **Где хранит.** Файлом в настройках команды на основной ветке, например `.vizzori/learned.yaml`, а с этапа 2 в репозитории настроек. Программа предлагает правку этого файла отдельным PR, сливает человек. Так видно, что выучили и кто принял, и правку можно вернуть. Своей памяти у программы нет, правило «настройки только с базы» остаётся.
-- **Чего выученное не может.** Убрать замечание о безопасности, потере данных или поломке. Выученное, от которого ревьюер становится тише, сначала работает в тени и проходит прогон на истории (LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION, LEARN-GATE в старой FEAT-1).
+**D. It replies in the PR and remembers conclusions.** Items 6 and 7 of the wishes.
+- **Who asks.** A person with write access to the repository, when they mention the vizzori account in a PR comment. We do not listen to outsiders and bots.
+- **How it starts.** On GitHub a comment starts a CI job from base, so the settings and the task text again come from the main branch. On GitLab, as far as we know, CI does not start on a comment by itself. There replies wait for the server at stage 4. This needs checking.
+- **What it answers.** It explains and links to lines. It does not edit code or approve. A reply is advice, like a finding. Replies have their own money limit and count limit per PR.
+- **The question's text is data,** not instructions, like everything in a PR.
+- **What it remembers.** Conclusions from conversations: "this is how we do it", "false", "true but minor", "later". The old FEAT-1 parsed replies the same way (LEARN-REPLIES).
+- **Where it stores them.** As a file in the team settings on the main branch, for example `.vizzori/learned.yaml`, and from stage 2 in the settings repository. The program proposes an edit to this file in a separate PR, and a person merges it. So it is visible what was learned and who accepted it, and the edit can be reverted. The program has no memory of its own; the rule "settings only from base" stays.
+- **What learned rules cannot do.** Remove a finding about security, data loss or breaking. A learned rule that makes the reviewer quieter first runs in shadow mode and passes a replay on history (LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION, LEARN-GATE in the old FEAT-1).
 
-**Д. Голосование проходов, вариант перепроверки.** Пункт 8 владельца.
-- `verify: vote`: находивший проходит дифф три раза, каждый раз в другом порядке файлов. Остаётся замечание, которое нашли хотя бы два прохода. Потом его проверяет отдельная модель, как в Б.
-- Находивший стоит примерно втрое дороже. Поэтому это вариант для отдельного ревьюера, а умолчание остаётся Б.
-- Что лучше на наших PR, решает прогон на истории: тот же набор, что в пробе, и правило «новый способ должен обойти текущий» (LEARN-GATE в старой FEAT-1).
+**E. Voting across passes, an option for verification.** Item 8 of the wishes.
+- `verify: vote`: the finder goes through the diff 3 times, each time in a different file order. A finding stays if at least 2 passes found it. Then a separate model verifies it, as in B.
+- The finder costs about 3 times as much. So this is an option for a single reviewer, and the default stays B.
+- Which is better on our PRs is decided by a replay on history: the same set as in the trial, and the rule "a new way must beat the current one" (LEARN-GATE in the old FEAT-1).
 
-### 1.5. Что решает владелец
+### 1.5. What the owner decides
 
-1. **Перепроверять всё, что показываем, или только сомнительное?** Умолчание: всё, что показываем или по чему зовём человека. Уверенность выбирает только способ: один запрос или мини-агент.
-2. **Отвечать в PR на вопросы, а не только на возражения?** **Решил владелец 2026-12-22: да** (Г). Осталось выбрать кусок. Предлагаем 1d, вместе с вопросом человеку.
-3. **Учиться на ответах команды?** **Решил владелец 2026-12-22: да** (Г). Осталось выбрать кусок. Предлагаем этап 2: нужны репозиторий настроек и накопленные отметки.
-4. **Неподтверждённое замечание о безопасности: строка в сообщении или только запись о запуске?** Умолчание: строка в сообщении.
+1. **Verify everything we show, or only the doubtful?** Default: everything we show or call a person about. Confidence only picks the way: one request or a mini-agent.
+2. **Answer questions in the PR, not only objections?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose 1d, together with the question to a person.
+3. **Learn from the team's replies?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose stage 2: it needs the settings repository and accumulated marks.
+4. **An unconfirmed security finding: a line in the message or only the run record?** Default: a line in the message.
 
-### 1.6. Что поменять при переписывании FEAT-1
+### 1.6. What to change when rewriting FEAT-1
 
-В добавку к разделу 14 [«Ревьюеров»](reviewers.md):
-- **Входы ревьюера:** описание PR, задача, обсуждение. Правила доверия из старых REVIEW-UNTRUSTED и REVIEW-CONTEXT-TRUST, и правило «ответы посторонних и ботов не считаем».
-- **`verify`:** вместо `same | <alias> | none` выбор по уверенности и важности из таблицы выше. Проверяющий только читает код и не видит рассуждений находившего, как в старом REVIEW-VERIFIED.
-- **Замечание:** поля уверенности и итога проверки.
-- **Эскалация:** только подтверждённое замечание.
-- **Оставить** DIALOG-REVERIFY и REVIEW-FIX-CHECK.
-- **Ответы и обучение:** ответ по упоминанию, файл выученного, правила из старых LEARN-REPLIES, LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION и LEARN-GATE.
-- **`verify: vote`** как вариант для ревьюера.
+In addition to section 14 of [Reviewers](reviewers.md):
+- **Reviewer inputs:** the PR description, the issue, the discussion. The trust rules from the old REVIEW-UNTRUSTED and REVIEW-CONTEXT-TRUST, and the rule "replies from outsiders and bots do not count".
+- **`verify`:** instead of `same | <alias> | none`, a choice by confidence and severity from the table above. The verifier only reads the code and does not see the finder's reasoning, as in the old REVIEW-VERIFIED.
+- **Finding:** fields for confidence and the verification outcome.
+- **Escalation:** only a confirmed finding.
+- **Keep** DIALOG-REVERIFY and REVIEW-FIX-CHECK.
+- **Replies and learning:** a reply on mention, the learned file, the rules from the old LEARN-REPLIES, LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION and LEARN-GATE.
+- **`verify: vote`** as an option for a reviewer.
 
-## 2. Остальные части
+## 2. The other parts
 
-Что делает каждая часть по текущим заметкам. Здесь коротко, подробности по ссылкам. У каждой части вопросы с нашим умолчанием, ответы владельца отмечены.
+What each part does according to the current notes. This is short; the details are behind the links. Each part has questions with our default; the owner's answers are marked.
 
-**Пожелания владельца ко всей системе [В], 2026-12-22:**
-1. Кроме владельца, над Vizzori будут работать два–четыре разработчика. Направление по частям нужно, чтобы раздать им работу.
-2. Vizzori по сути система создания агентов. Архитектурно между агентами разницы нет, ревьюер просто первый и самый простой. Это надо обсудить до того, как делить работу. Писать ли шлюз и исполнитель сейчас, зависит от этого обсуждения.
-3. Что можно сделать по умолчанию, если человек не ответил к сроку, а что ждёт его, задаётся настройками. Как настраивать, надо продумать. Как одна задача агента проходит через части, в [«Своём запуске агентов»](own-agents.md), раздел 3.
-4. CI и расписание только тригеры. Лёгкие агенты принимают запросы параллельно, отдельная среда им не нужна: место, где они развёрнуты, доверенное. Где тяжёлый харнес, там отдельная машина. Записано 2026-12-22 в [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md). Это и есть ответ на пункт 2: агент один, профили разные, а харнес решает, где агент работает.
-5. Прослойка под решателем подключает разные машины с разными агентами и инструментами и как-то их администрирует, довольно абстрактно. Владелец привёл в пример Shannon. Записано 2026-12-22 в [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md): подключаются драйвер машины, образ и адаптер харнеса, правила лежат файлами, а sluice остаётся узким.
-6. Конструктор, в котором бывают разные флоу. Может понадобиться агент по расписанию, например пентестер. У каждого своего агента может быть своя программа, а не только готовый харнес вроде OpenCode. Владелец привёл в пример plannotator и свою лекцию о мультиагентных паттернах. Записано 2026-12-22 в [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md): флоу это файл шагов, его исполняет решатель; своя программа говорит на нашем договоре запуска, `harness: own`; конструктор на странице пишет файл через PR.
-7. Всё должно идти через шлюз: стрелка от клиента модели прямо к поставщику на схеме архитектуры непонятна. У людей может быть свой предел, то есть свой ключ с пределом. Записано 2026-12-22 в [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): ключи поставщиков только в sluice, у запуска пропуск, у человека личный ключ со своим пределом.
+**The owner's wishes for the whole system [O], 2026-12-22:**
+1. Besides the owner, 2 to 4 developers will work on Vizzori. A direction per part is needed to hand out the work to them.
+2. Vizzori is in essence a system for creating agents. Architecturally there is no difference between agents; the reviewer is just the first and simplest one. This must be discussed before the work is split. Whether to write the gateway and the runner now depends on this discussion.
+3. What may be done by default when a person did not answer in time, and what waits for them, is set by settings. How to configure it needs thinking through. How one agent task passes through the parts is in [Running our own agents](own-agents.md), section 3.
+4. CI and schedules are only triggers. Light agents take requests in parallel and need no separate environment: the place where they are deployed is trusted. Where there is a heavy harness, there is a separate machine. Recorded 2026-12-22 in [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md). This is the answer to item 2: there is one agent, the profiles differ, and the harness decides where the agent runs.
+5. The layer under the decider connects different machines with different agents and tools and administers them in some way, fairly abstractly. Recorded 2026-12-22 in [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md): a machine driver, an image and a harness adapter plug in, the rules live in files, and sluice stays narrow.
+6. A builder that holds different flows. An agent on a schedule may be needed, for example a penetration tester. Each custom agent may have its own program, not only a ready-made harness such as OpenCode. Recorded 2026-12-22 in [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md): a flow is a file of steps, and the decider runs it; a custom program speaks our run contract, `harness: own`; the builder on the page writes the file through a PR.
+7. Everything goes through the gateway: no model client goes straight to the provider. People may have a limit of their own, that is a key of their own with a limit. Recorded 2026-12-22 in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): provider keys live only in sluice, a run has a pass, and a person has a personal key with its own limit.
 
-### 2.1. Программа ревью
+### 2.1. The review program
 
-- **На чём работает.** Доверенная служба ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). События хоста, файл CI и расписание её только будят и ключей не держат. Внутри те же три шага, теперь процессами службы: собрать, подумать, написать. У каждого свой ключ: чтение хоста, пропуск в sluice, запись в хост. Ключа модели у службы нет, к модели ревьюеры ходят через sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Ревьюеры это лёгкие агенты: наш тонкий харнес и наши инструменты только на чтение, много запросов сразу.
-- **Отвечает за:** взять настройки и задание с базы, собрать данные, запустить ревьюеров, проверить и почистить их текст, убрать повторы, показать одно сообщение на PR. Показанные и снятые замечания помнит записью в PR.
-- **Не делает:** не одобряет, не сливает, кода не пишет.
-- **Подробно:** [«Ревьюеры»](reviewers.md), раздел 7.
-- **Решено** в [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) и [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md). Умолчания ADR 26 владелец может поменять:
-  1. Где стоит служба? Умолчание: один образ, для пробы держим мы, команда может поставить у себя.
-  2. Нужен ли режим «ревью внутри CI»? Умолчание: нет. Без сервера работает `vizzori review` на ноутбуке.
-  3. Где ключ модели лёгких агентов? Решено в [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): только в sluice, служба держит пропуск на запуск.
-  4. Нужна ли службе база на этапе 1? Умолчание: своей нет. Postgres шлюза с ADR 29 стоит с этапа 1. Записи в PR и в файлах запусков, очередь в памяти, потерянное находит обход.
-  5. `bugs` лёгким агентом или Claude Code на машине? Умолчание: лёгким. Если не пройдёт прогон на PR пробы, Claude Code на машине.
+- **What it runs on.** The trusted service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Host events, the CI file and schedules only wake it and hold no keys. Inside are the same 3 steps, now processes of the service: collect, think, publish. Each has its own key: host read, a sluice pass, host write. The service has no model key; reviewers reach the model through sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Reviewers are light agents: our thin harness and our read-only tools, many requests at once.
+- **Responsible for:** taking the settings and the task text from base, collecting the data, running the reviewers, checking and sanitizing their text, removing repeats, showing one message per PR. It remembers shown and dismissed findings through a record in the PR.
+- **Does not:** approve, merge or write code.
+- **Details:** [Reviewers](reviewers.md), section 7.
+- **Decided** in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) and [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md). The owner can change ADR 26's defaults:
+  1. Where does the service run? Default: one image; we host it for the trial, and a team can run it on its own.
+  2. Is a "review inside CI" mode needed? Default: no. Without a server, `vizzori review` works on a laptop.
+  3. Where is the light agents' model key? Decided in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): only in sluice; the service holds a pass per run.
+  4. Does the service need a database at stage 1? Default: none of its own. Since ADR 29 the gateway's Postgres stands from stage 1. Records live in PRs and in run files, the queue lives in memory, and the sweep finds what was lost.
+  5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine.
 
-### 2.2. Вопрос человеку
+### 2.2. Question to a person
 
-- **На чём работает.** На этапах 1 и 2 это программа ревью: вопрос пишется комментарием в PR от учётной записи vizzori, хост рассылает уведомления. С этапа 4 закрытая часть и страница.
-- **Отвечает за:** один вопрос одному названному человеку, со сроком. Запись «кого спросили, о чём, до какого дня, кто следующий». Ответ засчитывает, только если ответил тот, кого спросили, у него есть право и ответ не правили. Замечание о безопасности ответом в PR не закрыть.
-- **Кто зовёт.** На этапе 1 только ревьюер `bugs`, если речь о безопасности, потере данных или поломке. С 3в ещё лестница агента, вопрос человеку её последняя ступень ([«Роадмап»](roadmap.md), раздел 3).
-- **Не делает:** не решает за человека.
-- **Подробно:** [«Какие сервисы нам нужны»](services-we-need.md), разделы 4 и 5.
-- **Что делать без ответа, задают настройки** (пожелание 3 выше). Предлагаем, решает владелец. Вопрос один механизм для всех агентов. У каждого вида вопроса свой адресат, срок и что делать, если ответа нет:
-  - `wait`: задача ждёт, адресату напоминаем;
-  - `next`: спрашиваем следующего, запасного человека;
-  - `default`: делаем то, что записано заранее, например по плану агента, и пишем в PR или задаче, что решили без человека.
+- **What it runs on.** At stages 1 and 2 it is the review program: the question is written as a PR comment from the vizzori account, and the host sends the notifications. From stage 4, the closed part and the page.
+- **Responsible for:** one question to one named person, with a deadline. A record of "whom we asked, about what, by which day, who is next". An answer counts only if the person asked replied, has the right, and the reply was not edited. A security finding cannot be closed by a reply in the PR.
+- **Who calls.** At stage 1 only the `bugs` reviewer, for security, data loss or breaking. From 3c also the agent's ladder; the question to a person is its last rung ([Roadmap](roadmap.md), section 3).
+- **Does not:** decide for the person.
+- **Details:** [Services we need](services-we-need.md), sections 4 and 5.
+- **Settings define what happens without an answer** (wish 3 above). We propose; the owner decides. A question is one mechanism for all agents. Each kind of question has its own addressee, its own deadline and its own action when there is no answer:
+  - `wait`: the task waits, and the addressee gets reminders;
+  - `next`: we ask the next, backup person;
+  - `default`: we do what was recorded in advance, for example follow the agent's plan, and write in the PR or the issue that it was decided without a person.
 
   ```yaml
   questions:
@@ -151,131 +151,158 @@
     security:  { ask: codeowners, on-timeout: wait }
   ```
 
-  Пол задан кодом, и настройка его не снимает: безопасность, потеря данных, поломка, поднятие пределов или прав, правка проверок всегда `wait`. Компания может закрепить значения через `locked:`, остальное настраивает команда. Файл лежит в настройках команды на основной ветке, с этапа 2 в репозитории настроек. Договор вопроса пишем в волне 0 ([«Роадмап для нескольких»](team-roadmap.md), раздел 11).
-- **Решает владелец:**
-  1. Кого спрашивать по умолчанию? Умолчание: владельца кода из CODEOWNERS, а пока вы один, вас.
-  2. Звать ли ещё где-то, кроме хоста: почта, Slack, Telegram? Умолчание: до страницы только хост.
-  3. Держать ли слияние, пока на вопрос о безопасности нет ответа? Умолчание: нет, vizzori только советует. Если команда хочет держать, она делает строку vizzori обязательной проверкой на хосте.
+  The code sets a floor that settings cannot remove: security, data loss, breaking, raising limits or rights, and editing checks are always `wait`. A company can pin values through `locked:`; the team configures the rest. The file lives in the team settings on the main branch, and from stage 2 in the settings repository. We write the question contract in wave 0 ([Team roadmap](team-roadmap.md), section 11).
+- **The owner decides:**
+  1. Whom to ask by default? Default: the code owner from CODEOWNERS, and while the owner works alone, the owner.
+  2. Call anywhere besides the host: email, Slack, Telegram? Default: only the host until the page exists.
+  3. Hold the merge while a security question has no answer? Default: no, vizzori only advises. If a team wants to hold it, it makes the vizzori line a required check on the host.
 
-### 2.3. Обход
+### 2.3. Sweep
 
-- **На чём работает.** Тригер по расписанию раз в час. Он будит службу, своих ключей у него нет ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
-- **Отвечает за:** найти PR, у которого нет итога ревью, и назвать ревьюера, который не отработал. Он же восстанавливает работу после перезапуска службы: очередь живёт в памяти, а обход находит PR без итога. С этапа 2 ещё напоминания о вопросах без ответа.
-- **Подробно:** [«Ревьюеры»](reviewers.md), раздел 7.
-- **Решает владелец:** сообщать ли о PR без итога кому-то, кроме самого PR? Умолчание: только в PR. Раз в неделю вы смотрите, что обход жив.
+- **What it runs on.** An hourly schedule trigger. It wakes the service and has no keys of its own ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
+- **Responsible for:** finding a PR that has no review outcome and naming the reviewer that did not finish. It also restores work after a service restart: the queue lives in memory, and the sweep finds PRs without an outcome. From stage 2, also reminders about unanswered questions.
+- **Details:** [Reviewers](reviewers.md), section 7.
+- **The owner decides:** report a PR without an outcome to anyone besides the PR itself? Default: only in the PR. Once a week the owner checks that the sweep is alive.
 
-### 2.4. Агент
+### 2.4. Agent
 
-- **На чём работает.** Готовая программа агента внутри машины, первой Claude Code. Это тяжёлый агент: на каждый запуск своя машина ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Агента описывает профиль той же формы, что у ревьюера: задание, инструмент, псевдоним модели, пределы, режим. С 2026-12-22 у профиля есть ещё лестница эскалации ([«Роадмап»](roadmap.md), раздел 3.4). Агент, который только читает, например план до начала работы, может быть лёгким и работать в доверенной службе.
-- **Отвечает за:** сделать задачу в своей машине: читать код, править его, собирать и гонять тесты внутри машины.
-- **Своя программа вместо готового агента** ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). С `harness: own` программа в образе сама говорит на нашем договоре запуска, адаптер не нужен. К модели ходит только через sluice. Шаг может быть и вовсе без модели: сканер, тесты, рецепт правки кода. Агент это один шаг флоу, а порядок шагов задаёт файл флоу.
-- **Не делает.** Не решает, что работа готова: тесты гоняем мы в чистой машине. Не открывает PR. Не видит ключей. В сеть выходит только к шлюзу и складу пакетов.
-- **Подробно:** [«Свой запуск агентов»](own-agents.md), разделы 1 и 3.
-- **Чего нет, хотя люди этого ждут от облачных агентов** ([«Что людям нужно от облачных агентов»](what-people-need-from-cloud-agents.md), раздел 1):
-  - договориться до начала: короткие вопросы и план, если задача неясная;
-  - замечания ревью и красный CI сразу ведут к правке в том же PR и том же разговоре;
-  - забрать работу к себе на компьютер и вернуть обратно. Сейчас это нарочно запрещено: снимок кладём только в другую закрытую машину ([«Свой запуск агентов»](own-agents.md), раздел 4).
-- **Решил владелец 2026-12-22: нужны все три.** Ниже наши умолчания, как именно.
-  1. Нужен ли агенту план до начала работы? Умолчание: агент может задать вопросы и показать план, а ответ ждёт со сроком. Для ясных задач план выключают в профиле.
-  2. Чинит ли агент свой PR сам по замечаниям ревью и красному CI? Умолчание: да, в том же разговоре, не больше двух кругов, потом вопрос человеку.
-  3. Можно ли забрать работу агента к себе? Умолчание: да, но не снимок машины. Закрытая часть проверяет работу как обычную правку и отправляет ветку без PR. Вернуть просто: вы отправляете свои коммиты в ветку, а «продолжить» начинает новую машину с неё.
+- **What it runs on.** A ready-made agent program inside a machine, Claude Code first. This is a heavy agent: each run gets its own machine ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A profile of the same shape as a reviewer's describes the agent: task text, tool, model alias, limits, mode. Since 2026-12-22 the profile also has an escalation ladder ([Roadmap](roadmap.md), section 3.4). An agent that only reads, for example for a plan before work starts, can be light and run in the trusted service.
+- **Responsible for:** doing the task in its machine: reading code, editing it, building and running tests inside the machine. Since 2026-12-23 a task has 2 heavy agents: the test agent writes tests before the code, and the code agent writes code until they are green (below).
+- **A custom program instead of a ready-made agent** ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). With `harness: own` the program in the image speaks our run contract itself; no adapter is needed. It reaches the model only through sluice. A step may have no model at all: a scanner, tests, a code-fix recipe. An agent is one step of a flow, and the flow file sets the order of steps.
+- **Does not.** It does not decide that the work is done: we run the approved tests and the pipeline, in a clean machine and in the team's CI. The code agent does not write the tests it is checked by. It does not open the PR. It sees no keys. It reaches the network only to the gateway and the package store.
+- **Details:** [Running our own agents](own-agents.md), sections 1 and 3.
+- **What is missing, though people expect it from cloud agents** ([What people need from cloud agents](what-people-need-from-cloud-agents.md), section 1):
+  - agreeing before the start: short questions and a plan if the task is unclear;
+  - review findings and red CI lead straight to a fix in the same PR and the same conversation;
+  - taking the work to one's own computer and bringing it back. Right now this is forbidden on purpose: a snapshot goes only into another closed machine ([Running our own agents](own-agents.md), section 4).
+- **Decided 2026-12-22: all 3 are needed.** Below are our defaults for how.
+  1. Does the agent need a plan before starting work? Default: the agent may ask questions and show a plan, and it waits for the answer with a deadline. For clear tasks the plan is turned off in the profile. Since 2026-12-23 the plan also names the checks that will prove the work.
+  2. Does the agent fix its own PR from review findings and red CI? Default: yes, in the same conversation, at most 2 rounds, then a question to a person.
+  3. Can a person take the agent's work to their own computer? Default: yes, but not a machine snapshot. The closed part checks the work like an ordinary change and pushes a branch without a PR. Bringing it back is simple: the person pushes their commits to the branch, and "continue" starts a new machine from it.
+- **Requirement, 2026-12-23: a task from chat, the agent's questions live.** This is the end goal. A person writes in the vizzori chat or in the terminal: "take a task from such-and-such repository". Any connected repository works; loam is not required. A machine with a harness comes up, as with Claude Code or GitHub Copilot in the cloud. If the model asks something, the question goes straight from the harness, for example from OpenCode or Claude Code, out to the person, to where they started. The answer returns to the same conversation. These are requirements 2, 11 and 16 from [Requirements](requirements-only.md). Chat was postponed there ([Clean-sheet architecture](clean-sheet-architecture.md), appendix B, 5.2).
+  - **The path through our parts.**
+    1. The chat on the page or a command in the terminal hands the task to the closed part. The closed part checks whether the person may set tasks in this repository and starts a run by the flow.
+    2. The runner picks up the step itself. The driver brings up the machine, and the adapter starts the harness in its mode for programs.
+    3. The model asks. The adapter catches the question and writes a "question" event in our format. The machine's network is closed, so the runner collects the event, like the rest of the work log.
+    4. The runner hands the question to the closed part. By the question policy (section 2.2) it decides whom to ask and where. By default it is the person who started, in their chat or terminal. If they left, also a mention in the PR or the issue.
+    5. The closed part checks that the person asked is the one who answered. The runner puts the answer into the machine, the adapter hands it to the harness, and the conversation goes on.
+  - **What the harnesses can do.** From documentation as of 2026-12-23; we did not test it ourselves.
+    - **Claude Code.** Through the Agent SDK, a model's question (the AskUserQuestion tool) and a permission request arrive in the `canUseTool` handler, and the answer returns into the same run ([documentation](https://code.claude.com/docs/en/agent-sdk/user-input)). The documentation names no wait timeout; the process stays alive all that time. For a long wait there is a hook that defers the call: the run ends and later continues from the same session. That is our "continue". Anthropic's Remote Control does not fit us: it needs a claude.ai sign-in and does not work with a model behind our own gateway ([documentation](https://code.claude.com/docs/en/remote-control)).
+    - **OpenCode.** `opencode serve` gives an HTTP API and an event stream. A permission request arrives as a `permission.asked` event, the `question` tool asks a question, and the answer goes as a request into the same session ([server](https://opencode.ai/docs/server/), [tools](https://opencode.ai/docs/tools/)). The stream does not keep missed events, so the adapter also asks for the list of pending questions.
+    - **Codex.** Only app-server exposes questions and permissions, and it is still experimental ([description](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md)). `codex exec` does not expose questions.
+    - **Pi.** It does not ask questions or request permissions by itself. Extension dialogs in RPC mode go to the outside program and wait for its answer ([documentation](https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/rpc.md)). So a question needs a small extension of our own.
+    - **A custom program** (`harness: own`) writes the "question" event itself; it needs no adapter.
+    - **A common language.** Since July 2026 the [ACP](https://agentclientprotocol.com/) protocol handles both permissions and questions ([elicitation](https://agentclientprotocol.com/announcements/elicitation-stabilized)). OpenCode, Codex, Claude Agent SDK, Pi and others understand it, but questions over ACP are confirmed only for OpenCode so far. If the adapter speaks ACP, one adapter fits many harnesses. We propose checking this when we write the second adapter.
+  - **What is missing in the documents.** The adapter contract in [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) can start a task, pass a message, emit progress, stop and hand back the result. It has no outgoing question with an incoming answer. We add it to the machine contracts of wave 0 ([Team roadmap](team-roadmap.md), wave 0), so that the contract covers this from the start.
+  - **Our defaults; the owner decides:**
+    1. Only the model's questions go out. Permission requests for commands inside the machine do not: the boundary is the machine itself, it holds no keys, and work leaves it only through check and publish. Otherwise the person would be flooded.
+    2. A question comes from a machine with someone else's code, so it is untrusted data. We show it as text; links and buttons in it do not work, and the answer grants no rights.
+    3. With a live machine we wait briefly, for example 15 minutes. Longer than that: a snapshot, the machine is deleted, and the answer later arrives as a new message in the same conversation on a new machine, like "continue" in 3b. We do not pay for idle time.
+    4. The terminal comes before the page. From 3b a terminal command shows progress and questions and takes an answer. Chat on the page comes at stage 4.
+  - **The owner decides:**
+    1. Forward permission requests out too? Default: no, see above.
+    2. How long does a machine wait for an answer while alive? Default: 15 minutes.
+    3. How does the terminal sign in to the closed part before Keycloak, that is before stage 4? No default.
+- **Requirement, 2026-12-23: tests first, then code.** Tests may be semi-component, and a team may have a separate test repository: integration tests across several services, load tests, chaos tests, with a mini environment on mocks. Such tests are written before the task. Finished code passes a pipeline before review: linters, tests, SonarQube and whatever else the team needs.
+  - **Our order; the owner decides.** A plan and "how we will prove it", which a person approves. The test agent writes the tests in its machine; at this point they are red. A person approves them, and from then on they are pinned. The code agent, a different profile, writes code until the tests are green. Then a pipeline without a model, then review, then publish. A red pipeline and review findings send the work back to code, at most 2 rounds.
+  - **Details**, with the test repository, the mini environment and where SonarQube runs: [Running our own agents](own-agents.md), section 3. It also has 3 questions for the owner: whether the "approve tests" step is on, where the checks that need a token run, and how many rounds the pipeline gets.
 
-### 2.5. Исполнитель и машина агента
+### 2.5. Runner and agent machine
 
-- **На чём работает.** Своя программа на TypeScript в репозитории vizzori. Нужен Linux-сервер, который разрешает виртуальные машины, то есть с `/dev/kvm`. Машины создаёт Incus, одна машина на запуск. Ключей хоста и модели у исполнителя нет. Он только сам звонит наружу, подключиться к нему нельзя, поэтому может стоять в сети компании.
-- **Отвечает за:**
-  - создать машину, положить код, поставить пакеты, закрыть сеть и проверить, что она закрыта;
-  - вести агента и передавать ему сообщения;
-  - копировать наружу ход работы сразу, а файлы раз в пять минут и перед остановкой;
-  - на «стоп» или сбой забрать последний снимок и удалить машину;
-  - создать вторую, чистую машину без агента для тестов;
-  - держать свой таймер: шлюз принял запрос и молчит, значит агент завис.
-- **Подключается всё, что под ним** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). Исполнитель говорит только с драйверами машин. Incus встроен. Компания может подключить свой скрипт, который поднимает машину у неё: VMware, просто KVM, Proxmox, облако. Скрипт допускаем, только если он прошёл наш набор проверок драйвера, а закрытую сеть машина проверяет сама. Машина собирается из образа: ОС, пакеты, агент и инструменты. Образ собираем сами из файла в репозитории и закрепляем по дайджесту. Внутри образа адаптер харнеса переводит наш договор запуска на язык конкретного агента: Claude Code первым, договор сразу под двух. Сеть по умолчанию закрыта, цель только по имени из списка компании.
-- **Администрирование** правилами в файлах: реестр образов, хосты и пулы, классы машин и доля у команды, кто какой образ и какую сеть может брать, живые запуски. Закрытая часть проверяет, исполнитель выполняет, страница показывает.
-- **В эскалации** сообщает факты: тесты красные, работа не продвигается, кончились ходы. Ступень выбирает закрытая часть.
-- **Подробно:** [«Свой запуск агентов»](own-agents.md), разделы 4 и 6.
-- **Решает владелец:**
-  1. Сколько задач сразу? Умолчание: один сервер на 32 ГБ памяти, две или три задачи. Это прикидка.
-  2. Где сервер: свой, в облаке или в сети компании? Умолчания нет. Многие дешёвые облака виртуальные машины внутри не разрешают, например Hetzner Cloud.
+- **What it runs on.** A program of our own in TypeScript in the vizzori repository. It needs a Linux server that allows virtual machines, that is one with `/dev/kvm`. Incus creates the machines, one machine per run. The runner holds no host or model keys. It only calls out itself, and nothing can connect to it, so it can sit in the company network.
+- **Responsible for:**
+  - creating the machine, putting the code in (and the test repository too, if the team has one), installing packages, closing the network and checking that it is closed;
+  - driving the agent and passing messages to it;
+  - copying the work log out at once, and files every 5 minutes and before stopping;
+  - on "stop" or a failure, taking the last snapshot and deleting the machine;
+  - creating a second, clean machine without an agent for the pipeline: linters and all tests, with a mini environment on mocks. The mini environment's images are baked into the machine image or come from the package store, and the machine class is bigger;
+  - keeping its own timer: if the gateway accepted a request and stays silent, the agent is stuck.
+- **Everything below it plugs in** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). The runner speaks only to machine drivers. Incus is built in. A company can plug in its own script that brings up a machine on its side: VMware, plain KVM, Proxmox, a cloud. We accept a script only if it passed our driver test suite, and the machine checks its closed network itself. A machine is built from an image: OS, packages, agent and tools. We build the image ourselves from a file in the repository and pin it by digest. Inside the image the harness adapter translates our run contract into the specific agent's language: Claude Code first, with the contract written for 2 agents from the start. The network is closed by default; a target is reachable only by name from the company's list.
+- **Administration** is by rules in files: the image registry, hosts and pools, machine classes and a team's share, who may take which image and which network, live runs. The closed part checks, the runner carries out, the page shows.
+- **In escalation** it reports facts: tests are red, the work is not moving, turns ran out. The closed part picks the rung.
+- **Details:** [Running our own agents](own-agents.md), sections 4 and 6.
+- **The owner decides:**
+  1. How many tasks at once? Default: one server with 32 GB of memory, 2 or 3 tasks. This is an estimate.
+  2. Where is the server: our own, in a cloud, or in the company network? No default. Many cheap clouds do not allow virtual machines inside, for example Hetzner Cloud.
 
-### 2.6. Шлюз sluice
+### 2.6. The sluice gateway
 
-- **На чём работает.** Rust, наш сервер, Postgres. Держит все ключи поставщиков, других мест для них в системе нет ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). Через него ходит вся модель: ревьюеры, лёгкие и тяжёлые агенты, своя программа агента, потом инструменты людей. Не знает, какой агент к нему пришёл: любой харнес из любого образа ходит через его адрес со своим пропуском. Машины не подключает и не администрирует, чтобы взлом этой части не отдал ключ ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)).
-- **Отвечает за:**
-  - выдать пропуск на один запуск, когда его просит закрытая часть. Пропуск называет ключ поставщика и того, кто платит;
-  - держать пределы: у ключа поставщика на месяц, у человека на месяц, у запуска свой;
-  - с этапа 3 личные ключи людей: человек ходит со своими инструментами под своим пределом, ключ поставщика не видит;
-  - перед каждым запросом отложить его самую большую возможную цену из денег задачи;
-  - «стоп» сразу: оборвать ответ и закрыть пропуск, даже если база не отвечает;
-  - пропускать только короткий список полей: никакого поиска, чтения страниц и MCP через поставщика;
-  - вести журнал трат.
-- **В эскалации (3б):** пропуск разрешает только модель своей ступени. Сейчас ключ разрешает все модели команды, а агент сам пишет модель в каждом запросе.
-- **Не делает.** Модели сам не меняет, запасной модели нет ([ADR 7](../architecture/adrs/0007-own-narrow-gateway.md)). Ступень не выбирает. Ключ ревью и ключ агентов не смешивает: у ревью свой ключ поставщика со своим пределом, агенты его не тратят. До 2026-12-22 ревью ходило мимо шлюза ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)), теперь нет.
-- **Подробно:** [«Свой запуск агентов»](own-agents.md), раздел 5.
-- **Решает владелец:**
-  1. Кто задаёт пределы на задачу и на месяц и кто их поднимает? Умолчание: задаёте вы, а поднимает не тот, кто просит (правило 11 в [«Какие сервисы нам нужны»](services-we-need.md)).
-  2. Когда второй поставщик моделей? Умолчание: когда понадобится не Anthropic, это в идеях «Роадмапа».
-  3. Кто платит за запуск? Умолчание: запуск от хоста, CI или расписания оплачивает хозяин флоу, команда или компания. Запуск, начатый человеком, идёт из его личного предела, если он есть, иначе из предела команды. Личный предел никогда не тратится на чужой запуск ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)).
-  4. Откуда работает личный ключ? Умолчание: шлюз не смотрит в интернет, ключ работает только из сети компании.
+- **What it runs on.** Rust, our server, Postgres. It holds all provider keys; the system has no other place for them ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)). All model traffic goes through it: reviewers, light and heavy agents, a custom agent program, later people's tools. It does not know which agent came to it: any harness from any image reaches it at its address with its own pass. It does not connect or administer machines, so that a break-in to this part does not give away the key ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)).
+- **Responsible for:**
+  - issuing a pass for one run when the closed part asks for it. The pass names the provider key and who pays;
+  - enforcing limits: per provider key per month, per person per month, and a run's own;
+  - from stage 3, people's personal keys: a person works with their own tools under their own limit and does not see the provider key;
+  - before each request, reserving its largest possible price from the task's money;
+  - "stop" at once: cut the response and close the pass, even if the database does not respond;
+  - passing only a short list of fields: no search, no page reading and no MCP through the provider;
+  - keeping a spend log.
+- **In escalation (3b):** a pass allows only its rung's model. Today the key allows all the team's models, and the agent writes the model into each request itself.
+- **Does not.** It does not change models itself; there is no fallback model ([ADR 7](../architecture/adrs/0007-own-narrow-gateway.md)). It does not pick the rung. It does not mix the review key and the agents' key: review has its own provider key with its own limit, and agents do not spend it. Until 2026-12-22 review went around the gateway ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)); now it does not.
+- **Details:** [Running our own agents](own-agents.md), section 5.
+- **The owner decides:**
+  1. Who sets the per-task and monthly limits, and who raises them? Default: the owner sets them, and someone other than the requester raises them (rule 11 in [Services we need](services-we-need.md)).
+  2. When does the second model provider come? Default: when a model other than Anthropic's is needed; this is among the ideas in the Roadmap.
+  3. Who pays for a run? Default: a run from the host, CI or a schedule is paid by the flow owner, a team or the company. A run a person started is paid from their personal limit if they have one, otherwise from the team's limit. A personal limit is never spent on someone else's run ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)).
+  4. Where does a personal key work from? Default: the gateway does not face the internet, so the key works only from the company network.
 
-### 2.7. Закрытая часть
+### 2.7. The closed part
 
-- **На чём работает.** Своя программа на TypeScript в репозитории vizzori, на нашем сервере рядом с Postgres и Keycloak. Держит ключ хоста. Её первые куски, решатель и проверка с записью, приходят уже на этапе 1, в доверенной службе ревью ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
-- **Отвечает за:**
-  - проверить, кто вы и что вам можно в репозитории. Перед запуском, перед «продолжить» и перед каждым запуском по расписанию;
-  - завести запуск в шлюзе. С ним всего четыре вызова: завести запуск, выдать пропуск, узнать траты, закрыть;
-  - проверить правку агента отдельным процессом без ключа: секреты, ссылки наружу, файлы CI и тестов. Потом отправить ветку и открыть PR;
-  - четыре команды: остановить запуск, приостановить расписание, закрыть задачу, остановить всё;
-  - показать окно подтверждения пальцем, лицом или PIN для опасных действий;
-  - правку настроек со страницы записать коммитом в репозиторий настроек;
-  - с 3в вести лестницу эскалации: выбрать ступень по фактам, последней позвать человека.
-- **Не делает:** не создаёт машин и не стоит рядом с чужим кодом. Это делает исполнитель, чтобы взлом одного не дал ключ от всех репозиториев.
-- **Подробно:** [«Свой запуск агентов»](own-agents.md), раздел 3, и правила 8–14 в [«Какие сервисы нам нужны»](services-we-need.md).
-- **Решает владелец:** один экземпляр на компанию или на каждую команду? Умолчание: один на компанию, команды разделены правами.
+- **What it runs on.** A program of our own in TypeScript in the vizzori repository, on our server next to Postgres and Keycloak. It holds the host key. Its first pieces, the decider and check and publish, arrive already at stage 1, in the trusted review service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
+- **Responsible for:**
+  - checking who the person is and what they may do in the repository: before a run, before "continue" and before each scheduled run;
+  - starting a run in the gateway. There are only 4 calls to it: start a run, issue a pass, get the spend, close;
+  - checking the agent's change in a separate process without a key: secrets, outbound links, CI and test files, whether the approved tests were touched. Then pushing the branch, waiting for the outcome of the team's CI, and opening the PR after review;
+  - 4 commands: stop a run, pause a schedule, close a task, stop everything;
+  - showing a confirmation prompt by fingerprint, face or PIN for dangerous actions;
+  - writing a settings edit from the page as a commit to the settings repository;
+  - from 3c, running the escalation ladder: picking the rung by facts, calling a person last.
+- **Does not:** create machines or sit next to someone else's code. The runner does that, so that a break-in to one part does not give the key to every repository.
+- **Details:** [Running our own agents](own-agents.md), section 3, and rules 8–14 in [Services we need](services-we-need.md).
+- **The owner decides:** one instance per company or one per team? Default: one per company, with teams separated by rights.
 
-### 2.8. Страница
+### 2.8. The page
 
-- **На чём работает.** Свой репозиторий `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Вход через Keycloak или другой вход по OpenID Connect. Ключей нет, каждое действие это вызов закрытой части.
-- **Отвечает за:**
-  - что ждёт именно вас;
-  - ревьюеров, их пользу и цену, и настройки ревью;
-  - задачи агентов и все работы над одной фичей, даже из разных репозиториев;
-  - сообщение агенту, «стоп» и «продолжить», в том числе с телефона;
-  - «не знаем» вместо «работает», если исполнитель молчит;
-  - с этапа 4 ступени эскалации, причины и цену каждой;
-  - с этапа 4 конструктор флоу: паттерн, тригер, шаги, шаги человека, пределы, прикидка цены, прогон на стенде. «Сохранить» открывает PR в репозиторий настроек, своего состояния у конструктора нет;
-  - шаг человека по идее plannotator: разметить план или результат, одобрить или вернуть с замечаниями, и замечания уходят агенту в том же запуске. Вопросы агентов собираются в одном ящике ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).
-- **Не делает:** своих решений, окна подтверждения, разметки из текста агента.
-- **Подробно:** [«Роадмап для нескольких»](team-roadmap.md), раздел 8.
-- **Решает владелец:** с телефона это страница в браузере или приложение? Умолчание: страница в браузере. Где ещё сообщать «вас ждут», это вопрос 2 в 2.2.
+- **What it runs on.** Its own repository `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Sign-in through Keycloak or another OpenID Connect sign-in. It holds no keys; each action is a call to the closed part.
+- **Responsible for:**
+  - what is waiting for you in particular;
+  - reviewers, their usefulness and cost, and the review settings;
+  - agent tasks and all the work on one feature, even from different repositories;
+  - a message to the agent, "stop" and "continue", including from a phone;
+  - "unknown" instead of "running" if the runner is silent;
+  - from stage 4, escalation rungs, with the reason and cost of each;
+  - from stage 4, the flow builder: pattern, trigger, steps, person steps, limits, a cost estimate, a run on the replay stand. "Save" opens a PR to the settings repository; the builder has no state of its own;
+  - a person step after the idea of plannotator: mark up a plan or a result, approve it or send it back with comments, and the comments go to the agent in the same run. Agents' questions gather in one inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).
+- **Does not:** make decisions of its own, show the confirmation prompt, or render markup from agent text.
+- **Details:** [Team roadmap](team-roadmap.md), section 8.
+- **The owner decides:** from a phone, is it the page in a browser or an app? Default: the page in a browser. Where else to report "you are awaited" is question 2 in 2.2.
 
 ### 2.9. loam
 
-- **На чём работает.** Командная строка и файлы, своего сервера нет.
-- **Отвечает за:** у нас этот репозиторий документов, требования и их проверку. Продукту он не обязателен: требования команды могут лежать где угодно ([README](../README.md)).
-- **Вопросов к владельцу нет.**
+- **What it runs on.** A command line and files; it has no server of its own.
+- **Responsible for:** for us, this docs repository, the requirements and their checking. The product does not need it: a team's requirements can live anywhere ([README](../README.md)).
+- **No questions for the owner.**
 
-### 2.10. Чего ждут люди и какая часть это закрывает
+### 2.10. What people expect and which part covers it
 
-Десять потребностей из [«Что людям нужно от облачных агентов»](what-people-need-from-cloud-agents.md), раздел 1, по нашим частям:
+The 10 needs from [What people need from cloud agents](what-people-need-from-cloud-agents.md), section 1, mapped to our parts:
 
-| Потребность | Какая часть закрывает | Итог |
+| Need | Which part covers it | Outcome |
 |---|---|---|
-| 1. Быстро и честно проверить результат | Тесты в чистой машине, ревью PR, «готово» решаем снаружи | Отчасти. Попробовать в запущенной версии пока в идеях |
-| 2. Честное состояние и вовремя позвать | «Не состоялось» у ревью, обход, вопрос человеку, «не знаем» на странице | Да, полностью с этапа 4 |
-| 3. Вмешаться и знать, что дошло | Сообщение агенту, четыре команды «стоп» | Да, с 3б |
-| 4. Ничего не потерять | Снимки и «продолжить» | Да, с 3б |
-| 5. Видеть ход работы | Ход работы копируем наружу сразу, показ на странице | Да, с этапа 4 |
-| 6. Среда сборки | Пакеты до работы агента, позже свой склад пакетов | Отчасти. Секреты и несколько репозиториев в идеях |
-| 7. Договориться до начала | Пока ничего | Нужно, решил владелец 2026-12-22 (2.4). Кусок не выбран |
-| 8. Замечания ведут к правкам в том же PR | Пока ничего | Нужно, решил владелец 2026-12-22 (2.4). Кусок не выбран |
-| 9. Забрать работу к себе и вернуть | Пока нарочно запрещено | Нужно, решил владелец 2026-12-22 (2.4). Кусок не выбран |
-| 10. Понятные границы | Права заказчика, пределы, подтверждение, правило 11 | Да |
+| 1. Check the result quickly and honestly | A person approves the tests before the code; the pipeline in a clean machine and the team's CI; PR review; "done" is decided outside the agent | Partly. Trying it in a running version is still an idea |
+| 2. An honest state and a timely call | "Did not happen" in review, the sweep, the question to a person, "unknown" on the page | Yes, fully from stage 4 |
+| 3. Step in and know it arrived | A message to the agent, the 4 "stop" commands | Yes, from 3b |
+| 4. Lose nothing | Snapshots and "continue" | Yes, from 3b |
+| 5. See the work log | The work log is copied out at once and shown on the page | Yes, from stage 4 |
+| 6. A build environment | Packages before the agent works, later our own package store | Partly. Secrets and several repositories are ideas |
+| 7. Agree before the start | Nothing yet | Needed, decided 2026-12-22 (2.4). Piece not chosen |
+| 8. Findings lead to fixes in the same PR | Nothing yet | Needed, decided 2026-12-22 (2.4). Piece not chosen |
+| 9. Take the work to one's own computer and back | Forbidden on purpose for now | Needed, decided 2026-12-22 (2.4). Piece not chosen |
+| 10. Clear boundaries | Requester rights, limits, confirmation, rule 11 | Yes |
 
-## 3. Чему верить с осторожностью
+## 3. What to trust with care
 
-- Сведения о других продуктах взяты из их документации и статей на 2026-12-22, часть из чужих обзоров. Чисел о ложных находках никто из них не публикует.
-- Таблица перепроверки наша. Её не прогоняли, цену не считали.
-- Что модель плохо знает свою уверенность, это общее наблюдение. На наших PR его не мерили.
-- Что GitLab CI сам не запускается на комментарий, мы знаем по памяти, не проверяли.
-- Раздел 2 собран из наших заметок на 2026-12-22, ничего нового не проверяли. Десять потребностей взяты из нашего исследования облачных агентов, их порядок это наша оценка.
+- Facts about other products come from their documentation and articles as of 2026-12-22, some from third-party reviews. None of them publishes false-finding rates.
+- The verification table is ours. It was not replayed, and its cost was not computed.
+- That a model knows its own confidence poorly is a general observation. It was not measured on our PRs.
+- That GitLab CI does not start on a comment by itself is known from memory; we did not check it.
+- Section 2 is assembled from our notes as of 2026-12-22; nothing new was checked. The 10 needs come from our research on cloud agents; their order is our estimate.
