@@ -94,9 +94,10 @@ and [research/own-agents.md](research/own-agents.md) says how we run our own age
 ## Stages
 
 The products arrive in five stages. Each stage is useful on its own, and the work can stop after
-any of them ([research/services-we-need.md](research/services-we-need.md), section 4). The last
-column of the table says which programs are always on, so someone has to watch them. The sweep is a
-CI run once an hour. It checks each reviewer that is on, and finds pull requests where one of them
+any of them ([research/services-we-need.md](research/services-we-need.md), section 4). The
+[roadmap](research/roadmap.md) lists the stages and their pieces on one page. The last column of
+the table says which programs are always on, so someone has to watch them. The sweep is a CI run
+once an hour. It checks each reviewer that is on, and finds pull requests where one of them
 has no result.
 
 The first step wrote no code. On 2026-12-21, Claude Code's `/code-review` at medium effort, on
@@ -201,9 +202,11 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 
 ## How to read it
 
-1. If you read Russian, start with the new design, in [research/README.md](research/README.md). Most
-   of what follows still describes the old design. How review runs a set of configurable reviewers
-   is in [research/reviewers.md](research/reviewers.md).
+1. If you read Russian, start with the new design, in [research/README.md](research/README.md), and
+   its one-page plan, [research/roadmap.md](research/roadmap.md). The plan gives the stages in order,
+   how an agent that fails escalates to a stronger agent and then to a person, and a list of ideas
+   kept out of the plan for now. Most of what follows still describes the old design. How review
+   runs a set of configurable reviewers is in [research/reviewers.md](research/reviewers.md).
 2. Then the map, [architecture/landscape.likec4](architecture/landscape.likec4). Today it holds
    loam, the repository checkout loam reads and writes, and the model provider. The other products
    arrive on the map with the features in flight.
