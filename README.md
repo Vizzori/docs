@@ -81,7 +81,9 @@ Nine rules shape the products now:
   harness, one that edits files, runs commands or is a ready-made tool such as Claude Code, gets a
   disposable machine for each run and reaches the model through sluice
   ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
-- Heavy agents plug in. A machine driver creates the machine: Incus first, other kinds later. An
+- Heavy agents plug in. A machine driver creates the machine: Incus is built in, and a company may
+  name its own script for VMware, plain KVM or anything else, admitted only after our driver test
+  suite. An
   image, built by us from source and pinned by digest, carries the agent and its tools. A harness
   adapter inside it translates our run contract for that agent: Claude Code first. Who may use which
   image, tools and network is set by rules in files that the closed part enforces. sluice stays

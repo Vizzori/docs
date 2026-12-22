@@ -1,6 +1,6 @@
 # 27. Heavy agents plug in: a machine driver, an image and a harness adapter; sluice stays narrow
 
-Status: accepted on 2026-12-22 for the owner's requirement (the layer under the decider connects different machines with different agents and tools, and administers them, in an abstract way). Extends [0026](0026-triggers-wake-one-trusted-service.md) and amends [0008](0008-attempt-in-disposable-vm.md) (who creates the machine). Where the abstraction lives, the contracts' shapes, field names and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (the layer under the decider connects different machines with different agents and tools, and administers them, in an abstract way; and, the same day, a company may bring its own script that creates machines, for VMware, plain KVM or anything else). Extends [0026](0026-triggers-wake-one-trusted-service.md) and amends [0008](0008-attempt-in-disposable-vm.md) (who creates the machine). Where the abstraction lives, the contracts' shapes, field names and the defaults are proposals the owner can change
 Date: 2026-12-22
 
 ## Context
@@ -12,7 +12,9 @@ one agent, Claude Code, with other agents "later"
 
 On 2026-12-22 the owner pointed at Shannon and said (translated): the gateway must be able to
 connect different machines with different agents and tools and administer them somehow, so that it
-is fairly abstract.
+is fairly abstract. Later the same day the owner asked to keep Incus, but to let a company
+optionally name an external script that brings machines up its own way: a company may run VMware,
+plain KVM or something else.
 
 Shannon ([KeygraphHQ/shannon](https://github.com/KeygraphHQ/shannon)) is an open-source AI
 penetration tester for web applications, under AGPL-3.0. From its README and two of its documentation
@@ -40,7 +42,7 @@ sluice's address with a pass for one run.
 
 | What plugs in | What it is | Its contract | First one |
 |---|---|---|---|
-| Machine driver | What creates machines: Incus, a cloud machine, a team's own server | Create a machine from an image, put the code in, set the network, run, stream events, snapshot, restore, delete, report health | Incus |
+| Machine driver | What creates machines: Incus, built in, or a company's own script for VMware, plain KVM, Proxmox, Hyper-V or a cloud | Create a machine from an image, put the code in, set the network, run, stream events, snapshot, restore, delete, report health | Incus |
 | Image | Operating system, packages, an agent harness and tools | Built from a file in a repository, pinned by digest, versioned, revocable | An image with Claude Code |
 | Harness adapter | A small program inside the image that translates our run contract for one agent | Start with a task, pass a message, emit progress in our event format, stop, hand back the result | Claude Code |
 | Tools and network | What the agent may use inside the machine, and where it may connect | Closed by default: sluice and the package store only. A target, such as a test environment for a penetration test, only by a name from the organization's list | A closed network |
@@ -48,6 +50,43 @@ sluice's address with a pass for one run.
 The runner speaks only to drivers. The decider and the closed part speak only to the runner. A
 second machine kind, agent or tool set is one more driver, image or adapter, not a change of the
 layers above.
+
+**A company may plug in its own script as a driver.** Incus stays the built-in driver. Beside it,
+the script driver runs an executable the company names, with one command per call of the driver
+contract; data goes in and out as JSON. The command names are proposals:
+
+```
+my-driver capabilities   # what it can do: snapshots, machine classes, image formats
+my-driver create         # { run, image, digest, class, network } -> { machine }
+my-driver put-code       # put the code bundle into the machine
+my-driver exec           # run a command, stream events
+my-driver snapshot | restore
+my-driver delete         # must be safe to call twice
+my-driver status         # exists | running | gone
+```
+
+- We build each image in the formats the targets take, such as qcow2 for KVM and Proxmox and VMDK
+  or OVA for VMware. The script gets the image with its digest and must check it.
+- The runner keeps its own duties whatever the driver: timers, stop, copying progress out, and the
+  second clean machine for tests.
+- We do not take the script's word. Before a task, the machine itself tries to reach the internet,
+  the code host and the server, and if anything answers the task does not start
+  ([own agents](../../research/own-agents.md), section 6). After `delete`, the runner asks
+  `status` and counts the machine as alive until it reads `gone`.
+- What a driver cannot do is switched off openly, never replaced by something weaker. Without
+  snapshots, "continue" starts from base with a report. A network that cannot be closed means the
+  task does not start.
+- A script is admitted only after it passes our driver test suite, for example
+  `vizzori driver test ./my-driver`. The suite checks that a machine is created, that its network
+  is closed, that snapshot and restore work if the driver claims them, that delete really deletes,
+  and that stop takes effect within the allowed seconds. It is the approach of
+  [0007](0007-own-narrow-gateway.md): admit only what passes the shared suite.
+- The company installs it, not a team and not a pull request. The script's path and hash lie in the
+  rules in the settings repository, are read at base and change through a reviewed pull request.
+- The script holds the company's access to its own infrastructure, such as a vSphere account, on
+  the runner's server. It never sees a host key or a model key. It may see the run's sluice pass
+  while it puts it into the machine; that pass works for one run only, can be revoked and has its
+  own budget.
 
 **A heavy agent's profile names all four.** The fields are proposals:
 
@@ -88,7 +127,9 @@ administrative right.
 - The adapter contract is written for two agents from the start, so that it is not shaped by
   Claude Code alone. The second agent is plugged in after piece 3c. Candidates: Pi, which reaches
   Anthropic's API through sluice, and Codex, which needs a second provider in sluice.
-- Incus is the only driver until a team brings infrastructure of its own.
+- Incus is built in. The script driver ships with one example script, for plain KVM through
+  libvirt, to show that the contract is general. An example for VMware waits for a team that uses
+  VMware.
 - A heavy agent reaches a target only by a name from the organization's list. A team cannot add
   one.
 - Shannon's own code goes into none of our parts: it is under AGPL-3.0. Running Shannon as an
@@ -99,8 +140,9 @@ administrative right.
 - In wave 0 of the [team roadmap](../../research/team-roadmap.md) the run contract on the machine
   becomes three contracts: the driver, the harness adapter and the progress events. The agent
   profile gets the fields `image`, `harness`, `machine` and `network`.
-- The runner's stream (R4) holds the driver contract, the Incus driver, the adapter contract, the
-  Claude Code adapter and the first image. With five people or more, images and tools can become a
+- The runner's stream (R4) holds the driver contract, the Incus driver, the script driver with its
+  libvirt example and the driver test suite, the adapter contract, the Claude Code adapter and the
+  first image, built in more than one format. With five people or more, images and tools can become a
   stream of their own.
 - The administration rules are written in the closed part's stream (R2); their screens are the
   page's (R5).
