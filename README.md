@@ -40,7 +40,7 @@ Four of vizzori's new parts come up again below:
 
 ## Decisions that hold today
 
-Nine rules shape the products now:
+Ten rules shape the products now:
 
 - New code goes into vizzori as folders. We make no new repository of our own
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md), which replaces
@@ -89,6 +89,12 @@ Nine rules shape the products now:
   image, tools and network is set by rules in files that the closed part enforces. sluice stays
   narrow and does not know which agent calls it
   ([ADR 0027](architecture/adrs/0027-heavy-agents-plug-in.md)).
+- Work is a flow: a file of steps that the decider runs, read at base and changed through a
+  reviewed pull request. A step is an agent, a tool with no model, a person who approves or
+  answers, or publish. Patterns where code decides come first; an agent may only ask for
+  subtasks, and the decider starts them. A custom agent may bring its own program, which speaks
+  our run contract and reaches the model only through sluice. From stage 4 a builder on the page
+  writes the flow file ([ADR 0028](architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).
 
 A team that uses vizzori needs no extra repository at first: its review settings are one file on
 its main branch, `.vizzori/review.yaml`. That file sets which reviewers run, on
