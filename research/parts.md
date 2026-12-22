@@ -111,7 +111,7 @@ What each part does according to the current notes. This is short; the details a
 
 **The owner's wishes for the whole system [O], 2026-12-22:**
 1. Besides the owner, 2 to 4 developers will work on Vizzori. A direction per part is needed to hand out the work to them.
-2. Vizzori is in essence a system for creating agents. Architecturally there is no difference between agents; the reviewer is just the first and simplest one. This must be discussed before the work is split. Whether to write the gateway and the runner now depends on this discussion.
+2. Vizzori is in essence a system for creating agents. Architecturally there is no difference between agents; the reviewer is just the first and simplest one. This must be discussed before the work is split. Whether to write the gateway and shepherd now depends on this discussion.
 3. What may be done by default when a person did not answer in time, and what waits for them, is set by settings. How to configure it needs thinking through. How one agent task passes through the parts is in [Running our own agents](own-agents.md), section 3.
 4. CI and schedules are only triggers. Light agents take requests in parallel and need no separate environment: the place where they are deployed is trusted. Where there is a heavy harness, there is a separate machine. Recorded 2026-12-22 in [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md). This is the answer to item 2: there is one agent, the profiles differ, and the harness decides where the agent runs.
 5. The layer under the decider connects different machines with different agents and tools and administers them in some way, fairly abstractly. Recorded 2026-12-22 in [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md): a machine driver, an image and a harness adapter plug in, the rules live in files, and sluice stays narrow.
@@ -183,10 +183,10 @@ What each part does according to the current notes. This is short; the details a
 - **Requirement, 2026-12-23: a task from chat, the agent's questions live.** This is the end goal. A person writes in the vizzori chat or in the terminal: "take a task from such-and-such repository". Any connected repository works; loam is not required. A machine with a harness comes up, as with Claude Code or GitHub Copilot in the cloud. If the model asks something, the question goes straight from the harness, for example from OpenCode or Claude Code, out to the person, to where they started. The answer returns to the same conversation. These are requirements 2, 11 and 16 from [Requirements](requirements-only.md). Chat was postponed there ([Clean-sheet architecture](clean-sheet-architecture.md), appendix B, 5.2).
   - **The path through our parts.**
     1. The chat on the page or a command in the terminal hands the task to the closed part. The closed part checks whether the person may set tasks in this repository and starts a run by the flow.
-    2. The runner picks up the step itself. The driver brings up the machine, and the adapter starts the harness in its mode for programs.
-    3. The model asks. The adapter catches the question and writes a "question" event in our format. The machine's network is closed, so the runner collects the event, like the rest of the work log.
-    4. The runner hands the question to the closed part. By the question policy (section 2.2) it decides whom to ask and where. By default it is the person who started, in their chat or terminal. If they left, also a mention in the PR or the issue.
-    5. The closed part checks that the person asked is the one who answered. The runner puts the answer into the machine, the adapter hands it to the harness, and the conversation goes on.
+    2. shepherd picks up the step itself. The driver brings up the machine, and the adapter starts the harness in its mode for programs.
+    3. The model asks. The adapter catches the question and writes a "question" event in our format. The machine's network is closed, so shepherd collects the event, like the rest of the work log.
+    4. shepherd hands the question to the closed part. By the question policy (section 2.2) it decides whom to ask and where. By default it is the person who started, in their chat or terminal. If they left, also a mention in the PR or the issue.
+    5. The closed part checks that the person asked is the one who answered. shepherd puts the answer into the machine, the adapter hands it to the harness, and the conversation goes on.
   - **What the harnesses can do.** From documentation as of 2026-12-23; we did not test it ourselves.
     - **Claude Code.** Through the Agent SDK, a model's question (the AskUserQuestion tool) and a permission request arrive in the `canUseTool` handler, and the answer returns into the same run ([documentation](https://code.claude.com/docs/en/agent-sdk/user-input)). The documentation names no wait timeout; the process stays alive all that time. For a long wait there is a hook that defers the call: the run ends and later continues from the same session. That is our "continue". Anthropic's Remote Control does not fit us: it needs a claude.ai sign-in and does not work with a model behind our own gateway ([documentation](https://code.claude.com/docs/en/remote-control)).
     - **OpenCode.** `opencode serve` gives an HTTP API and an event stream. A permission request arrives as a `permission.asked` event, the `question` tool asks a question, and the answer goes as a request into the same session ([server](https://opencode.ai/docs/server/), [tools](https://opencode.ai/docs/tools/)). The stream does not keep missed events, so the adapter also asks for the list of pending questions.
@@ -208,9 +208,9 @@ What each part does according to the current notes. This is short; the details a
   - **Our order; the owner decides.** A plan and "how we will prove it", which a person approves. The test agent writes the tests in its machine; at this point they are red. A person approves them, and from then on they are pinned. The code agent, a different profile, writes code until the tests are green. Then a pipeline without a model, then review, then publish. A red pipeline and review findings send the work back to code, at most 2 rounds.
   - **Details**, with the test repository, the mini environment and where SonarQube runs: [Running our own agents](own-agents.md), section 3. It also has 3 questions for the owner: whether the "approve tests" step is on, where the checks that need a token run, and how many rounds the pipeline gets.
 
-### 2.5. Runner and agent machine
+### 2.5. shepherd and the agent machine
 
-- **What it runs on.** A program of our own in TypeScript in the vizzori repository. It needs a Linux server that allows virtual machines, that is one with `/dev/kvm`. Incus creates the machines, one machine per run. The runner holds no host or model keys. It only calls out itself, and nothing can connect to it, so it can sit in the company network.
+- **What it runs on.** A program of our own in TypeScript in the vizzori repository. It needs a Linux server that allows virtual machines, that is one with `/dev/kvm`. Incus creates the machines, one machine per run. shepherd holds no host or model keys. It only calls out itself, and nothing can connect to it, so it can sit in the company network.
 - **Responsible for:**
   - creating the machine, putting the code in (and the test repository too, if the team has one), installing packages, closing the network and checking that it is closed;
   - driving the agent and passing messages to it;
@@ -218,8 +218,8 @@ What each part does according to the current notes. This is short; the details a
   - on "stop" or a failure, taking the last snapshot and deleting the machine;
   - creating a second, clean machine without an agent for the pipeline: linters and all tests, with a mini environment on mocks. The mini environment's images are baked into the machine image or come from the package store, and the machine class is bigger;
   - keeping its own timer: if the gateway accepted a request and stays silent, the agent is stuck.
-- **Everything below it plugs in** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). The runner speaks only to machine drivers. Incus is built in. A company can plug in its own script that brings up a machine on its side: VMware, plain KVM, Proxmox, a cloud. We accept a script only if it passed our driver test suite, and the machine checks its closed network itself. A machine is built from an image: OS, packages, agent and tools. We build the image ourselves from a file in the repository and pin it by digest. Inside the image the harness adapter translates our run contract into the specific agent's language: Claude Code first, with the contract written for 2 agents from the start. The network is closed by default; a target is reachable only by name from the company's list.
-- **Administration** is by rules in files: the image registry, hosts and pools, machine classes and a team's share, who may take which image and which network, live runs. The closed part checks, the runner carries out, the page shows.
+- **Everything below it plugs in** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). shepherd speaks only to machine drivers. Incus is built in. A company can plug in its own script that brings up a machine on its side: VMware, plain KVM, Proxmox, a cloud. We accept a script only if it passed our driver test suite, and the machine checks its closed network itself. A machine is built from an image: OS, packages, agent and tools. We build the image ourselves from a file in the repository and pin it by digest. Inside the image the harness adapter translates our run contract into the specific agent's language: Claude Code first, with the contract written for 2 agents from the start. The network is closed by default; a target is reachable only by name from the company's list.
+- **Administration** is by rules in files: the image registry, hosts and pools, machine classes and a team's share, who may take which image and which network, live runs. The closed part checks, shepherd carries out, the page shows.
 - **In escalation** it reports facts: tests are red, the work is not moving, turns ran out. The closed part picks the rung.
 - **Details:** [Running our own agents](own-agents.md), sections 4 and 6.
 - **The owner decides:**
@@ -257,7 +257,7 @@ What each part does according to the current notes. This is short; the details a
   - showing a confirmation prompt by fingerprint, face or PIN for dangerous actions;
   - writing a settings edit from the page as a new version in the settings store;
   - from 3c, running the escalation ladder: picking the rung by facts, calling a person last.
-- **Does not:** create machines or sit next to someone else's code. The runner does that, so that a break-in to one part does not give the key to every repository.
+- **Does not:** create machines or sit next to someone else's code. shepherd does that, so that a break-in to one part does not give the key to every repository.
 - **Details:** [Running our own agents](own-agents.md), section 3, and rules 8–14 in [Services we need](services-we-need.md).
 - **The owner decides:** one instance per company or one per team? Default: one per company, with teams separated by rights.
 
@@ -269,7 +269,7 @@ What each part does according to the current notes. This is short; the details a
   - reviewers, their usefulness and cost, and the review settings;
   - agent tasks and all the work on one feature, even from different repositories;
   - a message to the agent, "stop" and "continue", including from a phone;
-  - "unknown" instead of "running" if the runner is silent;
+  - "unknown" instead of "running" if shepherd is silent;
   - from stage 4, escalation rungs, with the reason and cost of each;
   - from stage 4, the flow builder: pattern, trigger, steps, person steps, limits, a cost estimate, a run on the replay stand. "Save" writes a new version of the flow into the settings store;
   - a person step after the idea of plannotator: mark up a plan or a result, approve it or send it back with comments, and the comments go to the agent in the same run. Agents' questions gather in one inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).

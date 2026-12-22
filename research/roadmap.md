@@ -13,7 +13,7 @@ Who does what when there are several developers is in the [Team roadmap](team-ro
 - All wishes by stream are in one place: [Team roadmap](team-roadmap.md), section 11.
 - Work is a flow: a file of steps that the decider runs. Flows from files come with stage 3, the builder on the page with stage 4, scheduled flows with stage 5 ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).
 - Every model call goes through sluice, review included. Provider keys live only in the gateway, and a person may have a personal key with its own limit. So stage 1 waits for the gateway gate ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)).
-- There is no new code. sluice is half done, and the runner does not exist at all.
+- There is no new code. sluice is half done, and shepherd does not exist at all.
 - The next step, without code: rewrite FEAT-1 and FEAT-0 ([Notes](README.md), "Next").
 
 ## 2. Plan
@@ -34,11 +34,11 @@ We ship the stages in order. We can stop after any of them, and what is done sta
 | **4. One place** | The page, the task queue. **Escalation on the page:** the rungs, the reasons and the price of each | A five-hour task survived a server reboot | [Team roadmap](team-roadmap.md), section 8 |
 | **5. Schedules, a second host, a second team** | Schedules, each team's share of machines and money, the package store | For two weeks a nightly task updated one PR instead of opening fourteen | [Running our own agents](own-agents.md), section 8 |
 
-**Order.** Decided 2026-12-23: agents appear one after another, as in section 2.1. So stage 2 comes before stage 3 even while the owner works alone. This replaces the earlier order "stage 1, then 3" ([Services we need](services-we-need.md), section 4). The team roadmap proposes writing the gateway and the runner beside review, and switching them on in this order. Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) the service runs from stage 1, and the gateway and the machine are needed only by heavy agents. So their streams do not get in review's way.
+**Order.** Decided 2026-12-23: agents appear one after another, as in section 2.1. So stage 2 comes before stage 3 even while the owner works alone. This replaces the earlier order "stage 1, then 3" ([Services we need](services-we-need.md), section 4). The team roadmap proposes writing the gateway and shepherd beside review, and switching them on in this order. Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) the service runs from stage 1, and the gateway and the machine are needed only by heavy agents. So their streams do not get in review's way.
 
 ### 2.1. Agents one after another
 
-Decided 2026-12-23: agents appear in order of what they can do. A simple agent comes first, then an agent that learns. The rest of the order is our proposal. Each next agent keeps everything the previous one can do. The stages in the table above stay; this is the same plan, read by agent. A team gets the next agent only after the previous one has passed its gate. The streams may build ahead: the gateway and the runner are written from wave 1 ([Team roadmap](team-roadmap.md), section 3).
+Decided 2026-12-23: agents appear in order of what they can do. A simple agent comes first, then an agent that learns. The rest of the order is our proposal. Each next agent keeps everything the previous one can do. The stages in the table above stay; this is the same plan, read by agent. A team gets the next agent only after the previous one has passed its gate. The streams may build ahead: the gateway and shepherd are written from wave 1 ([Team roadmap](team-roadmap.md), section 3).
 
 | Agent | What it adds | Stages | Waves |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Decided 2026-12-23: agents appear in order of what they can do. A simple agent c
 **Agent 3. Does the work: a heavy agent in a machine.**
 - **Can.** Takes a task and writes a plan with "how we will prove it"; a person approves it. The test agent writes the tests first, and a person approves them. Then the code agent writes the code, the pipeline runs in a clean machine, review follows, and the PR goes through check and publish. It uses the learned rules and skills of its team and repository. Its work survives the machine. When a step fails, the program picks the path by cause: a stronger rung, a person, whoever gives rights, or a repeat (section 3).
 - **Cannot yet.** Decide by itself that the work is done, hold a key or push by itself. Take a task from chat: tasks are started by hand or by the closed part.
-- **Built.** R4: the runner, the Incus driver, the image, the Claude Code adapter with a contract for two harnesses, the pipeline machine. R3: a pass per run and per rung, personal keys. R2 and R3: the closed part (rights, "stop", confirmation, a PR from the agent's branches). R1: profiles for the plan, test and code agents, the ladder in the decider.
+- **Built.** R4: shepherd, the Incus driver, the image, the Claude Code adapter with a contract for two harnesses, the pipeline machine. R3: a pass per run and per rung, personal keys. R2 and R3: the closed part (rights, "stop", confirmation, a PR from the agent's branches). R1: profiles for the plan, test and code agents, the ladder in the decider.
 - **Gate.** The gates of 3a, 3b and 3c in the table. After 3c the agent also learns from review comments on its own PRs, under the same rules and gate as agent 2.
 - **Details.** [Running our own agents](own-agents.md), sections 3 and 8; section 3 here.
 

@@ -17,7 +17,7 @@ Date: 2026-12-21. The product name and the repository rule are decided, see Deci
 
 **No new repositories of our own are needed.** 4 remain live: loam, docs, vizzori (formerly plumb) and sluice. plow is archived. An exception was decided on 2026-12-22: the page will have a repository of its own, `vizzori-page`. It will appear when work on the page's code starts ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)).
 
-**Everything new goes into vizzori as folders:** the review program, the code host connections, the runner, the closed part, the image recipe for the agent machine, the server installation files, the stand and the templates. sluice lacks only a Dockerfile and an image release.
+**Everything new goes into vizzori as folders:** the review program, the code host connections, shepherd, the closed part, the image recipe for the agent machine, the server installation files, the stand and the templates. sluice lacks only a Dockerfile and an image release.
 
 **Names:** sluice, loam and docs stay. plow stays archived, and its name is not used again. plumb was renamed to vizzori, see Decision.
 
@@ -32,7 +32,7 @@ Date: 2026-12-21. The product name and the repository rule are decided, see Deci
 | A bot account on each code host | Stage 1 | At the code host | Free gitlab.com does not give project tokens, so a separate user is needed |
 | Team settings repository | Not needed since [ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) | Settings live in the closed part's database | Since ADR 26 the CI file only wakes the service |
 | sluice image | Piece 3a | Folder in sluice | There is no Dockerfile or compose yet |
-| Runner, closed part | Stage 3 | Folders in vizzori, each with its own image | The trust boundary runs inside the repository |
+| shepherd, closed part | Stage 3 | Folders in vizzori, each with its own image | The trust boundary runs inside the repository |
 | Agent machine image | Piece 3a | Folder in vizzori | Needed from the first machine |
 | Server installation files | Piece 3a | Folder in vizzori | Everyone who installs the server installs them |
 | Page | Stage 4 | Its own repository `vizzori-page`, decided 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Before, this row said a folder in vizzori | Its libraries must not get into the closed part's image or into vizzori's CI |
@@ -62,8 +62,8 @@ Review rule 1: the job definition is taken from the main branch. Otherwise the P
 | **sluice** | Yes, best of all | The name says what it is, a gateway; nothing to explain. The Rust crate name is taken by another library with 18 million downloads. That does not hurt us: we release an image, not a crate |
 | **loam** | Yes | Kept by rule. The package is already published under its own prefix |
 | **docs** | Yes | Nobody searches for it or installs it |
-| **plow** | Archived | Homebrew already has another program under this name. The name is not used for the runner |
-| **plumb** | Partly | A plumb line checks whether something is straight. That fits review, but not the runner or the page. The b is silent: people say "plum" |
+| **plow** | Archived | Homebrew already has another program under this name. The name is not used for shepherd |
+| **plumb** | Partly | A plumb line checks whether something is straight. That fits review, but not shepherd or the page. The b is silent: people say "plum" |
 
 **plumb's main drawback.** In December 2026 a fast-growing project called Plumb appeared on GitHub, with 886 stars in nine days. It is a tool that finds and checks vulnerabilities by itself. It is not our competitor, but a company's security team might find it by searching "plumb agent" and get the wrong idea.
 
@@ -81,7 +81,7 @@ The bare names on npm and crates.io are taken for every option, the current ones
 
 | Name | Meaning | Verdict |
 |---|---|---|
-| **reeve** | In medieval England, oversaw the land and the work in a village | Usable, with caveats. It sounds simple, "reev". But in 2026 many small AI agent projects took this name. One of them is almost exactly our runner: it takes a task and makes a PR through Claude Code. And the Cardano Foundation holds a US trademark REEVE for software |
+| **reeve** | In medieval England, oversaw the land and the work in a village | Usable, with caveats. It sounds simple, "reev". But in 2026 many small AI agent projects took this name. One of them does almost exactly what shepherd does: it takes a task and makes a PR through Claude Code. And the Cardano Foundation holds a US trademark REEVE for software |
 | **dijkgraaf** | A Dutch dike warden, the head of a polder | Free everywhere, no conflicts. But it is hard to spell and to say, and a search leads to a well-known physicist with that surname |
 | **hayward** | Looked after fields and hedges | Rejected. A small security tool for CI and AI agents already has this name, and the trademark belongs to a maker of pool equipment |
 | **surveyor** | A land surveyor; in Britain also a building inspector | Rejected. Taken in our field: a code analyzer in Laravel, a Red Canary security tool, a US trademark |
@@ -95,7 +95,9 @@ The bare names on npm and crates.io are taken for every option, the current ones
 
 **Outcome:** first place polder, second reeve, third dijkgraaf. Vizzori was chosen instead of them, see Decision. polder is still free on crates.io. The only name near ours is the small Polder HQ: it checks design systems and writes a score in the PR.
 
-**Separate names for the runner, the page and the closed part are not needed.** A person needs only one product name, plus sluice and loam. Parts inside are named by role: review, runner, page, closed part. The word "core" is not used: in old documents it named plow's core.
+**Separate names for the page and the closed part are not needed.** A person needs only one product name, plus sluice and loam. Parts inside are named by role: review, page, closed part. The word "core" is not used: in old documents it named plow's core.
+
+**Decided 2026-12-23: the program that runs agent machines is called shepherd.** Earlier notes and records call it the runner. The word "runner" is easily confused with the runners of CI. shepherd is a folder and an image inside vizzori, not a separate product, so other projects of that name do not get in the way.
 
 ## 5. What renaming costs
 

@@ -4,7 +4,7 @@ Date: 2026-12-21. Decided: ready-made platforms do not fit, and we run agents ou
 
 **Terms:**
 - **Agent machine**: an isolated, disposable computer inside a server. The agent works there, and the project's code runs there.
-- **Runner**: our program. It creates the agent machine, passes messages, saves the work and deletes the machine.
+- **shepherd**: our program, called the runner until 2026-12-23. It creates the agent machine, passes messages, saves the work and deletes the machine.
 - **Gateway**: our program between the agent and the model. It inserts the key and counts money. This is sluice.
 - **Closed part**: our program that holds the GitHub or GitLab key. It checks people's rights and pushes code.
 - **Pass**: a one-time password for one run. It lets the run spend only what is left of the task's money, and only through the gateway. When a task continues, it gets a new pass, and the old one is closed for good.
@@ -17,7 +17,7 @@ Date: 2026-12-21. Decided: ready-made platforms do not fit, and we run agents ou
 **One thing must change: the work must not die with the machine.** We copy the conversation and the files out all the time. Then the agent can be corrected along the way, stopped, continued tomorrow, and not lost in a crash.
 
 **First we write two programs ourselves:**
-- **the runner**, from scratch. plow has not one line that creates a machine;
+- **shepherd**, from scratch. plow has not one line that creates a machine;
 - **the gateway**, by continuing sluice. Half of it is already there.
 
 The closed part and the page come later.
@@ -32,11 +32,11 @@ The closed part and the page come later.
 
 | Decided before | Now | Why |
 |---|---|---|
-| A disposable virtual machine with no keys ([ADR 8](../architecture/adrs/0008-attempt-in-disposable-vm.md)) | Stays, with changes: the runner starts it, and we recommend allowing package install scripts | Someone else's text can steer the agent. There is nothing to steal inside except the code itself |
+| A disposable virtual machine with no keys ([ADR 8](../architecture/adrs/0008-attempt-in-disposable-vm.md)) | Stays, with changes: shepherd starts it, and we recommend allowing package install scripts | Someone else's text can steer the agent. There is nothing to steal inside except the code itself |
 | Our own narrow gateway ([ADR 7](../architecture/adrs/0007-own-narrow-gateway.md)) | Stays | It holds the model key. The best-known ready-made one, LiteLLM, was released with malicious code twice in 2026 |
 | Check first, then push ([ADR 9](../architecture/adrs/0009-validate-before-push.md)) | Stays, with two changes. No signature. A change to CI, tests or the dependency list is not rejected; a named person looks at it | One closed part checks and pushes, so there is no point in signing for itself |
 | One program writes to the repository ([ADR 12](../architecture/adrs/0012-single-writer.md)) | Stays for the agent's code | The review program writes review findings |
-| CI starts the agent machine ([ADR 8](../architecture/adrs/0008-attempt-in-disposable-vm.md), [ADR 15](../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)) | **Changes: our own runner** | CI has a time limit. On GitHub it is 6 hours on its own machines and 5 days on self-hosted ones. We would have to build messages to the agent and continuation ourselves anyway |
+| CI starts the agent machine ([ADR 8](../architecture/adrs/0008-attempt-in-disposable-vm.md), [ADR 15](../architecture/adrs/0015-one-api-over-code-hosts-and-cis.md)) | **Changes: our own shepherd** | CI has a time limit. On GitHub it is 6 hours on its own machines and 5 days on self-hosted ones. We would have to build messages to the agent and continuation ourselves anyway |
 | Only model requests and the finished change leave the machine | **Changes: the work log and snapshots leave too** | Otherwise the work dies with the machine. The risk grows, so everything that leaves is treated as untrusted |
 | "Stop" closes the task for good | **Changes to four commands** | Stop a run, pause a schedule, close a task, stop everything |
 | Settings are pinned for the task's whole life ([ADR 13](../architecture/adrs/0013-read-from-base.md)) | **Changes: for one run** | A missing right is granted, and the work goes on |
@@ -48,11 +48,11 @@ Six plow requirements were needed only because the agent lived in someone else's
 1. **Page** (no keys). You signed in through Keycloak and wrote the task in your own words.
 2. **Closed part** (host key). Checks who you are and what you may do in this repository. Records which version of the code we start from.
 3. **Gateway** (model key). Sets aside money for the task and issues a pass for this run. If it does not answer, nothing starts.
-4. **Runner** (no host or model keys). Picks up the task itself, creates the machine, puts the code there, installs packages and closes the network.
+4. **shepherd** (no host or model keys). Picks up the task itself, creates the machine, puts the code there, installs packages and closes the network.
 5. **Agents in machines** (only a pass). First the test agent, then the code agent. Each has its own run and its own machine. They reach the model through the gateway and nowhere else. The order of steps is below.
-6. **Runner** passes your messages to the agent and hands out the work log and snapshots.
-7. **Stop or crash.** First the gateway closes the pass. Then the runner takes the last snapshot, if it has time, and deletes the machine. "Continue" is a new machine from the last snapshot.
-8. **Pipeline without keys.** The code agent said "done", but we do not trust an agent's word. The runner creates a second, clean machine without an agent and runs linters and all tests there, the approved tests and the mini environment included.
+6. **shepherd** passes your messages to the agent and hands out the work log and snapshots.
+7. **Stop or crash.** First the gateway closes the pass. Then shepherd takes the last snapshot, if it has time, and deletes the machine. "Continue" is a new machine from the last snapshot.
+8. **Pipeline without keys.** The code agent said "done", but we do not trust an agent's word. shepherd creates a second, clean machine without an agent and runs linters and all tests there, the approved tests and the mini environment included.
 9. **Closed part** checks the change in a separate process without a key: secrets, outbound links, CI and test files, and whether the approved tests were touched. Then it checks the requester again: sign-in is not disabled, and the right to the repository is there. If all is well, it pushes the agent's branch, without a PR or with a draft PR, as configured. On this branch the team's CI runs what needs a server and a token, such as SonarQube, and the decider waits for its result. If the right is missing or cannot be checked, the task pauses, and we call the backup person.
 10. **Review**, once the pipeline is green. The same reviewers the team configured for its own PRs.
 11. **Publish.** The closed part opens the PR or removes its draft mark. A person merges.
@@ -83,15 +83,15 @@ We check the requester the same way before "continue" and before each scheduled 
 2. Where do SonarQube and other checks with a token run? Default: in the team's CI, on the branch the closed part pushed.
 3. How many rounds does the pipeline get? Default: two, then the ladder and a person.
 
-## 4. The runner
+## 4. shepherd
 
-**Since 2026-12-22 the runner is pluggable** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). It talks only to machine drivers. A machine is built from an image with any agent and tools, and a harness adapter inside the image translates our contract for the specific agent. Below is the first case: Incus and Claude Code. Where this text differs from ADR 27, ADR 27 is right.
+**Since 2026-12-22 shepherd is pluggable** ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). It talks only to machine drivers. A machine is built from an image with any agent and tools, and a harness adapter inside the image translates our contract for the specific agent. Below is the first case: Incus and Claude Code. Where this text differs from ADR 27, ADR 27 is right.
 
 **One run is one separate command.** It creates the machine, drives the agent and deletes the machine. At first you start it by hand. Later the queue starts it. So nothing from the first piece is thrown away later. And the queue can be updated while a long task goes on.
 
-**The runner only calls out.** Nothing can connect to it. So it can sit inside the company network, next to a private GitLab.
+**shepherd only calls out.** Nothing can connect to it. So it can sit inside the company network, next to a private GitLab.
 
-**We do not merge it with the closed part.** The runner sits next to untrusted code and controls machines. If it is broken into, the attacker must not get the key to every repository. The repository and the language are shared; the programs are separate.
+**We do not merge it with the closed part.** shepherd sits next to untrusted code and controls machines. If it is broken into, the attacker must not get the key to every repository. The repository and the language are shared; the programs are separate.
 
 **Where the agent program lives.** Inside the machine. This way we can take a ready-made one instead of writing our own. There is one condition: nothing important lives only there.
 
@@ -154,7 +154,7 @@ Claude Code 2.1.353 on a local computer, with a fake model. No money was spent, 
 | Message the agent along the way | Arrives after the current command. "Received" and "agent read it" are visible. A long build means a long wait |
 | Soft "stop" | Under 0.05 seconds, and then it can continue |
 | The gateway refused | Depends on the refusal code, see section 5 |
-| The gateway accepted a request and stays silent | Looks like a hang. The runner needs its own timer |
+| The gateway accepted a request and stays silent | Looks like a hang. shepherd needs its own timer |
 | Settings from someone else's repository | With `--bare` alone, the pass went to someone else's address. With `--setting-sources user` it did not |
 | Kill only the agent, not the machine | On Windows its command kept running. So we delete the whole machine |
 
@@ -170,11 +170,11 @@ Each is useful on its own. Stage numbers are as in the [overall document](servic
 | **3b. The work outlives the machine** | Stop in the evening, continue in the morning, message the agent along the way | The machine was killed 10 times, and each time no more than 5 minutes were lost. "Stop" ended spending within 10 seconds |
 | **3c. Check and PR** | From task to PR. Tests first, approved by a person, then code. We run the pipeline before review, not the agent | 10 tasks became PRs. A change with a secret or with modified CI stopped. A change to an approved test by the code agent went to a named person. The line `/merge` did nothing |
 | **4. One place** | Assign a task, close the laptop, leave. Follow and answer from a phone. The system does not stop a task marked "do not interrupt" on its own | A 5-hour task survived a server reboot. The system never stopped a 10-hour marked task on its own. 3 tasks were run from one phone |
-| **5. Schedules, a second host and a second team** | Nightly tasks, the company's GitLab, each team's own share of machines | For 2 weeks a nightly task updated one PR instead of opening 14. The runner was not changed for GitLab |
+| **5. Schedules, a second host and a second team** | Nightly tasks, the company's GitLab, each team's own share of machines | For 2 weeks a nightly task updated one PR instead of opening 14. shepherd was not changed for GitLab |
 
 **"Do not interrupt"** means: not for another task, not for an update, and not because the pass expired. Only a person's "stop" and the money limit apply. After a crash the task resumes on its own from the last snapshot.
 
-**While there is no closed part (3a and 3b),** the owner and a small command next to the gateway stand in for it. The owner downloads the code with their own key and hands it over as a file. The command opens and closes the pass and accepts snapshots. The runner gets only the code and the pass; it cannot control the gateway. Postgres is needed already in 3a: the gateway counts money in it. In 3c there is no page yet: the owner is known by their sign-in to the server, and "send" is a command.
+**While there is no closed part (3a and 3b),** the owner and a small command next to the gateway stand in for it. The owner downloads the code with their own key and hands it over as a file. The command opens and closes the pass and accepts snapshots. shepherd gets only the code and the pass; it cannot control the gateway. Postgres is needed already in 3a: the gateway counts money in it. In 3c there is no page yet: the owner is known by their sign-in to the server, and "send" is a command.
 
 **Order.** Review stays first, and a simple question to a person second. The agent needs it too: without it nobody decides under rule 12. Review does not get in the way of piece 3a, but piece 3c needs it: otherwise only the owner looks at the agent's PRs.
 
@@ -207,7 +207,7 @@ Each is useful on its own. Stage numbers are as in the [overall document](servic
 | Review program | Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) no model key, only a pass into sluice per run. Review has its own provider key, but it lives in the gateway, with its own monthly limit. Otherwise agents would spend everything and review would stall |
 | Gateway | All provider keys: the review key, the agents' key, later the teams' keys. People's personal keys with their limits ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
 | Closed part | The host key and the key that manages the gateway. Writes only to the agent's branches and to its own settings database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)) |
-| Runner | Only its own sign-in to the closed part |
+| shepherd | Only its own sign-in to the closed part |
 | Package store | Passwords to private stores. So it does not sit on the agent server |
 | Agent machine | Only a pass for one run |
 
@@ -218,7 +218,7 @@ Each is useful on its own. Stage numbers are as in the [overall document](servic
 | What | Decision |
 |---|---|
 | The **sluice** repository | Brought back from the archive on 2026-12-21 |
-| The **plow** repository | Stays in the archive; its name is not used ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)). The runner is new code in the vizzori repository, as a separate program |
+| The **plow** repository | Stays in the archive; its name is not used ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)). shepherd is new code in the vizzori repository, as a separate program |
 | **FEAT-0** | Do not delete. Of 47 plow requirements we take 1 as is, change 22, 8 wait and 16 go. Of 19 sluice requirements, 15 are needed now and 4 wait |
 | **FEAT-2**, the tree of budgets | Removed 2026-12-21. No mandatory requirement asks for it. If needed, we bring it back from git history |
 | **FEAT-3, FEAT-4**, the console for plow | Removed 2026-12-21. We will write the requirements for one page from scratch |

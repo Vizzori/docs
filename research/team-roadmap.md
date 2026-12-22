@@ -13,14 +13,14 @@ Date: 2026-12-22. This is a proposal; the owner decides. It makes no new decisio
 On 2026-12-22 [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) sent every model call through sluice, review included. So the gateway is now on the path of 1a. Role R3, wave 1, the rules, the wishes and the section on the number of people are updated to match.
 **[ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) applies from 2026-12-22.** CI and schedules only wake the trusted service. Light agents, reviewers among them, run inside it in parallel. A heavy harness gets its own machine. This page is updated where that changes things: rule 1 below, roles R1 and R2, wave 1, piece 1c and on-call duty. Where the text still talks about CI jobs, ADR 26 is right. The same day [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) made heavy agents pluggable: machine driver, image, harness adapter. So wave 0 now has contracts, and R4 has the driver and the adapter.
 
-**The earlier plan was written for one person.** So pieces went one at a time: "there are many programs for one person" ([Services we need](services-we-need.md), section 11). Now there are more people. We still **ship** the stages in order, but we **build** them in five streams at once: review, hosts and checks, the sluice gateway, the runner and the page.
+**The earlier plan was written for one person.** So pieces went one at a time: "there are many programs for one person" ([Services we need](services-we-need.md), section 11). Now there are more people. We still **ship** the stages in order, but we **build** them in five streams at once: review, hosts and checks, the sluice gateway, shepherd and the page.
 
 **With several developers, three rules that waited for a second person take effect:**
 1. **There is no model key in CI at all.** It lives in the trusted service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Earlier this said a short-lived key in 1a, by rule 3 of [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md). That key is no longer needed.
 2. **The stage order changes.** "A second person has come: stage 2, right after it the page with the closed part, the agent waits" ([Services we need](services-we-need.md), section 4).
 3. **Another person raises a person's rights and limits** (rule 11 in the same note). Now this can be done for real, not through the owner's admin account.
 
-**In one point we propose to depart from item 2.** **Write** the gateway and the runner beside review, and **switch them on** in the earlier order. They need the most time: Rust, a server with `/dev/kvm`, the gateway's stop rule. Users see nothing new from this: in 3a and 3b a change leaves as a file, and nothing goes to the code host. And nothing becomes a service before stage 4: at stage 3 the programs are started by hand. The owner decides (section 9, question 1).
+**In one point we propose to depart from item 2.** **Write** the gateway and shepherd beside review, and **switch them on** in the earlier order. They need the most time: Rust, a server with `/dev/kvm`, the gateway's stop rule. Users see nothing new from this: in 3a and 3b a change leaves as a file, and nothing goes to the code host. And nothing becomes a service before stage 4: at stage 3 the programs are started by hand. The owner decides (section 9, question 1).
 
 **We start the page for managing everything early, and switch it on together with the closed part.** Earlier it stood at the end, at stage 4, with no person of its own and no requirements: FEAT-3 and FEAT-4 were removed on 2026-12-21, and the page's requirements are "to be written anew". Now we write its feature and the closed part's API for it in wave 2, the page itself against a mock of this API in wave 3, and switch it on against the real closed part in wave 4. **It has its own repository,** `vizzori-page`: decided 2026-12-22 ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). From vizzori it takes only the published API of the closed part (section 8).
 
@@ -37,13 +37,13 @@ We assume four developers and five roles. From wave 2, R1 takes the page, role R
 | **R1, review** | Everything that reaches the model: the schemas for profile, settings, glossary and result, settings loading, the decider and, from stage 3, the flow engine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), light agents and their thin harness with read-only tools, the `bugs` task text, `review replay` and `review stats`, then `naming` | TypeScript | `review/` in vizzori, with no host connections | Rewrites [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) for stage 1 |
 | **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: host events, the fallback CI file, schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings store and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
 | **R3, gateway** | sluice: the rename leftovers, four rule changes, the second half, the image. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) every model call goes through it, review included: provider keys with an owner and a limit, then people's personal keys. Then the gateway side of the closed part | Rust, then TypeScript | The sluice repository | Rewrites [FEAT-0](../features/FEAT-0-founding-the-product-family/intent.md): plow goes, sluice stays |
-| **R4, runner** | The server with Incus, its install files, the driver contract and the Incus driver, the script driver with a libvirt example and the driver test suite, the adapter contract and the Claude Code adapter, the first image, the runner for 3a and 3b ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). A custom agent's own program, `harness: own`, and tool steps without a model in the machine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Until the server exists, the set of harmful PRs for 1a | TypeScript and Linux | The runner, the machine image, the server install files | The runner's feature, if the owner decides to give it one (section 9, question 7) |
+| **R4, shepherd** | The server with Incus, its install files, the driver contract and the Incus driver, the script driver with a libvirt example and the driver test suite, the adapter contract and the Claude Code adapter, the first image, shepherd for 3a and 3b ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). A custom agent's own program, `harness: own`, and tool steps without a model in the machine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Until the server exists, the set of harmful PRs for 1a | TypeScript and Linux | shepherd, the machine image, the server install files | shepherd's feature, if the owner decides to give it one (section 9, question 7) |
 | **R5, page** | Sign-in through Keycloak. Screens: what waits for you, review by reviewer, agent tasks with "stop", "continue" and a message, settings edits. From stage 4 the flow builder, the person step and the question inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). First against a mock of the closed part's API, then against the closed part itself | TypeScript | Its own repository, `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), section 8) | A new page feature, together with R2: the closed part's API that the page uses. In docs the page becomes a service of its own. Rewrites ADR 19 and 21 |
 | **Owner** | The decisions in section 9, marks on findings, trial material, checking changes to the closed part, `loam vouch` | | | Reads every feature |
 
 **Why we split it this way.** R1 works with the model, R2 with the host. The line between them is the same as between the service's processes: Think holds only a pass to sluice ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)), while Collect and Publish hold host keys ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). So one person's change rarely touches the other's. R3 and R4 are needed only by heavy agents, so their streams run alongside once the run contract is fixed.
 
-**The set of harmful PRs is not written by the author of what it checks.** So in wave 1 R4 prepares it, not R1 or R2. R4 is waiting for the server anyway, and the mindset is the same as the runner's: "everything that came from outside is untrusted".
+**The set of harmful PRs is not written by the author of what it checks.** So in wave 1 R4 prepares it, not R1 or R2. R4 is waiting for the server anyway, and the mindset is the same as shepherd's: "everything that came from outside is untrusted".
 
 ## 3. Waves
 
@@ -65,13 +65,13 @@ flowchart TB
     host["Service, GitHub trigger,<br/>Collect, Publish, sweep<br/>R2"]
     gate1a{{"Gate 1a"}}
     sluice["sluice: rule changes,<br/>second half, image<br/>R3"]
-    r3a["Runner 3a<br/>R4"]
+    r3a["shepherd 3a<br/>R4"]
   end
   subgraph w2["Wave 2"]
     naming["1b: naming in shadow mode<br/>R1"]
     gitlab["1c: GitLab<br/>R2"]
     ask["1d: question to a person<br/>R1 or R2"]
-    r3b["Runner 3b<br/>R4"]
+    r3b["shepherd 3b<br/>R4"]
     pagefeat["Page feature and the<br/>closed part API for it<br/>R5 and R2"]
   end
   subgraph w3["Wave 3"]
@@ -116,7 +116,7 @@ flowchart TB
   page --> st5
 ```
 
-The dashed line means the runner starts with a fake gateway and a fake model, as in the experiment in section 7 of [Running our own agents](own-agents.md). It needs the real gateway by gate 3a.
+The dashed line means shepherd starts with a fake gateway and a fake model, as in the experiment in section 7 of [Running our own agents](own-agents.md). It needs the real gateway by gate 3a.
 
 ### Wave 0. Preparation, no code
 
@@ -146,7 +146,7 @@ There is no stage 1 code until FEAT-1 and FEAT-0 are rewritten ([Notes](README.m
 - vizzori's main branch is protected, and CODEOWNERS and the import check are on;
 - the shared contracts and the machine contracts are merged. From then on only a PR reviewed by everyone it touches may change them.
 
-### Wave 1. Stage 1a, the gateway and runner 3a
+### Wave 1. Stage 1a, the gateway and shepherd 3a
 
 **Review.** First one step by one person, then in parallel.
 
@@ -179,9 +179,9 @@ The estimate from [Running our own agents](own-agents.md), section 5: 1100–180
 
 **Gateway gate:** our light harness with a pass reviews a test PR. Claude Code with a pass instead of a key finishes a whole task. "Stop" answers 403 and closes the pass; running out of money answers 402.
 
-**Runner 3a, R4.** Only if the owner agrees to write it now (section 9, question 1), and there is a server with `/dev/kvm`.
+**shepherd 3a, R4.** Only if the owner agrees to write it now (section 9, question 1), and there is a server with `/dev/kvm`.
 - Incus install files and the agent machine image, as folders in vizzori;
-- the runner: one command creates a machine, puts the code in, installs packages, closes the network, checks that the network is closed, starts the agent with a pass, returns the change as a file with a work record and the price, and deletes the machine;
+- shepherd: one command creates a machine, puts the code in, installs packages, closes the network, checks that the network is closed, starts the agent with a pass, returns the change as a file with a work record and the price, and deletes the machine;
 - a small command beside the gateway opens and closes a pass. The closed part does not exist yet, and the owner takes its place;
 - Postgres is already there: the gateway counts money in it from stage 1.
 
@@ -189,14 +189,14 @@ First with a fake model, then through sluice once it passes its gate.
 
 **Gate 3a** ([Running our own agents](own-agents.md), section 8): five small tasks produced a change. A harmful repository looked for keys and a way out to the network and found nothing.
 
-### Wave 2. Naming, GitLab, question to a person, runner 3b, page feature
+### Wave 2. Naming, GitLab, question to a person, shepherd 3b, page feature
 
 | What | Who | Gate |
 |---|---|---|
 | **1b, `naming` in shadow mode.** A word list, a model pass with a mechanical check, both kinds of glossary, `shadow` mode. A glossary of its own for the new vizzori code. `review stats`. The same set of harmful PRs, now with `naming` | R1 | At least 20 marks, at least a third of them useful. Then the owner switches `naming` to `on` |
 | **1c, GitLab.** The GitLab connection and its trigger: GitLab events, a fallback CI file with no keys. The CI file from the author's branch no longer decides anything; it only wakes the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The settings store comes at stage 2, with the locks ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). The set of harmful PRs on GitLab | R2 | The same set passed on GitLab |
 | **1d, question to a person.** Only `bugs` findings of kind security, data loss or breaking. The program takes whom to ask from a file at base: topic, owner, fallback. A deadline for the answer | R1 or R2 | The question reached the named person, not the one the model named |
-| **Runner 3b.** Snapshots every five minutes into the database and into a git folder on the server, with a copy on another disk. Continuing on a new machine with a new pass. A message to the agent while it runs. One live machine per task | R4 | The machine was killed ten times, and each time no more than five minutes were lost. "Stop" ended spending within ten seconds |
+| **shepherd 3b.** Snapshots every five minutes into the database and into a git folder on the server, with a copy on another disk. Continuing on a new machine with a new pass. A message to the agent while it runs. One live machine per task | R4 | The machine was killed ten times, and each time no more than five minutes were lost. "Stop" ended spending within ten seconds |
 | The gateway is finished. R3 moves to the gateway side of the closed part: four calls | R3 | |
 | **Page feature.** Requirements from scratch: what is in it and what is not, per section 8. The page as a service of its own on the map, with an edge to the closed part. The closed part's API that the page uses, in its OpenAPI. Rewrite ADR 19 and 21: they still describe the plow console | R5 and R2 | The owner has read the feature. `loam validate --all` has no errors. Each page action has a closed-part call that can be made without the page |
 
@@ -217,7 +217,7 @@ First with a fake model, then through sluice once it passes its gate.
 
 ### Wave 4. Stage 4, one place
 
-By now the page is already written against the mock, in waves 2 and 3. Here it is switched on against the real closed part, together with Keycloak. The runner takes tasks from the queue by itself. Reminders move to the server; the sweep has run there since stage 1.
+By now the page is already written against the mock, in waves 2 and 3. Here it is switched on against the real closed part, together with Keycloak. shepherd takes tasks from the queue by itself. Reminders move to the server; the sweep has run there since stage 1.
 
 Here the number of services reaches seven: that many programs must be kept running and watched. The first, the review service, runs from stage 1. Earlier this was "a lot for one person". Now it is an on-call rotation for several people.
 
@@ -229,7 +229,7 @@ Here the number of services reaches seven: that many programs must be kept runni
 
 Schedules, each team's share of machines and money, a second host for agents, the package store if it was not needed earlier. Review on Bitbucket, after a test repository checks how Bitbucket Pipelines takes settings from the main branch.
 
-**Gate:** for two weeks a nightly task updated one PR instead of opening fourteen. The runner was not changed for GitLab.
+**Gate:** for two weeks a nightly task updated one PR instead of opening fourteen. shepherd was not changed for GitLab.
 
 ## 4. What cannot run in parallel
 
@@ -271,8 +271,8 @@ These dependencies are hard. Everything else can move.
 
 ## 7. If there are not four people
 
-- **Two.** Both on review, R1 and R2. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) stage 1 waits for the sluice gate, so whichever of the two knows Rust writes sluice up to its gate (section 9, question 14). The runner waits, as in section 4 of [Services we need](services-we-need.md): the agent waits.
-- **Three.** Add R3 on sluice. The runner starts when the gateway has passed its gate: then 3a goes through the real gateway from the start.
+- **Two.** Both on review, R1 and R2. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) stage 1 waits for the sluice gate, so whichever of the two knows Rust writes sluice up to its gate (section 9, question 14). shepherd waits, as in section 4 of [Services we need](services-we-need.md): the agent waits.
+- **Three.** Add R3 on sluice. shepherd starts when the gateway has passed its gate: then 3a goes through the real gateway from the start.
 - **Four.** As in section 2: from wave 2, R1 takes the page.
 - **Five.** The fifth person is best put on the page, R5, preferably someone who has built web pages. Then the page feature starts in wave 1, and the page on the mock in wave 2. R1 stays on review.
 - **Six or more.** A separate person on test repositories and sets of harmful PRs, an outside eye for all streams. Or the closed part starts as early as wave 2. There is no point in more people than streams: review is bound by the 1a-0 schemas and by marks.
@@ -307,7 +307,7 @@ These dependencies are hard. Everything else can move.
 - Review settings. An edit takes effect at once: the closed part writes a new version into the settings store. You can see who made a change, and a change can be reverted.
 - Agent tasks, all work on one feature, even from different repositories. A message to the agent, "stop" and "continue", including from a phone.
 - A pause for the work of a person who has left, and for schedules when nobody has looked at three results in a row.
-- When the runner does not answer, the page says "we don't know", not "working". A number that could not be read is not shown as zero.
+- When shepherd does not answer, the page says "we don't know", not "working". A number that could not be read is not shown as zero.
 
 The last four items come from section 4 of [Services we need](services-we-need.md).
 
@@ -321,13 +321,13 @@ The last four items come from section 4 of [Services we need](services-we-need.m
 
 ## 9. What the owner decides before the start
 
-1. **Write the gateway and the runner now, beside review?** We advise yes: write them now, switch them on in the earlier order. Otherwise, per section 4 of [Services we need](services-we-need.md), the agent waits until stage 2 and the page with the closed part are ready.
+1. **Write the gateway and shepherd now, beside review?** We advise yes: write them now, switch them on in the earlier order. Otherwise, per section 4 of [Services we need](services-we-need.md), the agent waits until stage 2 and the page with the closed part are ready.
 2. **Delete the old vizzori code before the first line of the new code?** This is question 2 in [Services we need](services-we-need.md), section 10. We advise yes: with the old code around, it is easy for four people to mistake what is live.
 3. **How much money per month for the review key?** Several developers mean more PRs, so review costs more. The trial replay in wave 1 gives the first price of a run.
 4. **Which Linux server with `/dev/kvm` to take for agents?** This is question 1 in [Running our own agents](own-agents.md), section 12. Without it, R4 prepares only the set of harmful PRs in wave 1.
 5. **Which GitLab does the company use, and which GitHub plan?** Rules 3 and 7 in private repositories depend on the plan. vizzori and sluice are public.
 6. **May the company's code be sent to the model provider?** Needed if the team tries review on the company's code.
-7. **Do the runner and the closed part go into FEAT-0 or get a feature of their own?** The README does not decide this. We advise a feature of their own: then each feature has one owner, and R3 and R4 do not edit the same folder.
+7. **Do shepherd and the closed part go into FEAT-0 or get a feature of their own?** The README does not decide this. We advise a feature of their own: then each feature has one owner, and R3 and R4 do not edit the same folder.
 8. **Who besides you marks findings, checks changes to the closed part and raises rights?** Section 6.
 9. **The question to a person as a separate piece 1d right after 1a?** We advise yes.
 10. **Keep the default "at stage 1 a team may switch `bugs` off"?** Its argument was: while the owner is alone, a lock only protects against the owner. With several developers the argument weakens. We advise not to move locks earlier than stage 2, but to put CODEOWNERS on `.vizzori/` in wave 0. Then `bugs` can be switched off in vizzori only with the owner's consent.
@@ -341,7 +341,7 @@ The last four items come from section 4 of [Services we need](services-we-need.m
 
 - Four developers is our assumption. We do not know who can do what: the roles are split by code, not by people.
 - There are no dates. There is only the sluice estimate in lines, and it is a comparison with similar code, not a measurement. Nobody has estimated how long the new review program will take.
-- Writing the gateway and the runner beside review departs from the order in the notes. We have not tested in practice the argument "users see nothing new, and there are no services before stage 4".
+- Writing the gateway and shepherd beside review departs from the order in the notes. We have not tested in practice the argument "users see nothing new, and there are no services before stage 4".
 - The gates are taken from the notes. Many of their numbers are ours, not from research.
 - The page feature does not exist yet. The list in section 8 is gathered from the notes; the feature will give the exact one. The rule "the closed part keeps the old form of a call until the page has moved to the new one" is ours and untested in practice.
 - Several people working in parallel on FEAT-0 and FEAT-1 has not been tried in loam. `loam dependencies` gives the merge order, but changes that touch both features still have to be reconciled by hand.
@@ -392,7 +392,7 @@ Date: 2026-12-22. Every wish from the notes and ADRs in one place, each with the
 | A plan before work starts | Needed. It is a light agent | R1 | Stage 3, piece not chosen | [Parts](parts.md), 2.4 |
 | Fixes its own PR | Needed | R1 the decider, R4 | After 3c | Same place |
 | Take the work over yourself and hand it back | Needed | R2 the closed part, R4 | After 3b | Same place |
-| A task from chat or a terminal, the model's questions to a person live, the answer into the same conversation. The end goal, like Claude Code or Copilot in the cloud | Needed | R4 the adapter and the runner, R2 the closed part, R5 the chat | Contract in wave 0, terminal from 3b, chat on the page from stage 4 | [Parts](parts.md), 2.4 |
+| A task from chat or a terminal, the model's questions to a person live, the answer into the same conversation. The end goal, like Claude Code or Copilot in the cloud | Needed | R4 the adapter and shepherd, R2 the closed part, R5 the chat | Contract in wave 0, terminal from 3b, chat on the page from stage 4 | [Parts](parts.md), 2.4 |
 
 ### People
 

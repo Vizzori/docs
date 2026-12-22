@@ -9,7 +9,7 @@ Date: 2026-12-21. This is a proposal; the owner decides. None of our services ha
 **Terms:**
 - **PR**: a proposed code change; in GitLab it is a merge request. **Host**: GitHub, GitLab or Bitbucket. **CI**: automated builds and tests on the host.
 - **Review program**: ours; CI starts it, it does its work and exits. **Reviewer**: one check inside the review program, with its own task, tool, model, limits and mode, for example "bugs" or "naming". A reviewer **in shadow mode** runs and records its result but writes nothing in the PR. **Sweep**: a run of the review program once an hour that looks for PRs without a result. **Service**: a program that is always on and needs watching.
-- **Agent machine**: an isolated, disposable computer inside a server, where the agent works. **Runner**: the program that creates and deletes such machines. **Gateway**: the program between the agent and the model; it hides the key and counts money.
+- **Agent machine**: an isolated, disposable computer inside a server, where the agent works. **shepherd**: the program that creates and deletes such machines. **Gateway**: the program between the agent and the model; it hides the key and counts money.
 - **API**: a way to control a program from another program. **ADR**: a recorded decision. **FEAT**: a folder that describes one large task. **Piece**: a number from the earlier plan.
 
 ## 1. Answer
@@ -17,7 +17,7 @@ Date: 2026-12-21. This is a proposal; the owner decides. None of our services ha
 **No service is needed now.** One review program of our own, with several reviewers, is enough. It also asks people questions.
 
 **Later we write four more programs of our own:**
-- **the gateway** and **the runner**, to run agents;
+- **the gateway** and **shepherd**, to run agents;
 - **the closed part**, which holds the GitHub or GitLab key, checks people and changes, and pushes code;
 - **the page**, one place for everything.
 
@@ -41,13 +41,13 @@ We take ready-made the one that looks for bugs, and the agent program itself. Wh
 | **vizzori**, the old bug-finding code | Proposed: freeze it and delete it after the trial; the owner decides (section 10, question 2). The trial passed 2026-12-21 | It was never run with a real model; 1000 to 1200 more lines with tests are needed before the first run. This is an estimate. The ready-made one was checked 2026-12-21 | The bugs reviewer: Claude Code with our task text, started by the review program. The second option: a plain request to the model |
 | **vizzori**, the rest of the old code: the service, databases, learning, rule storage, the old path to the model | Proposed: remove it after the trial; the owner decides (section 10, question 2). The trial passed 2026-12-21 | It is 61% of the code. A program that does its work and exits does not need it | |
 | **sluice** | Stays, back from the archive | It is our gateway. Half is ready, but no request reaches the model yet | For review, the model provider's limit is enough, one per review key |
-| **plow** | Stays in the archive | Its core is a 116-line stub that cannot create a machine. Its tests check a work order that does not suit us | A new runner. Of 47 plow requirements we take 23, almost all with changes |
+| **plow** | Stays in the archive | Its core is a 116-line stub that cannot create a machine. Its tests check a work order that does not suit us | A new shepherd. Of 47 plow requirements we take 23, almost all with changes |
 | **Tree of budgets** (FEAT-2) | Removed 2026-12-21 | No mandatory requirement asks for it | A limit per team per month |
 | **Console** (FEAT-3, FEAT-4) | Removed 2026-12-21 in its current form | It controls plow, and plow will not exist | One page of our own |
 
 We need no new repositories of our own: everything new goes into vizzori as folders. One exception was decided on 2026-12-22: the page has its own repository ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md)). Details, with names, are in [Projects and names](projects-and-names.md).
 
-The old diagram has 35 parts: 26 programs and 9 stores. Counted the same way, the new one has 9 of our own: Collect, Think, Publish, the page, the closed part, the gateway, the runner, the database and the snapshot folder.
+The old diagram has 35 parts: 26 programs and 9 stores. Counted the same way, the new one has 9 of our own: Collect, Think, Publish, the page, the closed part, the gateway, shepherd, the database and the snapshot folder.
 
 ## 3. Diagram
 
@@ -75,7 +75,7 @@ flowchart LR
     packs["Package store, stage 5<br/>passwords to private stores"]
   end
   subgraph work["Agent server, Incus runs here. None of these keys"]
-    runner["Runner, stage 3"]
+    shepherd["shepherd, stage 3"]
     vm["Agent machine, stage 3<br/>one per run, holds a pass"]
   end
   people --> host
@@ -92,8 +92,8 @@ flowchart LR
   gate <--> db
   closed <-->|"code and PRs, questions, settings"| host
   closed <-->|"pass, spend, stop"| gate
-  runner <-->|"takes tasks, hands in snapshots"| closed
-  runner <-->|"messages, work log"| vm
+  shepherd <-->|"takes tasks, hands in snapshots"| closed
+  shepherd <-->|"messages, work log"| vm
   vm -->|"the only way to the model"| gate
   gate <-->|"requests with the key"| model
   vm --> packs
@@ -109,15 +109,15 @@ Stages are larger than the pieces of the plan; piece numbers are in brackets.
 |---|---|---|---|
 | **1. Review** (1, 2 and 3) | The review program: Collect, Think, Publish. Reviewers: bugs first, then naming in shadow mode. Replies to objections. The hourly sweep | The host's CI, Claude Code, model providers | No services. Once a week, check that the sweep is alive |
 | **2. Question to a person and another team** (4, 5) | The same review program. A record of who was asked, about what, by which day, and who is next. A guide: how to install it, what is stored, how to remove it | Host notifications | The same |
-| **3. Our own agent** (6–8) | The gateway, the runner and the closed part. Runs are started by hand | Claude Code as the agent, Incus, Postgres | While runs are started by hand, they need to be on only during tasks |
-| **4. One place** (9) | The page. The runner works on its own from a task queue. The sweep and reminders move here from CI | Keycloak | 7 programs: 4 of ours and 3 ready-made |
+| **3. Our own agent** (6–8) | The gateway, shepherd and the closed part. Runs are started by hand | Claude Code as the agent, Incus, Postgres | While runs are started by hand, they need to be on only during tasks |
+| **4. One place** (9) | The page. shepherd works on its own from a task queue. The sweep and reminders move here from CI | Keycloak | 7 programs: 4 of ours and 3 ready-made |
 | **5. Schedules, a second host and a second team** | Schedules, each team's share of machines and money | Package store | 8 |
 
 **Stage 3 comes in three pieces:** an isolated machine started by hand, then the work outlives the machine, then check and PR. What each one can do and how we check it is in [Running our own agents](own-agents.md).
 
 **Order.**
 - **Decided 2026-12-23: agents appear one after another.** A simple agent first (stage 1), then an agent that learns (stage 2), then an agent that does the work (stage 3), and so on ([Roadmap](roadmap.md), section 2.1). This replaces the earlier order for working alone, stage 1 then 3. A simple question to a person is still built at stage 1: one question, one addressee, a deadline. While the owner works alone, the addressee is the owner. Only the bugs reviewer can ask it, and only about security, data loss or breakage. Reminders and "who is next" come with stage 2. The page is needed when more than 10 PRs and tasks are open at once. The number is ours; correct it.
-- **With a second person or another team:** the same order. The gateway and the runner are built in parallel and switched on after stage 2 ([Team roadmap](team-roadmap.md), section 3).
+- **With a second person or another team:** the same order. The gateway and shepherd are built in parallel and switched on after stage 2 ([Team roadmap](team-roadmap.md), section 3).
 
 **What the server can do and CI cannot:**
 - show everything that waits for you in particular, and all agents' work on one feature, even across repositories;
@@ -126,7 +126,7 @@ Stages are larger than the pieces of the plan; piece numbers are in brackets.
 - pass your message, "stop" and "continue" to the agent from a phone;
 - pause the work of a person who left, and a schedule whose last 3 results nobody looked at. Looked means pressed "seen", answered, merged or closed. Simply opening is not recorded.
 
-If the runner does not answer, the page shows "unknown", not "working".
+If shepherd does not answer, the page shows "unknown", not "working".
 
 ## 5. Rules without which this is unsafe
 
@@ -147,7 +147,7 @@ One AI defended the old design and looked for what we would lose. It found no ca
 
 8. **Agents have their own account; create it before stage 1.** An answer counts only if the person asked gave it, that person has the right, and the answer was not edited. A security finding cannot be closed by an answer in the PR; it stays visible.
 9. **The closed part checks a decision made on the page.** It checks by itself who signed in and what they may do. A compromised page can still act for whoever is signed in. So a confirmation by fingerprint, face or PIN is needed to close a security finding, raise a limit, allow a change to checks, push code where CI sees secrets, or change the rules, the test commands or who looks. The closed part shows the confirmation window, not the page. The page shows everything that came from an agent only as plain text.
-10. **A person's "stop" always works,** even when the database or the host does not answer. First the gateway closes the pass, then the runner deletes the machine.
+10. **A person's "stop" always works,** even when the database or the host does not answer. First the gateway closes the pass, then shepherd deletes the machine.
 11. **Nobody raises their own rights or limit;** another person does it. While the owner works alone, the owner does it from a separate administrator account. Administrator sign-in to the host, the server and Keycloak always needs a second factor.
 
 **Agents:**
@@ -164,7 +164,7 @@ The full list of twelve rules, and from which piece each is needed, is in [Runni
 
 | Part | What we do |
 |---|---|
-| **Runner** | Written from scratch, in TypeScript, in the vizzori repository as a separate program |
+| **shepherd** | Written from scratch, in TypeScript, in the vizzori repository as a separate program |
 | **Gateway** | We continue sluice in Rust. 1100–1800 lines left to write without tests; this is an estimate |
 | **Agent machine** | A real virtual machine for each run, created by Incus. It needs a server that allows this |
 | **Agent program** | Ready-made, Claude Code first. It lives inside the machine |
