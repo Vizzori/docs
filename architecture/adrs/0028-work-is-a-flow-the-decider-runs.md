@@ -1,6 +1,6 @@
 # 28. Work is a flow: a file of steps that the decider runs; a custom agent may bring its own program
 
-Status: accepted on 2026-12-22 for the owner's requirement (a builder for different flows of agents, a scheduled agent such as a penetration tester, and a program of its own for each custom agent). Extends [0026](0026-triggers-wake-one-trusted-service.md) (what the decider runs) and [0027](0027-heavy-agents-plug-in.md) (what may run in a machine). The flow file's shape, its field names, the patterns chosen first and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (a builder for different flows of agents, a scheduled agent such as a penetration tester, and a program of its own for each custom agent). Extends [0026](0026-triggers-wake-one-trusted-service.md) (what the decider runs) and [0027](0027-heavy-agents-plug-in.md) (what may run in a machine). The flow file's shape, its field names, the patterns chosen first and the defaults are proposals the owner can change; amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (flows live in the closed part's database, anyone may make their own, and the builder saves a new version)
 Date: 2026-12-22
 
 ## Context
@@ -51,7 +51,8 @@ its steps. A step is one of four kinds:
 - publish: hand the result to check and publish.
 
 Flow files lie in the team's settings, read at base and changed only through a reviewed pull request
-([0024](0024-review-is-a-set-of-configurable-reviewers.md)). The organization sets the ceiling:
+([0024](0024-review-is-a-set-of-configurable-reviewers.md)). Since [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) flows live in the closed
+part's database at four levels, a person may make their own, and a run records the version it read. The organization sets the ceiling:
 which profiles, images, networks, budgets and schedules a team may use
 ([0027](0027-heavy-agents-plug-in.md)). Review is the first flow: reviewers at once, a recheck,
 then check and publish. At stage 1 it stays built into code; it moves into a file when flows from

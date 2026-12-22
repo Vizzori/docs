@@ -1,6 +1,6 @@
 # 27. Heavy agents plug in: a machine driver, an image and a harness adapter; sluice stays narrow
 
-Status: accepted on 2026-12-22 for the owner's requirement (the layer under the decider connects different machines with different agents and tools, and administers them, in an abstract way; and, the same day, a company may bring its own script that creates machines, for VMware, plain KVM or anything else). Extends [0026](0026-triggers-wake-one-trusted-service.md) and amends [0008](0008-attempt-in-disposable-vm.md) (who creates the machine). Where the abstraction lives, the contracts' shapes, field names and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (the layer under the decider connects different machines with different agents and tools, and administers them, in an abstract way; and, the same day, a company may bring its own script that creates machines, for VMware, plain KVM or anything else). Extends [0026](0026-triggers-wake-one-trusted-service.md) and amends [0008](0008-attempt-in-disposable-vm.md) (who creates the machine). Where the abstraction lives, the contracts' shapes, field names and the defaults are proposals the owner can change; amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (the rules live in the closed part's database, not in the settings repository)
 Date: 2026-12-22
 
 ## Context
@@ -117,7 +117,8 @@ The snapshot rules of [own agents](../../research/own-agents.md), section 4, sta
 - live runs: list, stop, progress, snapshots.
 
 The rules lie in the settings repository, are read at base and change through a reviewed pull
-request ([0024](0024-review-is-a-set-of-configurable-reviewers.md)). The closed part checks them,
+request ([0024](0024-review-is-a-set-of-configurable-reviewers.md)). Since [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) they live in the
+closed part's database, at the company level, and change as new versions. The closed part checks them,
 the runner carries them out, and the page shows them and edits them by commit
 ([0025](0025-the-page-has-a-repository-of-its-own.md)). Neither sluice nor a machine holds an
 administrative right.

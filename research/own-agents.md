@@ -206,7 +206,7 @@ Each is useful on its own. Stage numbers are as in the [overall document](servic
 |---|---|
 | Review program | Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) no model key, only a pass into sluice per run. Review has its own provider key, but it lives in the gateway, with its own monthly limit. Otherwise agents would spend everything and review would stall |
 | Gateway | All provider keys: the review key, the agents' key, later the teams' keys. People's personal keys with their limits ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
-| Closed part | The host key and the key that manages the gateway. Writes only to the agent's branches and to the settings repository |
+| Closed part | The host key and the key that manages the gateway. Writes only to the agent's branches and to its own settings database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)) |
 | Runner | Only its own sign-in to the closed part |
 | Package store | Passwords to private stores. So it does not sit on the agent server |
 | Agent machine | Only a pass for one run |

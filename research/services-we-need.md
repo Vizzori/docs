@@ -99,7 +99,7 @@ flowchart LR
   vm --> packs
 ```
 
-**Where the settings live.** At first the review rules are a file in the main branch. It says which reviewers run, on which models, with which limits, and where the glossary is. The settings repository appears when we start on GitLab or a second team arrives. It belongs to the team and is made from a template in vizzori. Once the page exists, you change the settings there, the closed part writes the change to the settings repository, and the next review already sees it. You can see who changed what, and the change can be reverted. With the server off, review still works.
+**Where the settings live.** At first the review rules are a file in the main branch. It says which reviewers run, on which models, with which limits, and where the glossary is. From stage 2 they live in the settings store in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)); a team needs no settings repository. Once the page exists, settings are changed there, the closed part writes a new version, and the next review already sees it. It is visible who changed what, and the change can be reverted.
 
 ## 4. When each part appears
 
@@ -109,15 +109,15 @@ Stages are larger than the pieces of the plan; piece numbers are in brackets.
 |---|---|---|---|
 | **1. Review** (1, 2 and 3) | The review program: Collect, Think, Publish. Reviewers: bugs first, then naming in shadow mode. Replies to objections. The hourly sweep | The host's CI, Claude Code, model providers | No services. Once a week, check that the sweep is alive |
 | **2. Question to a person and another team** (4, 5) | The same review program. A record of who was asked, about what, by which day, and who is next. A guide: how to install it, what is stored, how to remove it | Host notifications | The same |
-| **3. Our own agent** (6–8) | The gateway, the runner and the closed part. You start runs by hand | Claude Code as the agent, Incus, Postgres | While you start runs by hand, they need to be on only during tasks |
+| **3. Our own agent** (6–8) | The gateway, the runner and the closed part. Runs are started by hand | Claude Code as the agent, Incus, Postgres | While runs are started by hand, they need to be on only during tasks |
 | **4. One place** (9) | The page. The runner works on its own from a task queue. The sweep and reminders move here from CI | Keycloak | 7 programs: 4 of ours and 3 ready-made |
 | **5. Schedules, a second host and a second team** | Schedules, each team's share of machines and money | Package store | 8 |
 
 **Stage 3 comes in three pieces:** an isolated machine started by hand, then the work outlives the machine, then check and PR. What each one can do and how we check it is in [Running our own agents](own-agents.md).
 
 **Order.**
-- **While the owner works alone:** stage 1, then 3. This departs from the required order, in which the question to a person comes right after review. So a simple question is built already at stage 1: one question, one addressee, a deadline. For now the addressee is you. Only the bugs reviewer can ask it, and only about security, data loss or breakage. Reminders and "who is next" wait for a second person. If you disagree, name the second person before stage 3. The page is needed when more than 10 PRs and tasks are open at once. The number is ours; correct it.
-- **A second person or another team arrives:** stage 2, then right after it the page with the closed part; the agent waits.
+- **Decided 2026-12-23: agents appear one after another.** A simple agent first (stage 1), then an agent that learns (stage 2), then an agent that does the work (stage 3), and so on ([Roadmap](roadmap.md), section 2.1). This replaces the earlier order for working alone, stage 1 then 3. A simple question to a person is still built at stage 1: one question, one addressee, a deadline. While the owner works alone, the addressee is the owner. Only the bugs reviewer can ask it, and only about security, data loss or breakage. Reminders and "who is next" come with stage 2. The page is needed when more than 10 PRs and tasks are open at once. The number is ours; correct it.
+- **With a second person or another team:** the same order. The gateway and the runner are built in parallel and switched on after stage 2 ([Team roadmap](team-roadmap.md), section 3).
 
 **What the server can do and CI cannot:**
 - show everything that waits for you in particular, and all agents' work on one feature, even across repositories;

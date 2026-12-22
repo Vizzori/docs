@@ -1,6 +1,6 @@
 # 24. Review is a set of configurable reviewers, set up outside the pull request
 
-Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change; amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review runs in one trusted service that CI and schedules only trigger; rules 1 to 3 change, and the three CI jobs become processes of that service); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (review holds no model key; its key slots become provider keys in sluice)
+Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change; amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review runs in one trusted service that CI and schedules only trigger; rules 1 to 3 change, and the three CI jobs become processes of that service); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (review holds no model key; its key slots become provider keys in sluice); amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (from stage 2 settings live in the closed part's database, not in a settings repository)
 Date: 2026-12-22
 
 ## Context
@@ -48,7 +48,8 @@ is read at the PR's base commit, after the Collect job (below) checks by ancestr
 protected default branch. A team with a settings repository keeps the file there, read at a
 recorded commit; if both exist, the settings repository wins. Each run is pinned to the settings
 commit it read. This is the rule of [0013](0013-read-from-base.md), which still describes plow,
-applied to stage-1 review. The file chooses but cannot widen reach. It may change a reviewer's
+applied to stage-1 review. From stage 2 the settings live in the closed part's database instead
+([0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)); a run records the versions it read. The file chooses but cannot widen reach. It may change a reviewer's
 model, tool, path scope (only narrower), finding cap, limits and mode, and add team notes from a
 small file read at the same commit. Only the definition sets the task text, inputs, kinds, evidence
 and which kinds may escalate. Only vizzori's code sets tool flags, allowed tools, endpoints, which

@@ -1,6 +1,6 @@
 # 23. New code goes into vizzori
 
-Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0025](0025-the-page-has-a-repository-of-its-own.md) on 2026-12-22 (the page has a repository of its own)
+Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0025](0025-the-page-has-a-repository-of-its-own.md) on 2026-12-22 (the page has a repository of its own); amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (no team settings repository: settings live in the closed part's database)
 Date: 2026-12-21; amended 2026-12-22
 
 ## Context
@@ -74,7 +74,8 @@ from a folder in vizzori.
 
 A team's settings repository is the team's, not ours: it is made from a template in vizzori when
 GitLab or a second team arrives, and this rule does not count it. On GitLab the team needs one,
-because there the CI definition the review runs by must lie in another project.
+because there the CI definition the review runs by must lie in another project. Since [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) a team
+needs no settings repository: settings live in the closed part's database.
 
 **Templates come from vizzori, not plow.** This covers everything a team keeps on its own side,
 such as the CI files it copies, its review settings file `.vizzori/review.yaml`, and its settings

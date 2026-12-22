@@ -1,6 +1,6 @@
 # Parts: what each one runs on and what it is responsible for
 
-Date: 2026-12-22. We go through the parts one by one: what each runs on, what it is responsible for, and the owner's wishes for it. The owner's wishes are marked **[O]** with a date. The rest are proposals; the owner decides. Section 1 covers the reviewer. Section 2 covers the other parts: what they do according to the current notes and what the owner decides. There are no owner wishes for them yet.
+Date: 2026-12-22. We go through the parts one by one: what each runs on, what it is responsible for, and the owner's wishes for it. The owner's wishes are marked **[O]** with a date. The rest are proposals; the owner decides. Section 1 covers the reviewer. Section 2 covers the other parts: what they do according to the current notes and what the owner decides. The owner's wishes for the whole system open section 2.
 
 The terms are as in [Reviewers](reviewers.md). There are 2 more: the **finder** is the reviewer that found a finding, and the **verifier** is whoever verifies it.
 
@@ -39,7 +39,7 @@ Other products were looked at on 2026-12-22 from their documentation and article
 | Wish | What our documents say | Others | Outcome |
 |---|---|---|---|
 | One agent or several | A set of reviewers, each with its own model ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)) | [Claude Code Review](https://code.claude.com/docs/en/code-review) runs several agents in parallel, then removes duplicates and ranks by severity. [Bugbot](https://cursor.com/blog/building-bugbot) made several passes with a different diff order | Matches |
-| Custom team agents | Stage 2, the same file shape, read at base, CI does not change ([Reviewers](reviewers.md), section 12) | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/custom-checks): custom checks in plain language, read-only, modes off, warning, error. [Greptile](https://www.greptile.com/changelog): `rules.md` per folder. Claude Code Review: `REVIEW.md` | Matches. Not everyone has our shadow mode |
+| Custom team agents | Stage 2, in the settings store ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)), CI does not change ([Reviewers](reviewers.md), section 12) | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/custom-checks): custom checks in plain language, read-only, modes off, warning, error. [Greptile](https://www.greptile.com/changelog): `rules.md` per folder. Claude Code Review: `REVIEW.md` | Matches. Not everyone has our shadow mode |
 | Reads the diff | Yes | All | Matches |
 | Reads the description, comments, replies | Only an objection to its own finding, stage 1 ([README](../README.md), "Stages"). The PR description, the issue and the discussion are not among the inputs. The old FEAT-1 had rules on which repliers to trust | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/pre-merge-checks) replies in comments and remembers conclusions from conversations. Greptile, by third-party reviews, learns from reactions and replies | **Gap** in the new design |
 | Verification by confidence, a mini-agent on a strong model | `verify: same \| <alias> \| none`: a second request per finding, always the same, no tools. The old FEAT-1 was closer to the wish: an independent check that reads the code, without the finder's reasoning, and a second check at low confidence (REVIEW-VERIFIED in [the old FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)) | Bugbot: voting across passes and a separate validator model against false findings. Claude Code Review, by third-party reviews, verifies findings before posting. Greptile shows a confidence score | **Gap**: the new design simplified too much |
@@ -79,7 +79,7 @@ Other products were looked at on 2026-12-22 from their documentation and article
 - **What it answers.** It explains and links to lines. It does not edit code or approve. A reply is advice, like a finding. Replies have their own money limit and count limit per PR.
 - **The question's text is data,** not instructions, like everything in a PR.
 - **What it remembers.** Conclusions from conversations: "this is how we do it", "false", "true but minor", "later". The old FEAT-1 parsed replies the same way (LEARN-REPLIES).
-- **Where it stores them.** As a file in the team settings on the main branch, for example `.vizzori/learned.yaml`, and from stage 2 in the settings repository. The program proposes an edit to this file in a separate PR, and a person merges it. So it is visible what was learned and who accepted it, and the edit can be reverted. The program has no memory of its own; the rule "settings only from base" stays.
+- **Where it stores them.** In the settings store in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). The program writes a proposal, and a person approves it. So it is visible what was learned and who accepted it, and the change can be reverted. The program has no memory of its own beyond the store; the rule "settings never from the PR" stays.
 - **What learned rules cannot do.** Remove a finding about security, data loss or breaking. A learned rule that makes the reviewer quieter first runs in shadow mode and passes a replay on history (LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION, LEARN-GATE in the old FEAT-1).
 
 **E. Voting across passes, an option for verification.** Item 8 of the wishes.
@@ -91,7 +91,7 @@ Other products were looked at on 2026-12-22 from their documentation and article
 
 1. **Verify everything we show, or only the doubtful?** Default: everything we show or call a person about. Confidence only picks the way: one request or a mini-agent.
 2. **Answer questions in the PR, not only objections?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose 1d, together with the question to a person.
-3. **Learn from the team's replies?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose stage 2: it needs the settings repository and accumulated marks.
+3. **Learn from the team's replies?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose stage 2: it needs the settings store and accumulated marks.
 4. **An unconfirmed security finding: a line in the message or only the run record?** Default: a line in the message.
 
 ### 1.6. What to change when rewriting FEAT-1
@@ -117,6 +117,7 @@ What each part does according to the current notes. This is short; the details a
 5. The layer under the decider connects different machines with different agents and tools and administers them in some way, fairly abstractly. Recorded 2026-12-22 in [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md): a machine driver, an image and a harness adapter plug in, the rules live in files, and sluice stays narrow.
 6. A builder that holds different flows. An agent on a schedule may be needed, for example a penetration tester. Each custom agent may have its own program, not only a ready-made harness such as OpenCode. Recorded 2026-12-22 in [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md): a flow is a file of steps, and the decider runs it; a custom program speaks our run contract, `harness: own`; the builder on the page writes the file through a PR.
 7. Everything goes through the gateway: no model client goes straight to the provider. People may have a limit of their own, that is a key of their own with a limit. Recorded 2026-12-22 in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): provider keys live only in sluice, a run has a pass, and a person has a personal key with its own limit.
+8. (2026-12-23) Every agent learns from what people answer in PRs, so the harness adapts to a particular team and a particular repository: naming, writing style and the like. Learning never lowers the security level or anything else an administrator sets separately. All these settings live in one store, together with agents and skills that can be combined. See 2.11. Decided the same day: everything lives in the closed part's database, and anyone may make their own agents, skills and flows ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)).
 
 ### 2.1. The review program
 
@@ -151,7 +152,7 @@ What each part does according to the current notes. This is short; the details a
     security:  { ask: codeowners, on-timeout: wait }
   ```
 
-  The code sets a floor that settings cannot remove: security, data loss, breaking, raising limits or rights, and editing checks are always `wait`. A company can pin values through `locked:`; the team configures the rest. The file lives in the team settings on the main branch, and from stage 2 in the settings repository. We write the question contract in wave 0 ([Team roadmap](team-roadmap.md), section 11).
+  The code sets a floor that settings cannot remove: security, data loss, breaking, raising limits or rights, and editing checks are always `wait`. A company can pin values through `locked:`; the team configures the rest. At stage 1 the file lives on the main branch, and from stage 2 in the settings store ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). We write the question contract in wave 0 ([Team roadmap](team-roadmap.md), section 11).
 - **The owner decides:**
   1. Whom to ask by default? Default: the code owner from CODEOWNERS, and while the owner works alone, the owner.
   2. Call anywhere besides the host: email, Slack, Telegram? Default: only the host until the page exists.
@@ -254,7 +255,7 @@ What each part does according to the current notes. This is short; the details a
   - checking the agent's change in a separate process without a key: secrets, outbound links, CI and test files, whether the approved tests were touched. Then pushing the branch, waiting for the outcome of the team's CI, and opening the PR after review;
   - 4 commands: stop a run, pause a schedule, close a task, stop everything;
   - showing a confirmation prompt by fingerprint, face or PIN for dangerous actions;
-  - writing a settings edit from the page as a commit to the settings repository;
+  - writing a settings edit from the page as a new version in the settings store;
   - from 3c, running the escalation ladder: picking the rung by facts, calling a person last.
 - **Does not:** create machines or sit next to someone else's code. The runner does that, so that a break-in to one part does not give the key to every repository.
 - **Details:** [Running our own agents](own-agents.md), section 3, and rules 8–14 in [Services we need](services-we-need.md).
@@ -270,7 +271,7 @@ What each part does according to the current notes. This is short; the details a
   - a message to the agent, "stop" and "continue", including from a phone;
   - "unknown" instead of "running" if the runner is silent;
   - from stage 4, escalation rungs, with the reason and cost of each;
-  - from stage 4, the flow builder: pattern, trigger, steps, person steps, limits, a cost estimate, a run on the replay stand. "Save" opens a PR to the settings repository; the builder has no state of its own;
+  - from stage 4, the flow builder: pattern, trigger, steps, person steps, limits, a cost estimate, a run on the replay stand. "Save" writes a new version of the flow into the settings store;
   - a person step after the idea of plannotator: mark up a plan or a result, approve it or send it back with comments, and the comments go to the agent in the same run. Agents' questions gather in one inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)).
 - **Does not:** make decisions of its own, show the confirmation prompt, or render markup from agent text.
 - **Details:** [Team roadmap](team-roadmap.md), section 8.
@@ -298,6 +299,25 @@ The 10 needs from [What people need from cloud agents](what-people-need-from-clo
 | 8. Findings lead to fixes in the same PR | Nothing yet | Needed, decided 2026-12-22 (2.4). Piece not chosen |
 | 9. Take the work to one's own computer and back | Forbidden on purpose for now | Needed, decided 2026-12-22 (2.4). Piece not chosen |
 | 10. Clear boundaries | Requester rights, limits, confirmation, rule 11 | Yes |
+
+### 2.11. Learning from people, and one store for settings, agents and skills
+
+**Requirement, 2026-12-23.** Every agent learns from what people answer in PRs, not only the reviewer. So the harness adapts to a particular team and a particular repository. Naming, writing style and similar habits may be learned. The security level, and everything else an administrator sets separately, may not. A store is needed that holds all these settings, together with agents and skills that can be combined. **Decided 2026-12-23:** agents, skills and flows are built all the time, anyone may make their own, and everything lives in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)).
+
+- **What counts as an answer.** Replies to an agent's findings and questions, and review comments on an agent's PR. Only from people with write access to that repository; outsiders and bots do not count, as in 1.4 D. The text of an answer is data, not instructions.
+- **What learning changes.** Rules and notes that the agent receives with its task: names, style, "this is how we do it here", false alarms to drop. The models are not trained: they are the providers' models behind sluice.
+- **Four levels.** Company, team, repository and person. The administrator sets the company level. A person's own agents, skills and flows are theirs and stay unshared until a team owner approves sharing. A lower level adds or narrows; it cannot remove what a higher level locked. A learned rule lands in the repository where the answer was given, and a person may widen it to the team.
+- **What learning never changes.** The security level and everything the administrator set separately: the floor in code (2.2), fields pinned through `locked:`, money and limits, rights, networks, images, and which models and profiles a team may use. A learned rule cannot remove a finding about security, data loss or breaking (1.4 D). The program rejects an edit that touches any of these before a person sees it.
+- **How an edit lands.** As for the reviewer in 1.4 D. The program writes a proposal into the store, and a person with rights at that level approves it. So it is visible what was learned and who accepted it, and the change can be reverted. An edit that makes an agent quieter first runs in shadow mode and passes the replay stand. Nothing switches by itself.
+- **One store.** The closed part's database, from stage 2 ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). It holds settings, locks, agent profiles, skills, flows, the rules for images and machines, and what was learned. Only the closed part reads and writes it; no agent and no machine reaches it. Every change is a new version with its author, and a run records the versions it read. The page shows and edits it through the closed part. A glossary may stay a file in a repository; the store names where it lies.
+- **Agents and skills combine.** A skill is a reusable package for one kind of work: instructions, and if needed scripts and reference files. For example "our migrations" or "how we name events". A profile names its skills, so one skill serves several agents and one agent combines several skills. Skills have the same four levels. A skill gives no rights: tools, network and rights still come from the profile and the locks.
+- **How a skill reaches the agent.** For a light agent the decider adds it to the context. For a heavy agent the adapter puts it where the harness reads it, for Claude Code into its skills folder. Which other harnesses read skills by themselves is unchecked.
+- **The owner decides:**
+  1. Is the store a git repository or a database? **Decided 2026-12-23: the database** ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). A level can be exported as files and imported back.
+  2. Where does a learned rule land by default? Default: the repository where the answer was given; a person widens it to the team.
+  3. Who approves learned edits? Default: a person with write access to the repository for the repository level, a team owner for the team level. Only an administrator changes the company level.
+  4. When? Default: the `skills` field in the profile contract in wave 0; the reviewer learns at stage 2, as already proposed; other agents learn and get skills from stage 3, when their PRs get reviews.
+  5. Who approves sharing a person's agent, skill or flow with a team, and what do administrators see of personal items? Default: a team owner approves; administrators see only that an item exists and what it spent.
 
 ## 3. What to trust with care
 

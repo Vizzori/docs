@@ -30,7 +30,7 @@ Date: 2026-12-21. The product name and the repository rule are decided, see Deci
 | CI files for GitHub and GitLab | Stage 1 | Folder in vizzori; the user copies them to their own repository | Everything works without a marketplace listing |
 | Trial repositories on code hosts | Stage 1 | A separate repository on each code host, with content from a folder in vizzori | A code host's CI works only on that host. This is a stand, not a product |
 | A bot account on each code host | Stage 1 | At the code host | Free gitlab.com does not give project tokens, so a separate user is needed |
-| Team settings repository | When we start GitLab or a second team arrives | With the user, from a template in vizzori | On GitLab the job definition must live in another project |
+| Team settings repository | Not needed since [ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) | Settings live in the closed part's database | Since ADR 26 the CI file only wakes the service |
 | sluice image | Piece 3a | Folder in sluice | There is no Dockerfile or compose yet |
 | Runner, closed part | Stage 3 | Folders in vizzori, each with its own image | The trust boundary runs inside the repository |
 | Agent machine image | Piece 3a | Folder in vizzori | Needed from the first machine |
@@ -41,7 +41,7 @@ Date: 2026-12-21. The product name and the repository rule are decided, see Deci
 
 **One rule inside vizzori.** The closed part holds the host key. So its image is built only from its own code. Shared code for code hosts lives inside its boundary, and a named person reviews every change to it. Review takes this code from the closed part, not the other way round.
 
-**What changes in [ADR 1](../architecture/adrs/0001-five-repositories.md), "five repositories".** The rule "draw the trust boundary inside the repository" stays. In place of "exactly five", [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) records: a new repository is created only if the code host requires it or for a boundary that cannot be held inside. Trial repositories and marketplace listings do not count. Nor does the team settings repository: it belongs to the team, not to us. Templates now come from vizzori, not from plow.
+**What changes in [ADR 1](../architecture/adrs/0001-five-repositories.md), "five repositories".** The rule "draw the trust boundary inside the repository" stays. In place of "exactly five", [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) records: a new repository is created only if the code host requires it or for a boundary that cannot be held inside. Trial repositories and marketplace listings do not count. A team settings repository is no longer needed: settings live in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Templates now come from vizzori, not from plow.
 
 ## 3. Code hosts: where the job definition does not come from the PR
 

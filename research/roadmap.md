@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. One page: what we do, in what order, and where the details are. At the bottom are ideas for the future: we record them so they are not lost, but we do not take them into work. The owner decides.
 
-The only new thing here is agent escalation (section 3). The rest is gathered from the current notes. If the roadmap disagrees with a note, the note is right and we fix the roadmap. Done items are marked with a date in the plan.
+New here: agent escalation (section 3) and the order of agents (section 2.1). The rest is gathered from the current notes. If the roadmap disagrees with a note, the note is right and we fix the roadmap. Done items are marked with a date in the plan.
 
 Who does what when there are several developers is in the [Team roadmap](team-roadmap.md). It has the same stages, laid out in waves and roles.
 
@@ -25,16 +25,63 @@ We ship the stages in order. We can stop after any of them, and what is done sta
 | **0. Preparation, no code** | FEAT-1 for the set of reviewers and the requirements for the reviewer ([Parts](parts.md), section 1.6), FEAT-0 without plow. Branch protection, CODEOWNERS, a bot, a test repository, checks before 1a, the set of harmful PRs | FEAT-1 and FEAT-0 are rewritten, and `loam validate --all` has no errors | [Team roadmap](team-roadmap.md), wave 0 |
 | **1a. Review on GitHub** | The trusted service, a trigger from GitHub events, the `bugs` reviewer as a light agent, a scheduled sweep. The first version of sluice: review reaches the model only through it. **Escalation:** the profile schema has a place for the ladder | sluice passed its gate. A replay of our light `bugs` through sluice found at least 6 of 7 known bugs, and at least a third of the findings are worth fixing. If not, `bugs` runs through Claude Code on a machine, and the machine moves into stage 1. Every harmful PR is stopped | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md), [Reviewers](reviewers.md), sections 7, 10, 11 |
 | **1b. Naming in shadow mode** | `naming`: a word list and a model pass | 20 marks, at least a third of them useful | [Reviewers](reviewers.md), section 6 |
-| **1c. GitLab** | The GitLab connection and trigger. The settings repository template moves to stage 2 | The set of harmful PRs passed on GitLab | [Reviewers](reviewers.md), section 7 |
+| **1c. GitLab** | The GitLab connection and trigger. No settings repository is needed ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)) | The set of harmful PRs passed on GitLab | [Reviewers](reviewers.md), section 7 |
 | **1d. Question to a person** | **Escalation to a person:** a `bugs` finding about security, data loss or breaking calls one named person. Which piece of stage 1 this belongs to is not decided | The question reached the person the program named, not the model | [Services we need](services-we-need.md), section 4 |
-| **2. Question to a person and another team** | Reminders, "who is next", a settings repository with locks, instructions | Another team installed review by itself, and two weeks later it is still on | [Team roadmap](team-roadmap.md), wave 3 |
+| **2. Question to a person and another team** | Reminders, "who is next", the settings store in the closed part's database, with locks, instructions ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)) | Another team installed review by itself, and two weeks later it is still on | [Team roadmap](team-roadmap.md), wave 3 |
 | **3a. Closed machine, run by hand** | A change as a file, a work record, the price. **Escalation by hand** and a task set for replays | Five small tasks produced a change, and a harmful repository found nothing. The task set was replayed on several models | [Running our own agents](own-agents.md), section 8 |
 | **3b. Work survives the machine** | Snapshots, "continue", a message to the agent. **Escalation:** a pass only for the rung's model, a handoff report | The machine was killed ten times, and each time no more than five minutes were lost | Same note |
 | **3c. Check and PR** | Tests first: the test agent writes them before the code, and a person approves them. Then the code. The pipeline before review: linters and tests in a clean machine, SonarQube in the team's CI. A PR from the closed part. **Requirement, 2026-12-23:** tests before code, the pipeline before review. **Escalation on its own:** the closed part runs the ladder, and the last rung is a question to a person | Ten tasks became PRs. A change with a secret or with a changed CI stopped. A change to an approved test from the code agent went to the named person | [Running our own agents](own-agents.md), sections 3 and 8 |
 | **4. One place** | The page, the task queue. **Escalation on the page:** the rungs, the reasons and the price of each | A five-hour task survived a server reboot | [Team roadmap](team-roadmap.md), section 8 |
 | **5. Schedules, a second host, a second team** | Schedules, each team's share of machines and money, the package store | For two weeks a nightly task updated one PR instead of opening fourteen | [Running our own agents](own-agents.md), section 8 |
 
-**Order.** While the owner is alone: stage 1, then 3. Once a second person comes: stage 2, then 4 together with the closed part, and the agent waits ([Services we need](services-we-need.md), section 4). The team roadmap proposes writing the gateway and the runner beside review, and switching them on in this order. Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) the service runs from stage 1, and the gateway and the machine are needed only by heavy agents. So their streams do not get in review's way.
+**Order.** Decided 2026-12-23: agents appear one after another, as in section 2.1. So stage 2 comes before stage 3 even while the owner works alone. This replaces the earlier order "stage 1, then 3" ([Services we need](services-we-need.md), section 4). The team roadmap proposes writing the gateway and the runner beside review, and switching them on in this order. Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) the service runs from stage 1, and the gateway and the machine are needed only by heavy agents. So their streams do not get in review's way.
+
+### 2.1. Agents one after another
+
+Decided 2026-12-23: agents appear in order of what they can do. A simple agent comes first, then an agent that learns. The rest of the order is our proposal. Each next agent keeps everything the previous one can do. The stages in the table above stay; this is the same plan, read by agent. A team gets the next agent only after the previous one has passed its gate. The streams may build ahead: the gateway and the runner are written from wave 1 ([Team roadmap](team-roadmap.md), section 3).
+
+| Agent | What it adds | Stages | Waves |
+|---|---|---|---|
+| **1. Simple** | Reviews a PR and writes one message | 1a, 1b, 1c | 1, 2 |
+| **2. Learns** | Talks with people in the PR and learns from their answers, for a team or a repository | 1d, 2 | 2, 3 |
+| **3. Does the work** | Writes tests and then code in a machine, opens a PR, escalates by cause | 3a, 3b, 3c | Built from wave 1, on for teams after agent 2 |
+| **4. Talks while it works** | A task from chat or a terminal; the model's questions reach the person live | The terminal for runs by hand from 3b, the chat for teams at stage 4 | 2, 4 |
+| **5. Works with others** | Flows from the builder, schedules, everyone's own agents, skills and flows | 4, 5 | 4, 5 |
+
+**Agent 1. Simple: the `bugs` reviewer.**
+- **Can.** Reads the diff with read-only tools, asks the model through sluice and writes one message in the PR through check and publish. Many run at once in the trusted service. `naming` joins in shadow mode in 1b, GitLab in 1c.
+- **Cannot yet.** Remember anything between PRs, answer people, call a person, write code.
+- **Built.** R1: the light harness, the profile schema with places for `ladder` and `skills`, `bugs`, `review replay`. R2: the service, the GitHub trigger, check and publish, the sweep, then GitLab. R3: sluice up to its gate.
+- **Gate.** As 1a in the table: sluice passed its gate, the replay found at least 6 of 7 known bugs, at least a third of the findings are worth fixing, and every harmful PR was stopped.
+
+**Agent 2. Learns: the reviewer that listens to people.**
+- **Can.** Answers objections and questions in the PR. Calls one named person about a finding on security, data loss or breaking (1d). Collects marks and replies and proposes learned rules: names, style, "this is how we do it here", false alarms. Reads settings at three levels, company, team and repository, with locks. Takes skills from its profile. Another team installs it by itself and adds its own reviewers.
+- **Cannot yet.** Write code or run commands. Lower the security level or anything the administrator set: such an edit is rejected before a person sees it.
+- **Built.** R1: replies in the PR, marks, the learning loop (a proposal a person approves, shadow mode, a replay), skills for light agents. R2: the settings store in the closed part's database, with levels and locks ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)), the question to a person with reminders and "who is next". R5: the page feature on a mock.
+- **Gate.** A learned rule passed shadow mode and the replay, a person merged it, and the findings changed as expected. An edit that touched a lock was rejected. Another team installed review by itself, and two weeks later it is still on.
+- **Details.** [Parts](parts.md), sections 1.4 D and 2.11.
+
+**Agent 3. Does the work: a heavy agent in a machine.**
+- **Can.** Takes a task and writes a plan with "how we will prove it"; a person approves it. The test agent writes the tests first, and a person approves them. Then the code agent writes the code, the pipeline runs in a clean machine, review follows, and the PR goes through check and publish. It uses the learned rules and skills of its team and repository. Its work survives the machine. When a step fails, the program picks the path by cause: a stronger rung, a person, whoever gives rights, or a repeat (section 3).
+- **Cannot yet.** Decide by itself that the work is done, hold a key or push by itself. Take a task from chat: tasks are started by hand or by the closed part.
+- **Built.** R4: the runner, the Incus driver, the image, the Claude Code adapter with a contract for two harnesses, the pipeline machine. R3: a pass per run and per rung, personal keys. R2 and R3: the closed part (rights, "stop", confirmation, a PR from the agent's branches). R1: profiles for the plan, test and code agents, the ladder in the decider.
+- **Gate.** The gates of 3a, 3b and 3c in the table. After 3c the agent also learns from review comments on its own PRs, under the same rules and gate as agent 2.
+- **Details.** [Running our own agents](own-agents.md), sections 3 and 8; section 3 here.
+
+**Agent 4. Talks while it works: a task from chat.**
+- **Can.** A person writes "take a task from repository X" in the vizzori chat or in a terminal, and a machine with a harness comes up. The model's question reaches the person where they started, and the answer goes back into the same conversation, also after the machine was replaced from a snapshot. A person can write to the agent in the middle of work and take the work to their own computer and back.
+- **Cannot yet.** Forward permission prompts from inside the machine; whether it should is an open question.
+- **Built.** R4: "question out, answer in" in the adapter, written into the contract in wave 0. R2: the question policy and the route to the person. R5: the chat and the inbox of questions on the page, with Keycloak at stage 4.
+- **Gate (proposed).** A question from Claude Code reached the person who started the task, in the terminal and on the page, and the answer continued the same conversation after a snapshot.
+- **Details.** [Parts](parts.md), section 2.4.
+
+**Agent 5. Works with others: flows and a team's own agents.**
+- **Can.** Flows from files are there since stage 3. At stage 4 the builder on the page saves them into the store. At stage 5 flows run on a schedule, for example a nightly penetration tester or nightly load and chaos tests. Anyone makes their own agents, skills and flows, for themselves or for a team, and combines skills in profiles; a custom program speaks our run contract, `harness: own`. An orchestrator with workers comes only when the replay stand shows it beats a fixed flow.
+- **Built.** R1: the flow engine and the replay stand for any profile. R5: the builder. R2: schedules. R4: `harness: own` and a second adapter. Each team's share of machines and money at stage 5.
+- **Gate.** As stage 5 in the table: for two weeks a nightly task updated one PR instead of opening fourteen.
+- **Details.** [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md).
+
+**Learning grows with the agents.** Agent 2 learns from replies to its findings. Agent 3 also learns from review comments on its own PRs. Agent 5 lets a team write its own skills. All of them read the same store, and the administrator's locks stay above every level ([Parts](parts.md), section 2.11).
 
 ## 3. Agent escalation
 
@@ -130,6 +177,7 @@ This is what is not in the plan. We record it so that it is not lost and does no
 | **A `requirements` reviewer:** checks against requirements where the team has named them | [Reviewers](reviewers.md), section 9 | After 1b |
 | **An audit of an area or of the whole project,** for example at night | AUDIT-REQUEST and AUDIT-ON-ESCALATION in the [old FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md) | After stage 5 |
 | **Rules learned from marks and disputes.** **Needed (2026-12-22)** | The [rule-learning flow](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/usecases/rule-learning.likec4) in the old FEAT-1, [Parts](parts.md), section 1.4 D | Proposed stage 2, once there are many marks. The owner names the piece and gate |
+| **Learning for every agent, and skills.** Every agent learns from people's answers in PRs, for a team or a repository: names, style, "how we do it here". It never lowers the security level or what the administrator set. One store holds settings, locks, agents, skills and what was learned; a profile combines skills. **Needed (2026-12-23)** | [Parts](parts.md), section 2.11 | The `skills` field in wave 0, the reviewer at stage 2, other agents from stage 3. The owner names the piece and gate |
 | **Voting between model passes in verification,** `verify: vote`. Option (2026-12-22) | [Parts](parts.md), section 1.4 E | Once there is a replay on history |
 | **A glossary with a strict structure:** YAML, bounded contexts | [Reviewers](reviewers.md), section 16 | If `naming` leaves shadow mode |
 | **A budget tree** | FEAT-2, removed 2026-12-21, [version 0382362](https://github.com/Vizzori/docs/blob/0382362/features/FEAT-2-spend-governance/intent.md) | When there are several teams |

@@ -2,10 +2,12 @@
 
 Date: 2026-12-22. This is a proposal; the owner decides. What the owner has already decided is marked with a date. The rest are proposals and defaults the owner can change (section 15). The short form of the decision is in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md); the details are here.
 
+**Changed 2026-12-23.** From stage 2 the settings, locks and reviewers a team writes itself live in the settings store in the closed part's database, not in a settings repository ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Where this note speaks of a settings repository, read the store. The file on the main branch stays for stage 1.
+
 **In short:**
 - Review is no longer one check but several reviewers. Each has its own task text and its own model.
 - vizzori ships 2 reviewers. `bugs` looks for defects, on Opus 5.5 by default. `naming` checks new names in the code against the team's glossary, on Haiku 5.5 by default (section 15).
-- A team changes them in one settings file. We read it from the main branch or from the team's settings repository, never from the PR.
+- A team changes them in one settings file. We read it from the main branch at stage 1 and from the settings store from stage 2, never from the PR.
 - CI still has 3 jobs with 3 different keys. A new reviewer does not change CI.
 - A reviewer with no measurements of its own runs in shadow mode first. The owner turns it on once it has at least 20 marks and at least a third of its findings are worth fixing. `bugs` is on from the start: the trial measured it.
 - From stage 3 we describe our agents in the same shape. So agents differ from the start.

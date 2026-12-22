@@ -35,7 +35,7 @@ We assume four developers and five roles. From wave 2, R1 takes the page, role R
 | Role | What it holds | Language | Folders and repositories | Which feature in docs it writes |
 |---|---|---|---|---|
 | **R1, review** | Everything that reaches the model: the schemas for profile, settings, glossary and result, settings loading, the decider and, from stage 3, the flow engine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), light agents and their thin harness with read-only tools, the `bugs` task text, `review replay` and `review stats`, then `naming` | TypeScript | `review/` in vizzori, with no host connections | Rewrites [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) for stage 1 |
-| **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: host events, the fallback CI file, schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings repository template and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
+| **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: host events, the fallback CI file, schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings store and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
 | **R3, gateway** | sluice: the rename leftovers, four rule changes, the second half, the image. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) every model call goes through it, review included: provider keys with an owner and a limit, then people's personal keys. Then the gateway side of the closed part | Rust, then TypeScript | The sluice repository | Rewrites [FEAT-0](../features/FEAT-0-founding-the-product-family/intent.md): plow goes, sluice stays |
 | **R4, runner** | The server with Incus, its install files, the driver contract and the Incus driver, the script driver with a libvirt example and the driver test suite, the adapter contract and the Claude Code adapter, the first image, the runner for 3a and 3b ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). A custom agent's own program, `harness: own`, and tool steps without a model in the machine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Until the server exists, the set of harmful PRs for 1a | TypeScript and Linux | The runner, the machine image, the server install files | The runner's feature, if the owner decides to give it one (section 9, question 7) |
 | **R5, page** | Sign-in through Keycloak. Screens: what waits for you, review by reviewer, agent tasks with "stop", "continue" and a message, settings edits. From stage 4 the flow builder, the person step and the question inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). First against a mock of the closed part's API, then against the closed part itself | TypeScript | Its own repository, `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), section 8) | A new page feature, together with R2: the closed part's API that the page uses. In docs the page becomes a service of its own. Rewrites ADR 19 and 21 |
@@ -46,6 +46,8 @@ We assume four developers and five roles. From wave 2, R1 takes the page, role R
 **The set of harmful PRs is not written by the author of what it checks.** So in wave 1 R4 prepares it, not R1 or R2. R4 is waiting for the server anyway, and the mindset is the same as the runner's: "everything that came from outside is untrusted".
 
 ## 3. Waves
+
+Agents appear one after another: a simple agent, then one that learns, and so on ([Roadmap](roadmap.md), section 2.1). The waves build ahead, but a team gets the next agent only after the previous one has passed its gate.
 
 ```mermaid
 flowchart TB
@@ -73,7 +75,7 @@ flowchart TB
     pagefeat["Page feature and the<br/>closed part API for it<br/>R5 and R2"]
   end
   subgraph w3["Wave 3"]
-    st2["Stage 2: settings repository,<br/>locks, reminders"]
+    st2["Stage 2: settings store,<br/>locks, reminders"]
     closed["Closed part<br/>R2 and R3"]
     r3c["3c: check and PR<br/>R4"]
     pagemock["Page on the API mock,<br/>sign-in through Keycloak<br/>R5"]
@@ -131,7 +133,7 @@ There is no stage 1 code until FEAT-1 and FEAT-0 are rewritten ([Notes](README.m
 | A test repository on GitHub | R2 | [Projects and names](projects-and-names.md), section 2 |
 | Checks before 1a: `--append-system-prompt-file` together with `--bare`, the `--max-budget-usd` flag, the Claude Code license for other teams, leaks through settings for each tool | R1 | [Reviewers](reviewers.md), section 13 |
 | Set of harmful PRs: nine cases and the expected result of each, as data for now | R4 | [Reviewers](reviewers.md), section 10 |
-| **Shared contracts:** agent profile, trigger event, run record, what Check and publish receives, question to a person, the step contract and a first sketch of the flow file. One person writes them, everyone reviews | R1 with the owner | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md), section 11 |
+| **Shared contracts:** agent profile with a `skills` field, trigger event, run record, what Check and publish receives, question to a person, the step contract and a first sketch of the flow file. One person writes them, everyone reviews | R1 with the owner | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md), section 11 |
 | **Machine contracts:** driver, harness adapter, work log events. The adapter serves two agents from the start. The adapter contract covers from the start a model's question going out and the answer coming back into the same conversation ([Parts](parts.md), 2.4) | R4 | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
 | Delete the old vizzori code in a separate commit, if the owner agrees | R1 | Question 2 in [Services we need](services-we-need.md), section 10 |
 
@@ -192,7 +194,7 @@ First with a fake model, then through sluice once it passes its gate.
 | What | Who | Gate |
 |---|---|---|
 | **1b, `naming` in shadow mode.** A word list, a model pass with a mechanical check, both kinds of glossary, `shadow` mode. A glossary of its own for the new vizzori code. `review stats`. The same set of harmful PRs, now with `naming` | R1 | At least 20 marks, at least a third of them useful. Then the owner switches `naming` to `on` |
-| **1c, GitLab.** The GitLab connection and its trigger: GitLab events, a fallback CI file with no keys. The CI file from the author's branch no longer decides anything; it only wakes the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The settings repository template moves to stage 2, with the locks. The set of harmful PRs on GitLab | R2 | The same set passed on GitLab |
+| **1c, GitLab.** The GitLab connection and its trigger: GitLab events, a fallback CI file with no keys. The CI file from the author's branch no longer decides anything; it only wakes the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The settings store comes at stage 2, with the locks ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). The set of harmful PRs on GitLab | R2 | The same set passed on GitLab |
 | **1d, question to a person.** Only `bugs` findings of kind security, data loss or breaking. The program takes whom to ask from a file at base: topic, owner, fallback. A deadline for the answer | R1 or R2 | The question reached the named person, not the one the model named |
 | **Runner 3b.** Snapshots every five minutes into the database and into a git folder on the server, with a copy on another disk. Continuing on a new machine with a new pass. A message to the agent while it runs. One live machine per task | R4 | The machine was killed ten times, and each time no more than five minutes were lost. "Stop" ended spending within ten seconds |
 | The gateway is finished. R3 moves to the gateway side of the closed part: four calls | R3 | |
@@ -208,7 +210,7 @@ First with a fake model, then through sluice once it passes its gate.
 
 | What | Who | Gate |
 |---|---|---|
-| **Stage 2.** A settings repository for each team, with `locked:`. Reviewers the team writes itself. A glossary from another repository, which is one more read key. Reminders and "who is next" for the question to a person. A second slot if needed. Instructions: how to install, what is stored, how to remove | R1 and R2 | Another team installed review by itself, from the instructions. Two weeks later it is still on ([Where to start](start-with-review.md), piece 5) |
+| **Stage 2.** The settings store in the closed part's database, with levels and locks ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Reviewers the team writes itself. A glossary from another repository, which is one more read key. Reminders and "who is next" for the question to a person. A second slot if needed. Instructions: how to install, what is stored, how to remove | R1 and R2 | Another team installed review by itself, from the instructions. Two weeks later it is still on ([Where to start](start-with-review.md), piece 5) |
 | **Closed part.** The host key, checks on people and changes, pushes only to agent branches. An image built only from our own code. Four calls to the gateway | R2 and R3 | A named person reviews changes to the host connections and the closed part |
 | **3c, check and PR.** Tests first: the test agent writes them before the code, including in the team's repository of tests; a person approves them, and from then on they are locked. Then the code. The pipeline before review: linters and tests with a mini environment in a clean second machine, SonarQube and everything that needs a token in the team's CI. The closed part checks the change, then review, then the PR. An agent's PR gets the same reviewers as people's PRs. Requirement, 2026-12-23; the order is in [Running our own agents](own-agents.md), section 3 | R4. The flow: R1. Waiting for the team's CI: R2 | Ten tasks became PRs. A change with a secret or with a changed CI stopped. A change to an approved test from the code agent went to the named person. A `/merge` line did nothing |
 | **Page on the API mock.** Create the `vizzori-page` repository: main branch protection, CODEOWNERS, CI, image release. A mock of the closed part from the OpenAPI file of a pinned vizzori release. Sign-in through Keycloak, which is ready-made. The screens from section 8. As closed-part calls appear, the page moves from the mock to them | R5 | Each screen works on the mock. When the mock does not answer, the page says "we don't know", not zero and not "working". Text from an agent shows only as plain text. The page's image and settings hold no key at all |
@@ -302,7 +304,7 @@ These dependencies are hard. Everything else can move.
 - Sign-in through Keycloak or another OpenID Connect sign-in. The page never sees the company password.
 - What waits for you specifically: questions about both PRs and agent tasks.
 - Review: each reviewer's line, its usefulness and its price. From stage 4 these are stored in Postgres ([Reviewers](reviewers.md), section 12).
-- Review settings. An edit takes effect at once: the closed part makes a commit to the settings repository. You can see who made a change, and a change can be reverted.
+- Review settings. An edit takes effect at once: the closed part writes a new version into the settings store. You can see who made a change, and a change can be reverted.
 - Agent tasks, all work on one feature, even from different repositories. A message to the agent, "stop" and "continue", including from a phone.
 - A pause for the work of a person who has left, and for schedules when nobody has looked at three results in a row.
 - When the runner does not answer, the page says "we don't know", not "working". A number that could not be read is not shown as zero.
@@ -365,6 +367,8 @@ Date: 2026-12-22. Every wish from the notes and ADRs in one place, each with the
 | The team's own agents | Needed | R1 | The team's own reviewers at stage 2 | [Parts](parts.md), 1.1 |
 | Escalation to a stronger agent | Needed | R1. Pass per rung R3, heavy rung R4 | A place in the schema from 1a, working from stage 3 | [Roadmap](roadmap.md), section 3 |
 | Settings decide what to do without a person's answer | Needed. A draft in Parts | R2 | Question contract in wave 0, file at stage 2 | [Parts](parts.md), 2.2 |
+| Every agent learns from people's answers in PRs, for a team or a repository: names, style, "how we do it here". Never the security level or what the administrator set. One store for settings, locks, agents, skills and what was learned; agents and skills combine | Needed (2026-12-23) | R1. Store and locks R2, screens R5 | The `skills` field in the profile contract in wave 0, the reviewer at stage 2, other agents from stage 3 | [Parts](parts.md), 2.11 |
+| Agents, skills and flows are built all the time, and anyone may make their own. Everything lives in the closed part's database at four levels: company, team, repository, person | Decided | R2. Schemas R1, screens R5 | The store at stage 2, the personal level at stage 4 | [ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) |
 
 ### Reviewer
 

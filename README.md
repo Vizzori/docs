@@ -72,8 +72,8 @@ Ten rules shape the products now:
 - Review is a set of reviewers. Each reviewer checks one thing and has its own task text, tool,
   model, limits and mode (off, shadow or on). Two are built in: `bugs` looks for defects, and
   `naming` checks that new names match the team's glossary, its ubiquitous language. A team
-  configures them in one settings file, read from the base branch or from its settings repository,
-  never from the pull request
+  configures them in one settings file, read from the base branch at stage 1 and, from stage 2, from
+  the settings store in the closed part's database ([ADR 0030](architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)), never from the pull request
   ([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)). Reviewers are
   the first kind of agent profile: our own agents use the same profile shape from stage 3.
 - CI and schedules only trigger. A trigger carries no right: the service reads the pull request
@@ -90,8 +90,8 @@ Ten rules shape the products now:
   image, tools and network is set by rules in files that the closed part enforces. sluice stays
   narrow and does not know which agent calls it
   ([ADR 0027](architecture/adrs/0027-heavy-agents-plug-in.md)).
-- Work is a flow: a file of steps that the decider runs, read at base and changed through a
-  reviewed pull request. A step is an agent, a tool with no model, a person who approves or
+- Work is a flow: steps that the decider runs. Flows, agents and skills live in the closed part's
+  database, and anyone may make their own ([ADR 0030](architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). A step is an agent, a tool with no model, a person who approves or
   answers, or publish. Patterns where code decides come first; an agent may only ask for
   subtasks, and the decider starts them. A custom agent may bring its own program, which speaks
   our run contract and reaches the model only through sluice. From stage 4 a builder on the page
@@ -99,10 +99,9 @@ Ten rules shape the products now:
 
 A team that uses vizzori needs no extra repository at first: its review settings are one file on
 its main branch, `.vizzori/review.yaml`. That file sets which reviewers run, on
-which model, on which paths and with which limits. It also names the team's glossary. A settings
-repository comes only when a second team joins or a team wants locks. It
-belongs to the team, not to us, and is made from a template in vizzori, so the repository rule above
-does not count it. On GitLab, CI runs the pipeline file from the pull request author's branch.
+which model, on which paths and with which limits. It also names the team's glossary. From stage 2 the settings live in the
+closed part's database instead, and a team needs no settings repository at all
+([ADR 0030](architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). On GitLab, CI runs the pipeline file from the pull request author's branch.
 Since CI only wakes the review service, that file no longer decides how the review runs
 ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The test repositories on each host are our own test
 stand, not something a team keeps.
@@ -145,7 +144,7 @@ reviewer. Both must be configurable
 | Stage | What we write | What is ready-made | What someone has to watch |
 |---|---|---|---|
 | 1. Review | The review service: triggers, the decider, the reviewers a team configures, and check and publish. Two reviewers are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. sluice's first version, through which every model call goes ([ADR 0029](architecture/adrs/0029-every-model-call-goes-through-sluice.md)). | The code host's events and CI, as triggers, the model providers, and Postgres, in which sluice counts money | Two programs and a database: the review service, sluice and Postgres. The decider and check and publish are the first pieces of the closed part ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). |
-| 2. A question to a person, and another team | The same review service. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | The review service, sluice and Postgres, as in stage 1. |
+| 2. A question to a person, and another team | The same review service. Locks in the settings store in the closed part's database, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | The review service, sluice and Postgres, as in stage 1. |
 | 3. Our own agent | The runner and the rest of the closed part, started by hand. Personal keys in sluice | Claude Code as the agent, and Incus, which creates the agent's virtual machine (VM) | The review service, sluice and Postgres. The rest is started by hand and runs only during a task. |
 | 4. One place | The page. The runner takes tasks from its queue by itself. The reminders move here. | Keycloak, for signing in | Seven programs: sluice, the runner, the closed part and the page, plus Postgres, Keycloak and Incus. |
 | 5. Schedules, a second host and a second team | Schedules, and each team's share of machines and money | A package store: the one place besides sluice that the agent's VM may reach, to download packages | Eight: the same seven and the package store. |
@@ -187,7 +186,7 @@ These are defaults, chosen without asking the owner, who can change them:
   it, and starts in shadow mode;
 - a team may set `bugs` to off. Its pull requests then show the line "bugs: off (team settings)".
   As always, a pull request that changes the review settings is marked "changed the check". Locks
-  that forbid switching a reviewer off come with the settings repository at stage 2;
+  that forbid switching a reviewer off come with the settings store at stage 2;
 - `naming` is first tried on vizzori's new code, with a glossary file of its own, once that code
   exists.
 
