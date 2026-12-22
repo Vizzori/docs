@@ -1,6 +1,6 @@
 # 24. Review is a set of configurable reviewers, set up outside the pull request
 
-Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (review is needed; reviewers differ and are configurable). The safety rules carried over from services we need, the stage pieces and the defaults are proposals the owner can change; amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review runs in one trusted service that CI and schedules only trigger; rules 1 to 3 change, and the three CI jobs become processes of that service)
 Date: 2026-12-22
 
 ## Context
@@ -55,7 +55,8 @@ and which kinds may escalate. Only vizzori's code sets tool flags, allowed tools
 secret a job holds, the output schema and the sanitizer, and its ceilings cap every team value.
 
 **With one key slot, still three jobs, and the three keys stay split** ([0002](0002-sluice-is-its-own-product.md)).
-Collect holds the read-only host key. Think holds a model key and no host right. Publish holds a key
+Since [0026](0026-triggers-wake-one-trusted-service.md) the three jobs are processes of one trusted
+service, and CI only triggers it; the split of keys below stays. Collect holds the read-only host key. Think holds a model key and no host right. Publish holds a key
 that can only comment. A key slot is one model key with its own monthly limit at the provider, and
 there is one Think job per slot. Think runs each planned reviewer as its own process, with its own
 timeout. Only a reviewer that calls a model gets the key. One reviewer failing never stops the

@@ -28,8 +28,9 @@ deleted the same day to free the name.
 
 Four of vizzori's new parts come up again below:
 
-- The review program runs in the code host's CI and exits when it is done. It runs the reviewers a
-  team configures, each with its own check and model.
+- The review program runs in one trusted service. CI, a schedule and the code host's events only
+  wake it ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). It runs the
+  reviewers a team configures, each with its own check and model, many at once.
 - The runner creates and removes the agents' machines.
 - The closed part holds the code host's key, checks people's rights and the agents' changes, and
   pushes code.
@@ -38,7 +39,7 @@ Four of vizzori's new parts come up again below:
 
 ## Decisions that hold today
 
-Seven rules shape the products now:
+Eight rules shape the products now:
 
 - New code goes into vizzori as folders. We make no new repository of our own
   ([ADR 0023](architecture/adrs/0023-new-code-goes-into-vizzori.md), which replaces
@@ -57,7 +58,7 @@ Seven rules shape the products now:
 - sluice stays its own product, but review does not go through it
   ([ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md), changed). Review reaches the
   model providers directly, under each provider's own limit. It holds one model key per key slot. A
-  key slot is one provider key in CI, with its own monthly limit at that provider. By default,
+  key slot is one provider key in the review service, with its own monthly limit at that provider. By default,
   stage 1 has one slot, an Anthropic key. Review's keys stay separate from the agents' key, so the
   agents cannot spend what review needs. Giving people their own model keys through sluice is
   postponed.
@@ -73,15 +74,21 @@ Seven rules shape the products now:
   never from the pull request
   ([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)). Reviewers are
   the first kind of agent profile: our own agents use the same profile shape from stage 3.
+- CI and schedules only trigger. A trigger carries no right: the service reads the pull request
+  and the settings again from the code host. Light agents, which only read through our own tools,
+  run in one trusted service, many at once, with no machine of their own. An agent with a heavy
+  harness, one that edits files, runs commands or is a ready-made tool such as Claude Code, gets a
+  disposable machine for each run and reaches the model through sluice
+  ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
 
 A team that uses vizzori needs no extra repository at first: its review settings are one file on
 its main branch, `.vizzori/review.yaml`. That file sets which reviewers run, on
 which model, on which paths and with which limits. It also names the team's glossary. A settings
-repository comes only when the team uses GitLab or a second team joins. It
+repository comes only when a second team joins or a team wants locks. It
 belongs to the team, not to us, and is made from a template in vizzori, so the repository rule above
-does not count it. On GitLab, CI runs the pipeline file from the pull request author's branch, so an
-author could change how the review runs. That is why on GitLab the review's pipeline file lives in a
-separate project, the settings repository. The test repositories on each host are our own test
+does not count it. On GitLab, CI runs the pipeline file from the pull request author's branch.
+Since CI only wakes the review service, that file no longer decides how the review runs
+([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The test repositories on each host are our own test
 stand, not something a team keeps.
 
 The other decisions in [architecture/adrs/](architecture/adrs/), ADRs 3 to 15, 18, 19, 21 and 22,
@@ -96,8 +103,8 @@ and [research/own-agents.md](research/own-agents.md) says how we run our own age
 The products arrive in five stages. Each stage is useful on its own, and the work can stop after
 any of them ([research/services-we-need.md](research/services-we-need.md), section 4). The
 [roadmap](research/roadmap.md) lists the stages and their pieces on one page. The last column of
-the table says which programs are always on, so someone has to watch them. The sweep is a CI run
-once an hour. It checks each reviewer that is on, and finds pull requests where one of them
+the table says which programs are always on, so someone has to watch them. The sweep is a
+scheduled trigger of the review service, once an hour. It checks each reviewer that is on, and finds pull requests where one of them
 has no result.
 
 The first step wrote no code. On 2026-12-21, Claude Code's `/code-review` at medium effort, on
@@ -121,39 +128,44 @@ reviewer. Both must be configurable
 
 | Stage | What we write | What is ready-made | What someone has to watch |
 |---|---|---|---|
-| 1. Review | The review program: collect, think and publish, with the reviewers a team configures. Two are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. | The code host's CI, Claude Code, the model providers | Nothing always on. Once a week, check that the sweep still runs. |
-| 2. A question to a person, and another team | The same review program. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | Nothing always on, as in stage 1. |
-| 3. Our own agent | sluice, the runner and the closed part, started by hand | Claude Code as the agent, Incus, which creates the agent's virtual machine (VM), and Postgres | Nothing always on yet: they are started by hand and run only during a task. |
-| 4. One place | The page. The runner takes tasks from its queue by itself. The sweep and the reminders move here from CI. | Keycloak, for signing in | Seven programs: sluice, the runner, the closed part and the page, plus Postgres, Keycloak and Incus. |
+| 1. Review | The review service: triggers, the decider, the reviewers a team configures, and check and publish. Two reviewers are built in: `bugs`, and `naming` in shadow mode. Replies when a person disputes a finding. The sweep. | The code host's events and CI, as triggers, and the model providers | One: the review service. Its decider and its check and publish are the first pieces of the closed part ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). |
+| 2. A question to a person, and another team | The same review service. Locks in a team's settings repository, such as "`bugs` is always on". A record of who was asked what, by which day, and who is asked next. A guide: how to install it, what it stores, how to remove it. | The code host's notifications | The review service, as in stage 1. |
+| 3. Our own agent | sluice, the runner and the rest of the closed part, started by hand | Claude Code as the agent, Incus, which creates the agent's virtual machine (VM), and Postgres | The review service. The rest is started by hand and runs only during a task. |
+| 4. One place | The page. The runner takes tasks from its queue by itself. The reminders move here. | Keycloak, for signing in | Seven programs: sluice, the runner, the closed part and the page, plus Postgres, Keycloak and Incus. |
 | 5. Schedules, a second host and a second team | Schedules, and each team's share of machines and money | A package store: the one place besides sluice that the agent's VM may reach, to download packages | Eight: the same seven and the package store. |
 
-At stage 1, review runs in the code host's CI as three jobs, each with a different key. Collect
-reads the pull request, the review settings and the glossary with a read-only key. It reads the
-settings from the base branch or the settings repository, never from the pull request. Think runs
-each reviewer that is on as its own process. A reviewer hands the pull request to a ready-made AI
-tool, such as Claude Code, or sends a plain model request. Think holds the model key of one key
-slot, and there is one Think job per slot. Publish checks the findings of every reviewer the same
-way and writes one message, with a line per reviewer, using a key that can only comment. Adding a
-reviewer does not change the CI file. With one key slot, it is still three jobs and three keys.
+At stage 1, review runs in one trusted service
+([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A code host event, a
+CI file or the hourly sweep wakes it; none of them carries a key of ours. The keys stay split as the
+three jobs of [ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)
+split them, now as processes of the service. Collect reads the pull request, the review settings
+and the glossary with a read-only key. It reads the settings from the base branch or the settings
+repository, never from the pull request. Think runs each reviewer that is on as its own request,
+many at once. A reviewer is a light agent: our own harness, with tools that only read. It holds the
+model key of one key slot. Publish checks the findings of every reviewer the same way and writes
+one message, with a line per reviewer, using the only key that can write to the host. Adding a
+reviewer changes nothing in the team's CI.
 
 Stage 1 is proposed to come in these pieces:
 
-- 1a: the three jobs with `bugs` only, the sweep, and test pull requests that try to subvert the
-  review, on GitHub.
+- 1a: the review service with `bugs` only, GitHub's events as the trigger, the sweep, and test
+  pull requests that try to subvert the review, on GitHub.
 - 1b: `naming`, in shadow mode: it runs and records its findings but posts nothing. Inside it, a
   free word check runs first: it looks in new names for the words a glossary term lists under
   `Avoid:`. Then a model pass runs on the reviewer's own model. A finding of the model pass is kept
   only if a program confirms it: the term is in the glossary at the recorded commit, the quote is
   part of that term's text, and the name is on the cited added line. `naming` is switched on once
   the owner's marks of its findings pass the one-third rule, over at least 20 marks.
-- 1c: GitLab, with a settings repository made from a template in vizzori.
-- Bitbucket comes later, with the same three jobs. First we check how Bitbucket Pipelines can read
-  the settings from the base branch. Review is not tied to one code host.
+- 1c: GitLab, with its own connection and trigger.
+- Bitbucket comes later, with its own connection and trigger. Review is not tied to one code host.
 
 These are defaults, chosen without asking the owner, who can change them:
 
 - stage 1 has one key slot, an Anthropic key;
-- `bugs` runs Claude Code on Opus 5.5, the only setup the trial measured;
+- `bugs` runs on Opus 5.5 as a light agent, our own harness with read-only tools. The trial
+  measured Claude Code, so before 1a our harness is replayed on the trial's pull requests. If it
+  misses the bar, `bugs` runs Claude Code as a heavy agent on a machine of its own
+  ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md));
 - `naming` runs on its own model, alias `cheap`, which is Claude Haiku 5.5 unless a team changes
   it, and starts in shadow mode;
 - a team may set `bugs` to off. Its pull requests then show the line "bugs: off (team settings)".

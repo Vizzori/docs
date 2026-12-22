@@ -1,6 +1,6 @@
 # 2. sluice is its own product
 
-Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3); amended on 2026-12-22 (review runs the reviewers a team configures, with one model key per key slot, [0024](0024-review-is-a-set-of-configurable-reviewers.md))
+Status: accepted; amended on 2026-12-21 (review goes to the provider without sluice; sluice serves our agents from stage 3); amended on 2026-12-22 (review runs the reviewers a team configures, with one model key per key slot, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0026](0026-triggers-wake-one-trusted-service.md) on 2026-12-22 (review's model key lives in the trusted service, not in CI; sluice serves heavy agents)
 Date: 2026-12-11; amended 2026-12-21 and 2026-12-22
 
 ## Context
