@@ -132,8 +132,9 @@ repository checks how Bitbucket Pipelines can read the settings from the base br
 
 ## Consequences
 
-- FEAT-1 is rewritten for stage 1, not dropped, and carries the reviewer set. This record does not
-  edit it; [reviewers](../../research/reviewers.md) lists what the rewrite must change.
+- FEAT-1 is rewritten, not dropped. Since 2026-12-27 it describes the basic review, with `bugs`
+  alone; `naming` and the rest of the set come as features of their own
+  ([plan](../../research/review-plan.md), [reviewers](../../research/reviewers.md), section 14).
 - The condition of question 2 in [services we need](../../research/services-we-need.md), section
   10, is met. Removing the old vizzori code is still the owner's call.
 - The proposed pieces of stage 1: 1a is GitHub with `bugs` alone and the safety suite; 1b adds

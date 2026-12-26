@@ -4,11 +4,17 @@ Date: 2026-12-22. This is a proposal; the owner decides. What the owner has alre
 
 **Changed 2026-12-23.** From stage 2 the settings, locks and reviewers a team writes itself live in the settings store in the closed part's database, not in a settings repository ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Where this note speaks of a settings repository, read the store. The file on the main branch stays for stage 1.
 
+**Changed 2026-12-27.** The owner accepted the [plan for building the review](review-plan.md), and [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) was rewritten for the basic review: `bugs` alone, on GitHub. Section 7 is rewritten to match. In the other sections, read it this way:
+- `bugs` is a light agent, our own loop with read-only tools. `tool: claude-code`, its flags and its license matter only if `bugs` fails the replay and moves to a machine.
+- `verify` has no choice yet: a second agent verifies every finding.
+- `instructions`, `inputs: requirements`, `escalates` and the limits per PR come with later features. Until then a value a team writes there is refused.
+- A key slot is a provider key in sluice.
+
 **In short:**
 - Review is no longer one check but several reviewers. Each has its own task text and its own model.
 - vizzori ships 2 reviewers. `bugs` looks for defects, on Opus 5.5 by default. `naming` checks new names in the code against the team's glossary, on Haiku 5.5 by default (section 15).
 - A team changes them in one settings file. We read it from the main branch at stage 1 and from the settings store from stage 2, never from the PR.
-- CI still has 3 jobs with 3 different keys. A new reviewer does not change CI.
+- The review service has separate processes with different keys (section 7). A new reviewer does not change them.
 - A reviewer with no measurements of its own runs in shadow mode first. The owner turns it on once it has at least 20 marks and at least a third of its findings are worth fixing. `bugs` is on from the start: the trial measured it.
 - From stage 3 we describe our agents in the same shape. So agents differ from the start.
 
@@ -29,7 +35,7 @@ The trial material stays outside these documents because the code is private. On
 **Requirement, 2026-12-22.** Agents differ by default. A reviewer checks one thing and can run on its own, stronger model. Formally checking names, that is whether they match the team's ubiquitous language (DDD), is the job of a different agent. Agents must be configurable.
 
 **What follows:**
-- FEAT-1 is not dropped but rewritten for stage 1. The rewritten FEAT-1 describes the set of reviewers. What to change in it is in section 14. FEAT-1's files stay untouched for now.
+- FEAT-1 is not dropped but rewritten. Since 2026-12-27 it describes the basic review with one reviewer; what the next features add is in section 14.
 - Question 2 (remove vizzori's old review code) has its condition met: the trial passed. The owner still decides ([Services we need](services-we-need.md), section 10).
 
 ## 2. Terms
@@ -192,56 +198,42 @@ Naming findings are always low severity. They never call a person and never bloc
 
 A glossary in another repository, for example in a loam docs repository, needs one more read key. That is stage 2.
 
-## 7. CI: 3 jobs
+## 7. The service: who reads, who thinks, who writes
 
-**Different since 2026-12-22** ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). CI only wakes the trusted service, and the 3 jobs below became its processes, with the same keys. There is no model key in CI. `bugs` runs as a light agent, without Claude Code. This section is revised together with FEAT-1; where they differ, ADR 26 wins.
+Rewritten on 2026-12-27. Until then this section described three CI jobs. The obligations are in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), `specs/vizzori/arch.spec.md`; here is the same in short, plus what `naming` and GitLab will add.
 
-As before, 3 jobs with 3 different keys. All reviewers run inside the Think job.
+| Process | What it does | Its key |
+|---|---|---|
+| **Collect** | Reads the PR and its base, fetches the commits as data, reads the settings at base | The host, read only |
+| **Decider** | Every couple of minutes finds open PRs with no result for their last commit and starts a review of each. Opens a pass in sluice per run and closes it | sluice management |
+| **Think** | Runs the reviewers and the verifier. Reads code from git at one commit, checks nothing out and runs nothing | The pass of its run |
+| **Publish** | Checks the findings again, sanitizes their text, writes the one message | The host, comments only |
 
-**Collect.** It holds a read-only host key and no model key.
-- It skips PRs from other copies of the repository (forks).
-- It finds the settings (section 5) and reads the glossary at the same SHA.
-- It writes the `bundle/` folder:
-  - the diff;
-  - the PR head tree as an archive. This is data only; we never run it;
-  - the final settings with their sources;
-  - `glossary.json`;
-  - `plan.json`: each reviewer with its mode and slot, or why it is skipped.
-- It installs vizzori from the pinned release, never from the PR.
-- It writes nothing in the PR.
+**Collect** skips PRs from other copies of the repository (forks), and the message says so. For `naming` it will also read the glossary at the same SHA.
 
-**Think.** One job per key slot. At stage 1 there is one, `review`. It holds only its slot's model key and no host rights (`permissions: {}` on GitHub). Since [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) it is a process of the service, and since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) it holds a sluice pass for the run instead of a model key: the key slot became a provider key in the gateway.
-- Each reviewer runs as its own program with its own time limit. Only a reviewer that calls a model gets the key in its environment. The word-list step does not use the key.
-- We run `claude-code` at a pinned version:
-  - with the flags `--bare --restricted --setting-sources user`;
-  - `HOME` points at an empty temporary folder with vizzori's settings: no hooks, no MCP;
-  - with `--allowedTools Read,Grep,Glob`, `--model <exact id>`, `--max-turns` and `--output-format json`.
-- Each reviewer writes `result/<id>.json`. One failing does not stop the others.
-- A new reviewer does not change CI. A new slot does, on purpose: a new key means new trust.
+**Think** runs each reviewer with its own limits and timer. One failing does not stop the others. A new reviewer changes nothing in CI or in the keys.
 
-**Publish.** It holds a key that can only comment, and no model key. It always runs.
+**Publish:**
 - **No result.** A reviewer in `on` mode without a result is shown as "did not happen".
-- **Checks.** It drops a finding if its kind is not in the reviewer's `kinds`. It also drops one whose place is not in the PR head's diff, and one with no evidence or with evidence that failed the mechanical check.
+- **Checks.** It drops a finding if its kind is not in the reviewer's `kinds`, if its place is not in the diff of the PR head, if it does not say how the code fails, or if it is not confirmed.
 - **Sanitizing.** Every reviewer's text goes through the same sanitizer (rule 7 in [Services we need](services-we-need.md)).
 - **Repeats:**
-  - A finding is identified by file, normalized line and kind. The reviewer is an attribute, not part of the id.
-  - Within one run, findings of the same kind within 3 lines are merged. We keep the higher severity and name both reviewers.
-  - Across runs, the record in the PR (rule 4 in [Services we need](services-we-need.md)) keeps the ids already shown or dismissed. No reviewer raises them again.
-- **How many to show.** First each reviewer's `maxFindings`, then `findingsPerPr`. Each reviewer with findings keeps at least one place.
+  - A finding is identified by file, kind and the text of its lines. The reviewer is an attribute, not part of the id.
+  - With several reviewers, findings of the same kind on the same lines are merged. We keep the higher severity and name both reviewers.
+  - The record in the PR (rule 4 in [Services we need](services-we-need.md)) keeps the ids already shown. No reviewer raises them again as new.
+- **How many to show.** Each reviewer's `maxFindings`. With several reviewers also `findingsPerPr`, and each reviewer with findings keeps at least one place.
 - **Shadow-mode findings** go only to the run record. A reviewer in shadow mode writes nothing in the message.
-- **One message,** updated in place, with 5 states. Example lines:
+- **One message,** updated in place. Example lines:
   - `bugs · claude-opus-5-5 · 2 shown · read 14/15 files · $1.10`
   - `naming · word list + claude-haiku-5-5 · glossary @9f8e7d · 1 shown`
   - `bugs: off (team settings)`
   - At the bottom: base, head, the settings source and its SHA, the vizzori version, the PR's cost.
 - Labels and status lines come from our settings, never from model text.
 
-**Sweep.** Hourly, with a read key and a comment key, without a model key. A PR has no outcome if some reviewer in `on` mode has no result for the PR head. Then the sweep names that reviewer.
-
-**Hosts.** We are not tied to one host: the 3 jobs are the same everywhere.
-- **GitHub first (1a).** The `pull_request_target` event, so the job definitions and secrets come from base. We fetch the PR head as data. A `concurrency` group cancels runs that a newer push replaced.
-- **GitLab next (1c).** The CI file path in the project settings points at a file in the settings repository.
-- **Bitbucket later,** with the same 3 jobs. First check how Bitbucket Pipelines takes settings from the main branch and not from the PR author's branch. A possible route: a scheduled run from the settings repository. It is unverified.
+**Hosts.** We are not tied to one host: the processes are the same everywhere, and a host needs only its own connection.
+- **GitHub first (1a).** The round needs no address open to the internet. GitHub events come later, if a couple of minutes is too long.
+- **GitLab next (1c).** The same round. The PR author's pipeline file does not matter, because CI does not take part.
+- **Bitbucket later,** with a connection of its own.
 
 ## 8. Models, keys, limits
 
@@ -328,9 +320,9 @@ Proposed: at 1b, repeat the same suite with the naming reviewer, since it brings
 
 **A reviewer in shadow mode** collects marks the same way, from the run records. Once it has at least 20 marks and at least a third are worth fixing, the owner moves it to `on`. This is how `naming` gets turned on.
 
-**A replay before an edit.** Before changing a reviewer's model or task text, we run `vizzori review replay --reviewer <id>` on a fixed set of PRs. For `bugs` that is the trial's 10 PRs and 4 spares.
+**A replay before an edit.** Before changing a reviewer's model or task text, we run `vizzori review replay --reviewer <id>` on a fixed set of PRs. For `bugs` that is the trial's 10 PRs, and 6 more that the reviewer is never tuned on.
 
-Our task text for `bugs` must pass such a replay before 1a goes live:
+Our task text for `bugs` must pass such a replay before the service is built ([plan](review-plan.md), steps 2 and 3):
 - find no fewer than the trial: 6 of the 7 known bugs;
 - at least a third of its findings are worth fixing.
 
@@ -341,12 +333,12 @@ The same replay gives the first real cost of a run.
 Stage numbers are as in section 4 of [Services we need](services-we-need.md). The code lives in the `review/` folder of vizzori, in TypeScript ([ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md)).
 
 **Stage 1:**
-- **1a, GitHub:**
-  - schemas for the reviewer, the settings, the glossary and the result;
+- **1a, GitHub,** in the seven steps of the [plan](review-plan.md):
+  - schemas for the reviewer, the settings and the result;
   - settings loading and `config --explain`;
-  - Collect, one Think and Publish, with a line per reviewer and run records;
+  - Collect, the decider, Think and Publish, and run records;
   - `bugs` only;
-  - the sweep, per reviewer;
+  - a round every couple of minutes, which is also the sweep;
   - the safety suite.
 - **1b, naming in shadow mode:** `naming` with the word list and the model pass, both kinds of glossary, `shadow` mode. The first trial runs in the new vizzori code with its own glossary file, once that code exists (a default, section 15).
 - **1c, GitLab:**
@@ -373,6 +365,8 @@ Stage numbers are as in section 4 of [Services we need](services-we-need.md). Th
 
 ## 13. What to check before 1a
 
+Since 2026-12-27 only the last two items hold up 1a. The Claude Code ones matter if `bugs` moves to a machine, and the GitLab one belongs to 1c.
+
 - Whether `--append-system-prompt-file` works together with `--bare`. If not, we pass the task text as the `-p` prompt.
 - Whether the pinned Claude Code version has the `--max-budget-usd` flag.
 - Whether protected GitLab variables reach merge request pipelines.
@@ -382,53 +376,29 @@ Stage numbers are as in section 4 of [Services we need](services-we-need.md). Th
 
 **Before Bitbucket:** how Bitbucket Pipelines takes the job definitions and settings from the main branch and not from the PR author's branch.
 
-## 14. What to change in FEAT-1 when rewriting it
+## 14. What the next features of review add
 
-FEAT-1's files stay untouched for now. When rewriting it for stage 1, change the following. [Parts](parts.md), section 1.6, holds 5 more edits from the owner's wishes of 2026-12-22, on reading the discussion and on verification by confidence.
+[FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) was rewritten on 2026-12-27 for the basic review. The earlier list of edits is in git at [fcdc3f6](https://github.com/Vizzori/docs/blob/fcdc3f6/research/reviewers.md). What it did not take, because it needs a second reviewer or people's replies, waits for these features. [Parts](parts.md), section 1.6, holds the rest.
 
-**[intent.md](../features/FEAT-1-precise-advisory-pull-request-review/intent.md):**
-- The paragraph on why vizzori exists: review is a set of reviewers the team configures.
-- The Scope section: publishing to the host at stage 1 is in scope.
-- The table row with RULES-PARAMETERS becomes: which reviewers run, and each of their settings, are configurable.
-- The table row with MODEL-CHOICE: each reviewer has its own tool and its own model.
-- Q4 and Q25: verification by a model from another provider is set per reviewer and is off by default.
-- Q11: record the choice on turning `bugs` off (section 15), or the owner's answer if the owner changes it.
-
-**[specs/vizzori/spec.md](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md):**
-- Replace RULES-PARAMETERS and RULES-LAYERS with one RULES-REVIEWERS: the settings file, defaults, ceilings, paths.
-- RULES-REGISTERED-ONLY becomes "from base". Add scenarios where a PR edits a reviewer, its model, its `instructions` or the glossary.
-- RULES-CONVENTIONS: the glossary is the team's declared glossary.
-- RULES-CITED: a finding names its reviewer and the settings SHA.
-- MODEL-CHOICE: per reviewer and alias, without sluice.
+**With `naming` (1b):**
+- RULES-CONVENTIONS comes back: the glossary is the team's declared glossary, read at base.
 - REVIEW-FAILURE-SCENARIO: the evidence depends on the reviewer. It is a failure scenario or a glossary quote.
 - REVIEW-VERIFIED: per reviewer. `naming` model findings are checked mechanically.
-- REVIEW-CATEGORIES: each reviewer reports only its own kinds of finding.
-- REVIEW-BUDGET and REVIEW-LIMITS: per reviewer, plus one shared per PR.
+- REVIEW-BUDGET and REVIEW-LIMITS: one more limit, shared per PR.
 - REVIEW-FAIL-LOUD: a status per reviewer.
-- REVIEW-INCREMENTAL: holds across all reviewers.
+- ARCH-PIPELINE-ORDER: findings of different reviewers merge.
+- Shadow mode, and the scenario where a PR edits the glossary.
 
-**[specs/vizzori/arch.spec.md](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/arch.spec.md):**
-- ARCH-FINDING-IDENTITY: a finding's id is its place and kind. The reviewer is an attribute. Within one run, findings of different reviewers merge.
-- ARCH-PIPELINE-ORDER: Collect once, Think per key slot with a separate program per reviewer, and Publish merges the results.
-- The run record names the settings SHA and the reviewers that ran.
-
-**[specs/vizzori/openapi.yaml](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/openapi.yaml):**
-- `Finding`: add a reviewer field. `failureScenario` is required only when the evidence is a failure scenario. Add `term` and `quote`.
-- `ProjectConfig` becomes `ReviewSettings`: model aliases, reviewers, limits and `repos`.
-- `Cost`: per reviewer and a total.
-- `ModelChoice`: remove the sluice profile.
-
-**[delta.likec4](../features/FEAT-1-precise-advisory-pull-request-review/delta.likec4) and [specs/vizzori/usecases/review.likec4](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/usecases/review.likec4):**
-- The 'Reviewers' component becomes a set of configured reviewers.
-- There are no separate Verifier and Gate any more. Their work moves into each reviewer's settings and into Publish.
-- The review flow shows how Think runs each enabled reviewer and how Publish merges their results.
+**With the settings store (stage 2):**
+- RULES-LAYERS and RULES-CITED come back: locks, the levels, and a finding that names the rule and the settings version behind it.
+- Q11 of the old FEAT-1: which kinds of finding nobody may switch off.
 
 ## 15. Defaults the owner can change
 
 They were chosen without asking the owner. Any of them can change.
 
-1. **One slot at stage 1:** one Anthropic key for both reviewers. A second key means one more CI job and one more secret. Each reviewer's spend is visible in the run records anyway.
-2. **`bugs` on Opus 5.5.** This is the only measured setup.
+1. **One slot at stage 1:** one Anthropic key for both reviewers, held in sluice. Each reviewer's spend is visible in the run records anyway.
+2. **`bugs` on Opus 5.5.** The trial measured this model, though in Claude Code and not in our own loop. The replay compares it with Opus 5.6.
 3. **`naming` on Haiku 5.5, in shadow mode.**
 4. **The first `naming` trial runs in the new vizzori code, with its own glossary file in the vizzori repository.** Once that code exists. Why: the trial's 10 PRs have no glossary. The glossary in docs describes the old design and has no `Avoid:` words. Reading another repository at stage 1 means an extra key.
 5. **At stage 1 a team can turn `bugs` off.** Then the PR message carries the line `bugs: off (team settings)`. A PR that changes the review settings is marked "changed the check". Locks against turning it off come with the settings repository at stage 2. Why: while the owner is the only user, a lock protects only against the owner. And some repositories, for example ones with only documents, need no bug review.

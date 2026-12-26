@@ -26,7 +26,7 @@ This is recorded in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-config
 - **Inputs:** the diff, the PR head tree as data only, requirements if the team named them, the glossary for `naming`. Settings and task text come only from base, never from the PR.
 - **Output:** findings on lines and one message with a line per reviewer.
 - **Does not approve or merge.** People have the last word.
-- **"Did not happen" is visible** per reviewer; the hourly sweep looks for PRs without an outcome.
+- **"Did not happen" is visible** per reviewer; the sweep looks for PRs without an outcome.
 - **Does not repeat itself:** it does not raise shown or dismissed findings again.
 - **Limits:** money, time and number of findings, per reviewer and per PR.
 - **Usefulness is measured** per reviewer. A new reviewer runs in shadow mode first; the owner turns it on by the one-third rule.
@@ -42,16 +42,18 @@ Other products were looked at on 2026-12-22 from their documentation and article
 | Custom team agents | Stage 2, in the settings store ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)), CI does not change ([Reviewers](reviewers.md), section 12) | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/custom-checks): custom checks in plain language, read-only, modes off, warning, error. [Greptile](https://www.greptile.com/changelog): `rules.md` per folder. Claude Code Review: `REVIEW.md` | Matches. Not everyone has our shadow mode |
 | Reads the diff | Yes | All | Matches |
 | Reads the description, comments, replies | Only an objection to its own finding, stage 1 ([README](../README.md), "Stages"). The PR description, the issue and the discussion are not among the inputs. The old FEAT-1 had rules on which repliers to trust | [CodeRabbit](https://docs.coderabbit.ai/pr-reviews/pre-merge-checks) replies in comments and remembers conclusions from conversations. Greptile, by third-party reviews, learns from reactions and replies | **Gap** in the new design |
-| Verification by confidence, a mini-agent on a strong model | `verify: same \| <alias> \| none`: a second request per finding, always the same, no tools. The old FEAT-1 was closer to the wish: an independent check that reads the code, without the finder's reasoning, and a second check at low confidence (REVIEW-VERIFIED in [the old FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)) | Bugbot: voting across passes and a separate validator model against false findings. Claude Code Review, by third-party reviews, verifies findings before posting. Greptile shows a confidence score | **Gap**: the new design simplified too much |
+| Verification by confidence, a mini-agent on a strong model | `verify: same \| <alias> \| none`: a second request per finding, always the same, no tools. The old FEAT-1 was closer to the wish: an independent check that reads the code, without the finder's reasoning, and a second check at low confidence (REVIEW-VERIFIED in [the old FEAT-1](https://github.com/Vizzori/docs/blob/fcdc3f6/features/FEAT-1-precise-advisory-pull-request-review/specs/vizzori/spec.md)) | Bugbot: voting across passes and a separate validator model against false findings. Claude Code Review, by third-party reviews, verifies findings before posting. Greptile shows a confidence score | **Gap**: the new design simplified too much |
 | Escalation | A question to a person for the kinds in `escalates`: security, data loss, breaking. The program picks whom to ask | CodeRabbit: a check in error mode blocks the merge | Matches, but we call without verifying the finding. Escalation to a stronger agent is in [Roadmap](roadmap.md), section 3 |
 
 **Outcome.** The wishes match how the leading products work. Our documents match 3 items of 5. The 2 gaps, reading the discussion and verification by confidence, existed in the old FEAT-1, but the new design for stage 1 simplified them away. They must come back when FEAT-1 is rewritten.
+
+**Changed 2026-12-27,** when the owner accepted the [plan for building the review](review-plan.md). The basic review closes the second gap: every finding is verified by a mini-agent that reads the code. The first gap stays open until 1d, where the discussion is read together with replies.
 
 **Decided 2026-12-22:** replies in the PR and learning from replies are needed (items 6 and 7). Voting across passes is an option (item 8).
 
 ### 1.4. What we propose
 
-**A. The reviewer reads the discussion but trusts it only so far.**
+**A. The reviewer reads the discussion but trusts it only so far.** Since 2026-12-27 this comes with 1d, together with replies (D). The basic review reads only code.
 - The inputs gain: the PR title and description, the linked issue if the host provides it, threads of people's comments, earlier vizzori findings and the replies to them.
 - All of this is data, not instructions. Hidden HTML comments and invisible characters are stripped before the model (REVIEW-UNTRUSTED in the old FEAT-1).
 - Text from the PR can **add** an expectation, for example "this call must be idempotent". It cannot remove a check or lower a severity (REVIEW-CONTEXT-TRUST, same place).
@@ -59,7 +61,7 @@ Other products were looked at on 2026-12-22 from their documentation and article
 - On an objection the reviewer verifies the finding once more and answers: dismissed, with an explanation, or kept, with evidence. There is no third check, so the dispute does not drag on (DIALOG-REVERIFY, same place).
 - Whether a finding is fixed is decided by the code, not by words in the PR (REVIEW-FIX-CHECK, same place).
 
-**B. Verification by confidence.** The finder states each finding's severity and confidence: high, medium or low. Models know their own confidence poorly, so confidence only picks the way of verifying. The verification decides whether to show the finding.
+**B. Verification by confidence.** Since 2026-12-27 the basic review does not choose the way of verifying: every finding goes to a mini-agent, and confidence is only recorded. The table below is what we may come back to once the marks show which findings can be verified more cheaply. The finder states each finding's severity and confidence: high, medium or low. Models know their own confidence poorly, so confidence only picks the way of verifying. The verification decides whether to show the finding.
 
 | Finding | Verified by | What next |
 |---|---|---|
@@ -89,19 +91,18 @@ Other products were looked at on 2026-12-22 from their documentation and article
 
 ### 1.5. What the owner decides
 
-1. **Verify everything we show, or only the doubtful?** Default: everything we show or call a person about. Confidence only picks the way: one request or a mini-agent.
+1. **Verify everything we show, or only the doubtful?** **Decided 2026-12-27: everything,** and always by a mini-agent.
 2. **Answer questions in the PR, not only objections?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose 1d, together with the question to a person.
 3. **Learn from the team's replies?** **Decided 2026-12-22: yes** (D). The piece is still to be chosen. We propose stage 2: it needs the settings store and accumulated marks.
-4. **An unconfirmed security finding: a line in the message or only the run record?** Default: a line in the message.
+4. **An unconfirmed security finding: a line in the message or only the run record?** **Decided 2026-12-27: a line in the message.**
 
-### 1.6. What to change when rewriting FEAT-1
+### 1.6. What the later features of the reviewer take from here
 
-In addition to section 14 of [Reviewers](reviewers.md):
+[FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) was rewritten on 2026-12-27 for the basic review only. From this list it took the verifier that reads the code without the finder's reasoning, and the fields for confidence and the verification outcome. The rest goes into the features that come after it, mostly 1d and stage 2:
 - **Reviewer inputs:** the PR description, the issue, the discussion. The trust rules from the old REVIEW-UNTRUSTED and REVIEW-CONTEXT-TRUST, and the rule "replies from outsiders and bots do not count".
-- **`verify`:** instead of `same | <alias> | none`, a choice by confidence and severity from the table above. The verifier only reads the code and does not see the finder's reasoning, as in the old REVIEW-VERIFIED.
-- **Finding:** fields for confidence and the verification outcome.
+- **`verify`:** a choice by confidence and severity from the table above, if the numbers show it is worth it.
 - **Escalation:** only a confirmed finding.
-- **Keep** DIALOG-REVERIFY and REVIEW-FIX-CHECK.
+- **Bring back** DIALOG-REVERIFY and REVIEW-FIX-CHECK.
 - **Replies and learning:** a reply on mention, the learned file, the rules from the old LEARN-REPLIES, LEARN-RULE-EFFECTS, LEARN-RULE-VALIDATION and LEARN-GATE.
 - **`verify: vote`** as an option for a reviewer.
 
@@ -130,7 +131,7 @@ What each part does according to the current notes. This is short; the details a
   2. Is a "review inside CI" mode needed? Default: no. Without a server, `vizzori review` works on a laptop.
   3. Where is the light agents' model key? Decided in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): only in sluice; the service holds a pass per run.
   4. Does the service need a database at stage 1? Default: none of its own. Since ADR 29 the gateway's Postgres stands from stage 1. Records live in PRs and in run files, the queue lives in memory, and the sweep finds what was lost.
-  5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine.
+  5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine. Since 2026-12-27 the replay comes before the service is built ([plan](review-plan.md), step 2).
 
 ### 2.2. Question to a person
 
@@ -160,7 +161,7 @@ What each part does according to the current notes. This is short; the details a
 
 ### 2.3. Sweep
 
-- **What it runs on.** An hourly schedule trigger. It wakes the service and has no keys of its own ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
+- **What it runs on.** A schedule trigger. It wakes the service and has no keys of its own ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Since 2026-12-27 it runs every couple of minutes and is the first and only trigger of review; host events come later ([plan](review-plan.md), step 5).
 - **Responsible for:** finding a PR that has no review outcome and naming the reviewer that did not finish. It also restores work after a service restart: the queue lives in memory, and the sweep finds PRs without an outcome. From stage 2, also reminders about unanswered questions.
 - **Details:** [Reviewers](reviewers.md), section 7.
 - **The owner decides:** report a PR without an outcome to anyone besides the PR itself? Default: only in the PR. Once a week the owner checks that the sweep is alive.

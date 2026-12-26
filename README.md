@@ -119,7 +119,7 @@ The products arrive in five stages. Each stage is useful on its own, and the wor
 any of them ([research/services-we-need.md](research/services-we-need.md), section 4). The
 [roadmap](research/roadmap.md) lists the stages and their pieces on one page. The last column of
 the table says which programs are always on, so someone has to watch them. The sweep is a
-scheduled trigger of the review service, once an hour. It checks each reviewer that is on, and finds pull requests where one of them
+scheduled trigger of the review service, every couple of minutes. It checks each reviewer that is on, and finds pull requests where one of them
 has no result.
 
 The first step wrote no code. On 2026-12-21, Claude Code's `/code-review` at medium effort, on
@@ -131,7 +131,7 @@ history. It found 6 of the 7 known bugs, one of them only in part. The one it mi
 TypeScript type error. On 2026-12-22 the owner read the findings and decided that the review is
 needed. No formal marks were made: the owner's reading took their place. The one-third rule, that at
 least a third of the findings must be worth fixing, is met either way (38% fixed later, 68% true). So
-FEAT-1 is rewritten for stage 1, not dropped. The trial measured one kind of check only, the one
+FEAT-1 was rewritten, not dropped. The trial measured one kind of check only, the one
 that looks for bugs. Its pull requests come from private code, so this repository records only the
 counts.
 
@@ -150,8 +150,8 @@ reviewer. Both must be configurable
 | 5. Schedules, a second host and a second team | Schedules, and each team's share of machines and money | A package store: the one place besides sluice that the agent's VM may reach, to download packages | Eight: the same seven and the package store. |
 
 At stage 1, review runs in one trusted service
-([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A code host event, a
-CI file or the hourly sweep wakes it; none of them carries a key of ours. The keys stay split as the
+([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A round
+every couple of minutes wakes it, and later code host events may; no trigger carries a key of ours. The keys stay split as the
 three jobs of [ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)
 split them, now as processes of the service. Collect reads the pull request, the review settings
 and the glossary with a read-only key. It reads the settings from the base branch or the settings
@@ -164,8 +164,10 @@ reviewer changes nothing in the team's CI.
 
 Stage 1 is proposed to come in these pieces:
 
-- 1a: the review service with `bugs` only, GitHub's events as the trigger, the sweep, and test
-  pull requests that try to subvert the review, on GitHub.
+- 1a: `bugs` only, on GitHub, in the seven steps of the
+  [plan for building the review](research/review-plan.md), which the owner accepted on 2026-12-27.
+  First a command on a laptop, measured on old pull requests; then the review service, which looks
+  for new pull requests every couple of minutes; then test pull requests that try to subvert it.
 - 1b: `naming`, in shadow mode: it runs and records its findings but posts nothing. Inside it, a
   free word check runs first: it looks in new names for the words a glossary term lists under
   `Avoid:`. Then a model pass runs on the reviewer's own model. A finding of the model pass is kept
@@ -239,8 +241,8 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
    loam, the repository checkout loam reads and writes, and the model provider. The other products
    arrive on the map with the features in flight.
 3. Then the features in flight, under [features/](features/), in their order below: FEAT-1, then
-   FEAT-0, which builds on it. Both still describe the old design; the table below says what
-   happens to each. Open each feature's `intent.md` first: it says which document to open next, and
+   FEAT-0, which builds on it. FEAT-1 describes the basic review we build now; FEAT-0 still
+   describes the old design. The table below says what happens to each. Open each feature's `intent.md` first: it says which document to open next, and
    which questions are still open.
 4. Then [services/](services/), the living documents of each product. Today that is loam's baseline
    in `services/loam/`, with a requirement for every loam command. It was written from loam's code,
@@ -258,18 +260,19 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 
 | Order | Feature | What it holds today | What happens to it |
 |---|---|---|---|
-| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | vizzori's old review service: seven bounded contexts, its API, its requirements and five flows. In it, review reaches models only through sluice; [ADR 0002](architecture/adrs/0002-sluice-is-its-own-product.md) has since dropped that. | The `/code-review` trial ran on 2026-12-21 and the owner judged it passed on 2026-12-22, so it is rewritten for stage 1, not dropped. The rewrite carries the set of reviewers ([ADR 0024](architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md)); what it must change is listed in [research/reviewers.md](research/reviewers.md). |
+| 1 | [FEAT-1, Precise advisory pull request review](features/FEAT-1-precise-advisory-pull-request-review/intent.md) | The basic review: one reviewer, `bugs`, a second agent that verifies its findings, one message in the pull request, a command to run it by hand and measure it, and a service that runs it by itself. 20 product and 13 architecture requirements. | Rewritten on 2026-12-27 from the old review service, by the accepted [plan](research/review-plan.md). The owner reads it, then the code starts. What was taken out is listed in its `intent.md` and gets features of its own. |
 | 2 | [FEAT-0, Founding the product family](features/FEAT-0-founding-the-product-family/intent.md) | sluice and plow, with their parts, APIs, requirements and flows; the ports through which plow reaches code hosts and CIs, and the conformance suite every platform adapter must pass; vizzori's place in the family; loam as a read-only process the other products run; the family-level decisions and the obligations. | Before any stage-1 code, it loses plow and keeps sluice. Whether shepherd and the closed part then join it or get a feature of their own is not decided yet. |
 
-FEAT-1 comes first, because FEAT-0 calls two of vizzori's operations that FEAT-1 defines
-(`submitReview` and `getReview`). `npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same
+FEAT-1 comes first, because FEAT-0 calls two operations of vizzori's old review service
+(`submitReview` and `getReview`) that only FEAT-1 names. Nobody builds them; they go from both
+features in one change, when FEAT-0 is rewritten. `npx -y @ybotok/loam@0.2.0-alpha.22 dependencies` reports the same
 order, and it is the default of open question OQ-8 in FEAT-0's `intent.md`, which the family owner
 decides. Each feature also places the other's product on the map: FEAT-0 places vizzori, and FEAT-1
-places sluice through vizzori's edge to it. Neither feature is archived as it stands: FEAT-0 is
-rewritten first, and FEAT-1 is rewritten for stage 1, with the set of reviewers.
+places sluice through vizzori's edge to it. FEAT-0 is not archived as it stands: it is
+rewritten first.
 
-FEAT-1's own decisions answer most of the questions FEAT-0 asked vizzori's owner. Where the two
-still differ, the question is recorded under `## Open questions` in FEAT-0's `intent.md`, with the
+The old FEAT-1's decisions answered most of the questions FEAT-0 asked vizzori's owner; most of them
+went with the old service. Where the two still differ, the question is recorded under `## Open questions` in FEAT-0's `intent.md`, with the
 default that is built if nobody answers.
 
 When a feature is archived it moves to `features/archive/`, and this section changes with it.
@@ -283,18 +286,20 @@ npx -y @ybotok/loam@0.2.0-alpha.22 validate --all
 ```
 
 It exits with 0 when it finds no error, and with 1 when it finds one. Warnings do not fail it.
-While FEAT-0 and FEAT-1 are in flight, it reports 15 warnings, all expected:
+While FEAT-0 and FEAT-1 are in flight, it reports 17 warnings, all expected:
 
 - `obligation.unapplied`, one: an obligation counts as applied only once the feature that tags it
   is archived. FEAT-0 tags all seven.
 - In FEAT-0, `c4-api.op-pending` and `c4.op-ungoverned`, two of each, and one each of
   `service.no-requirement-delta` and `c4.uncovered` for vizzori: FEAT-0 calls vizzori's
-  `submitReview` and `getReview` and places vizzori on the map, while only FEAT-1 defines vizzori,
-  its operations and the requirements that govern them.
+  `submitReview` and `getReview` and places vizzori on the map, while only FEAT-1 names those two
+  operations and writes vizzori's requirements. No requirement governs the two: nobody builds them.
 - In FEAT-1, one each of `service.no-requirement-delta` and `c4.uncovered` for sluice, the other way
-  round: FEAT-1 draws vizzori's edge to sluice and places sluice on the map, while only FEAT-0 writes
+  round: FEAT-1 draws vizzori's edges to sluice and places sluice on the map, while only FEAT-0 writes
   sluice's requirements (FEAT-1's decision 0001). This set and the one above clear when the two
   features are archived, or change when they are rewritten.
+- In FEAT-1, `api.op-unconsumed`, two: `submitReview` and `getReview` stay named in its `openapi.yaml`
+  only because FEAT-0 calls them. These go with the joint change to both features.
 - `usecase.step-unlinked` and `usecase.step-contested`, two of each, all in FEAT-0's flows: flow
   hops over calls that have no operation, because vizzori runs loam as a process and plow runs
   vizzori's checks as a library. FEAT-0's decision 0002 explains why; they stay as long as those
@@ -303,7 +308,7 @@ While FEAT-0 and FEAT-1 are in flight, it reports 15 warnings, all expected:
   requirement for every command was added. They clear when a person re-reads them
   (`loam vouch --pack --service loam`) and vouches again.
 
-`sources.unverifiable-from-here` is printed after the summary line and is not one of the 15: loam's
+`sources.unverifiable-from-here` is printed after the summary line and is not one of the 17: loam's
 baseline names files in loam's repository, which this one does not hold.
 `loam validate --service loam` run in loam's repository checks them.
 

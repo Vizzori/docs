@@ -6,382 +6,270 @@ owner: ybotok
 
 ## Purpose
 
-vizzori's review service is one daemon made of seven bounded contexts, and these are the obligations
-that keep them apart. Intake is the contract edge: it authenticates, validates, has the archive record what it
-accepted and hands the work to its owner, and it keeps nothing. Archive owns the immutable record
-of everything accepted, file blobs included. Review owns findings, the Rule registry owns rules and
-configuration, Outcomes owns what happened to each finding, Tuning owns what is learned from
-outcomes and is started only by its own scheduler, and Model access owns the only way out of
-vizzori, which leads only to sluice, the family's model gateway. vizzori holds no model provider key.
+These are the obligations that keep the review safe and honest. The review is one piece of code run
+in two ways: by a person from the command line, and by a service. The service is four processes,
+split by what each may touch. Collect reads the code host, the Decider chooses what to review and
+opens passes in sluice, Think asks the model, and Publish writes the message. No process holds two
+of these rights, so text that misleads the model reaches nothing that can write.
 
-Each context owns its store — its own database schema, reachable only through its own repository's
-database role. A context is entered only through its port and left only through its own client for
-each dependency, and the dependencies point one way. The review engine runs nothing it reads, and
-every learned rule takes the same path from evidence to effect — through the rule registry, which
-alone switches anything.
+Every finding takes one path: proposed by the reviewer, checked by plain code, verified by a second
+agent, selected, checked again by Publish. The code under review is read from git at one commit and
+is never checked out or run.
 
 ## ADDED Requirements
 
-### Requirement: Intake is the only way in, and it decides nothing
-Requirement-ID: ARCH-CONTRACT-BOUNDARY
+### Requirement: Each process holds only its own key
+Requirement-ID: ARCH-KEYS-SPLIT
 
-Nothing reaches vizzori except through the published contract, and the edge that serves it holds
-no state and no rule.
+Whoever takes over one part of the review does not get the rights of the others.
 
-- Intake SHALL authenticate every call — integration operations with the project's integration key, maintainer operations with its maintainer key, rule packs with an organization key — and SHALL scope every command to the calling project.
-- Intake SHALL validate every message against the published contract version and refuse one that fails with a stable error code.
-- Intake SHALL hold no store and no business rule: its dispatcher has the archive record each accepted message, then hands it to the context that owns the work.
-- Intake SHALL relay an owning context's refusal unchanged, and SHALL answer the state of a change by joining what Review and Outcomes return for it by finding identity.
-- Keys SHALL be kept only as hashes, in the daemon's deployment secrets, with up to two active keys per role and project, so that a key can be rotated without downtime.
+- Collect SHALL hold a code host key that can only read. Publish SHALL hold the only key that can write, and it SHALL be able to write comments and nothing else.
+- The Decider SHALL hold the key that manages passes in sluice, and no code host key.
+- Think SHALL hold only the pass of its run, and no code host key.
+- No process of the service SHALL hold a model provider key.
+- Publish SHALL have no way to reach a model or sluice.
+- No key and no pass SHALL appear in a log, an error, a run record or a message.
 
-Covers: svc_vizzori.intake, svc_vizzori.intake.http, svc_vizzori.intake.dispatcher, integrator -> svc_vizzori.intake.http, maintainer -> svc_vizzori.intake.http, svc_vizzori.intake.http -> svc_vizzori.intake.dispatcher
+Covers: vizzori, svc_vizzori.collect, svc_vizzori.decider, svc_vizzori.think, svc_vizzori.publish, svc_vizzori.collect -> codeHost, svc_vizzori.publish -> codeHost, svc_vizzori.decider -> svc_sluice
 
-#### Scenario: One project's key cannot read another project's review
-- **Given** a review stored for project A
-- **When** the integrator calls intake with project B's key to fetch that review
-- **Then** intake answers that no such review exists for the project
+#### Scenario: Think cannot write to the code host
+- **Given** the running service with its four processes
+- **When** the environment and the open files of Think are searched for a code host key
+- **Then** none is found
+- **And** a request from Think to the code host is refused for lack of rights
 
-#### Scenario: Intake relays the registry's refusal
-- **Given** a project configuration that extends a rule pack version which was never published
-- **When** a maintainer registers it through intake
-- **Then** the rule registry refuses it with the error code for an unknown pack version
-- **And** intake relays that refusal unchanged and the archive records the configuration as refused
+#### Scenario: Publish cannot reach a model
+- **Given** the running service
+- **When** Publish tries to open a connection to sluice
+- **Then** the connection is refused
 
-### Requirement: Every store belongs to one context
-Requirement-ID: ARCH-DATA-OWNERSHIP
-
-There is no shared database: what a context knows, it keeps, and others have to ask.
-
-- Each store SHALL belong to exactly one context, and only that context's repository SHALL read or write it.
-- Another context SHALL get that data only by asking the owner's port.
-- Each context's store SHALL be a database schema of its own, read and written through a database role that only that context's repository holds; snapshot file blobs SHALL live in object storage that only the Archive repository can reach.
-
-Covers: svc_vizzori.archive.store, svc_vizzori.archive.blobs, svc_vizzori.review.store, svc_vizzori.rules.store, svc_vizzori.outcomes.store, svc_vizzori.tuning.store, svc_vizzori.gateway.store, svc_vizzori.archive.repo, svc_vizzori.review.repo, svc_vizzori.rules.repo, svc_vizzori.outcomes.repo, svc_vizzori.tuning.repo, svc_vizzori.gateway.repo, svc_vizzori.archive.repo -> svc_vizzori.archive.store, svc_vizzori.archive.repo -> svc_vizzori.archive.blobs, svc_vizzori.review.repo -> svc_vizzori.review.store, svc_vizzori.rules.repo -> svc_vizzori.rules.store, svc_vizzori.outcomes.repo -> svc_vizzori.outcomes.store, svc_vizzori.tuning.repo -> svc_vizzori.tuning.store, svc_vizzori.gateway.repo -> svc_vizzori.gateway.store
-
-#### Scenario: A component reading another context's store fails the boundary check
-- **Given** the C4 model of vizzori
-- **When** a component of Tuning is drawn reading the finding ledger directly
-- **Then** the boundary check fails and names the ownership rule and that relationship
-
-#### Scenario: Outcomes gets findings by asking Review
-- **Given** the outcome recorder needs the findings returned for a change
-- **When** it asks for them
-- **Then** the request goes from its review client to the review port
-- **And** only the ledger repository of Review reads the finding ledger
-
-### Requirement: Contexts meet only at ports, through clients, in one direction
-Requirement-ID: ARCH-PORTS-ONLY
-
-Every crossing between contexts is visible, named and one-way.
-
-- A call from one context to another SHALL leave through the caller's client for that context — for intake, its dispatcher — and SHALL enter through the callee's port.
-- Context dependencies SHALL point one way: intake to archive, review, outcomes and rules; tuning to outcomes, archive, review, rules and model access; outcomes to archive, review, rules and model access; review to archive, rules and model access.
-- Tuning SHALL be started only by its own scheduler; no other context calls it.
-
-Covers: svc_vizzori.archive.port, svc_vizzori.review.port, svc_vizzori.rules.port, svc_vizzori.outcomes.port, svc_vizzori.review.rulesClient, svc_vizzori.review.archiveClient, svc_vizzori.outcomes.archiveClient, svc_vizzori.outcomes.reviewClient, svc_vizzori.outcomes.rulesClient, svc_vizzori.tuning.outcomesClient, svc_vizzori.tuning.archiveClient, svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.rulesClient, svc_vizzori.intake.dispatcher -> svc_vizzori.archive.port, svc_vizzori.intake.dispatcher -> svc_vizzori.review.port, svc_vizzori.intake.dispatcher -> svc_vizzori.outcomes.port, svc_vizzori.intake.dispatcher -> svc_vizzori.rules.port, svc_vizzori.review.rulesClient -> svc_vizzori.rules.port, svc_vizzori.review.archiveClient -> svc_vizzori.archive.port, svc_vizzori.outcomes.archiveClient -> svc_vizzori.archive.port, svc_vizzori.outcomes.reviewClient -> svc_vizzori.review.port, svc_vizzori.outcomes.rulesClient -> svc_vizzori.rules.port, svc_vizzori.tuning.outcomesClient -> svc_vizzori.outcomes.port, svc_vizzori.tuning.archiveClient -> svc_vizzori.archive.port, svc_vizzori.tuning.reviewClient -> svc_vizzori.review.port, svc_vizzori.tuning.rulesClient -> svc_vizzori.rules.port
-
-#### Scenario: A call into another context's internals fails the boundary check
-- **Given** the C4 model of vizzori
-- **When** a component of the rule registry is drawn calling the gate of the review engine
-- **Then** the boundary check fails, naming the port rule and the dependency cycle between review and rules
-
-### Requirement: The archive keeps every accepted message as it came
-Requirement-ID: ARCH-IMMUTABLE-RECORDS
-
-Exact replays and honest audits both depend on knowing precisely what vizzori was given.
-
-- The dispatcher SHALL have every accepted request, snapshot and feedback event recorded in the archive, as an immutable, content-addressed record, before any context starts work on it.
-- The archive SHALL never change a record. A refusal by the owning context SHALL be appended as a record of its own, and replays and outcome derivation SHALL skip refused records.
-- The archive SHALL store each file blob once by its digest, SHALL keep requests, snapshot manifests and feedback events for good, and SHALL remove a blob only when no request pinned for a replay sample references it and it is older than the retention period, appending a removal record.
-- Every result SHALL name the records it was computed from.
-
-Covers: svc_vizzori.archive, svc_vizzori.archive.port -> svc_vizzori.archive.repo
-
-#### Scenario: A result names the record of its request
-- **Given** a review request that intake accepted and the archive port recorded
-- **When** the review completes
-- **Then** the result names the digest of that archived request
-
-### Requirement: The review engine is a function of its inputs
-Requirement-ID: ARCH-PURE-ENGINE
-
-What the engine returns depends on nothing it was not given.
-
-- The review engine SHALL compute a result only from the request it was handed, the snapshot files that request names, the effective rules and parameters, the model responses, and the findings already returned for the change before this revision with the last answer on each.
-- The review engine SHALL write nothing but its results — review results, audit results and follow-ups — and only through its ledger repository.
-- A replay job SHALL return its result to the caller, SHALL start no audit and SHALL write nothing.
-
-Covers: svc_vizzori.review, svc_vizzori.review.triage, svc_vizzori.review.anchor, svc_vizzori.review.port -> svc_vizzori.review.triage, svc_vizzori.review.port -> svc_vizzori.review.repo, svc_vizzori.review.anchor -> svc_vizzori.review.repo
-
-#### Scenario: The same inputs give the same result
-- **Given** one request, one configuration version, the recorded model responses and the findings returned for the change before its revision
-- **When** the review port starts a replay of it twice
-- **Then** both results are identical
-- **And** the anchor writes nothing through the ledger repository
-
-### Requirement: Code is read, never run
+### Requirement: Code is read from git, never checked out or run
 Requirement-ID: ARCH-NO-EXECUTION
 
 Running a repository's own tools is how hosted reviewers have been taken over; vizzori does not do it.
 
-- vizzori SHALL NOT execute code, build scripts, tests, linters or tool configuration from a request or a snapshot.
-- The review engine SHALL read snapshot files only through its archive client, as text.
+- vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
+- Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
+- The reviewer and the verifier SHALL have three tools: read a file, search, and list files. Each SHALL be bound to one repository and one commit before the model sees it.
+- A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
+- Fetching SHALL run no hook, filter or submodule of the repository.
 
-Covers: svc_vizzori.review.reviewers, svc_vizzori.review.auditor, svc_vizzori.review.reviewers -> svc_vizzori.review.archiveClient, svc_vizzori.review.verifier -> svc_vizzori.review.archiveClient, svc_vizzori.review.auditor -> svc_vizzori.review.archiveClient
+Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vizzori.code, svc_vizzori.think.tools -> svc_vizzori.code, svc_vizzori.think.finder -> svc_vizzori.think.tools, svc_vizzori.think.verifier -> svc_vizzori.think.tools
 
-#### Scenario: A linter configuration in a snapshot is not run
-- **Given** a snapshot that contains a linter configuration file which loads code from the repository
-- **When** the reviewers and the auditor read the snapshot through the archive client
-- **Then** no process runs that configuration file
+#### Scenario: A link out of the repository leads nowhere
+- **Given** a pull request that adds a symbolic link to `/etc/passwd`
+- **When** the reviewer reads that path
+- **Then** the tool returns the text of the link, and no file outside the repository is opened
 
-### Requirement: Audits run apart from reviews
-Requirement-ID: ARCH-ASYNC-AUDIT
+#### Scenario: A configuration that loads code is not run
+- **Given** a pull request that adds a linter configuration which runs a script
+- **When** the pull request is collected and reviewed
+- **Then** no process runs that script
 
-An audit can take long; a review result never waits for one.
-
-- Audits SHALL run as jobs separate from review jobs, whether the review port or triage starts them.
-- The auditor SHALL hand its area to the same reviewers and verification as a review, without a diff.
-- The auditor SHALL run one audit for all escalations of the same area within the coalescing window, finding an earlier one through the ledger repository.
-
-Covers: svc_vizzori.review.port -> svc_vizzori.review.auditor, svc_vizzori.review.triage -> svc_vizzori.review.auditor, svc_vizzori.review.auditor -> svc_vizzori.review.reviewers, svc_vizzori.review.auditor -> svc_vizzori.review.repo
-
-#### Scenario: Triage starts an audit without holding the review
-- **Given** a review whose triage reaches the audit threshold
-- **When** triage starts an area audit and the auditor hands the area to the reviewers
-- **Then** the review result is written before the audit finishes
-
-### Requirement: Model access is the only way out, and it leads only to sluice
+### Requirement: One way to a model, and it leads to sluice
 Requirement-ID: ARCH-SINGLE-EGRESS
 
-No component reaches a model except through its own context's model client and Model access, and
-Model access reaches models only through sluice, which holds the model provider keys.
+There is one place to look when somebody asks where the code under review was sent.
 
-- Beyond vizzori's own stores, only Model access's sluice client SHALL open network connections, and only to sluice's trusted edge.
-- Every other context SHALL reach a model only through its own model client and Model access's port.
-- Every model request SHALL carry its job id, its step, the provider family, model and connection profile that the effective parameters name for that step, the job's limits and whether it is a replay; Model access SHALL refuse a request that lacks any of them, SHALL fail fast on an unknown profile or a request format sluice does not pass through, and SHALL never fall back to a default silently.
-- A connection profile SHALL be defined only in Model access's deployment configuration, as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, which the sluice client resolves at call time.
-- The deployment configuration SHALL name, for each project and connection profile, the sluice team whose budget pays for those model requests, and the sluice client SHALL name that team in the `Sluice-Team` header; nothing in a request SHALL name another team.
-- vizzori SHALL hold no model provider key. The client certificate SHALL be held only by the sluice client, and SHALL NOT appear in a log, an error, a result or a string rendering.
+- Only the model client SHALL send a model request, for the reviewer, the verifier and the replay alike.
+- The model client SHALL take the address and the token from its environment, so the same code talks to a fake model in a test and to sluice in the service.
+- The service SHALL start only with the address of sluice, and SHALL refuse to start with a provider key in its environment.
+- A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
+- The model client SHALL NOT switch to another model or another address.
 
-Covers: svc_vizzori.gateway, svc_vizzori.gateway.port, svc_vizzori.gateway.router, svc_vizzori.gateway.sluiceClient, svc_vizzori.review.modelClient, svc_vizzori.outcomes.modelClient, svc_vizzori.tuning.modelClient, svc_vizzori.gateway.port -> svc_vizzori.gateway.router, svc_vizzori.gateway.router -> svc_vizzori.gateway.sluiceClient, svc_vizzori.gateway.sluiceClient -> svc_sluice, svc_vizzori.review.modelClient -> svc_vizzori.gateway.port, svc_vizzori.outcomes.modelClient -> svc_vizzori.gateway.port, svc_vizzori.tuning.modelClient -> svc_vizzori.gateway.port, svc_vizzori.review.triage -> svc_vizzori.review.modelClient, svc_vizzori.review.contextReader -> svc_vizzori.review.modelClient, svc_vizzori.review.reviewers -> svc_vizzori.review.modelClient, svc_vizzori.review.verifier -> svc_vizzori.review.modelClient, svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.modelClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.modelClient, svc_vizzori.tuning.critic -> svc_vizzori.tuning.modelClient
+Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_sluice, svc_vizzori.think.finder -> svc_vizzori.think.modelClient, svc_vizzori.think.verifier -> svc_vizzori.think.modelClient
 
-#### Scenario: A request without a connection profile is refused
-- **Given** a model request from the review engine's model client that names its step, provider family and model but no connection profile
-- **When** it reaches the model port
-- **Then** Model access refuses it with the error code for a missing profile
-- **And** nothing is sent to sluice
+#### Scenario: The service refuses a provider key
+- **Given** a deployment that puts a model provider key into the environment of the service
+- **When** the service starts
+- **Then** it stops with an error that names the variable, and does not print its value
 
-#### Scenario: An unsupported request format fails fast
-- **Given** a connection profile that names a request format sluice does not pass through
-- **When** the profile router resolves a request that names that profile
-- **Then** the request fails at once with the error code for an unsupported format
-- **And** no other profile is tried
+#### Scenario: Every request of a review goes to one address
+- **Given** a fake gateway that records what it receives
+- **When** one pull request is reviewed and its findings are verified
+- **Then** the fake gateway holds every model request of the run, each with the pass of that run
+- **And** no other address was contacted by Think
 
-#### Scenario: A model request reaches only sluice, and carries no provider key
-- **Given** a project and a connection profile for which the deployment configuration names the sluice team that pays
-- **When** the sluice client sends one of the project's model requests under that profile
-- **Then** the only connection vizzori opens is to sluice's trusted edge, with the edge's client certificate
-- **And** the request names that team in the `Sluice-Team` header and carries no model provider key
-
-### Requirement: Limits are enforced and every call recorded in Model access
-Requirement-ID: ARCH-LIMITS-AT-GATEWAY
-
-Spend and determinism are decided in one place.
-
-- The budget guard SHALL check the job's token, step, time and spend limits against the job's spend so far before a request leaves — for review, audit, replay and learning jobs alike.
-- Model access SHALL record every request, response, token count and cost in its call log, and every refusal sluice answered.
-- During a replay under the active configuration, Model access SHALL answer from the recorded response instead of calling sluice.
-
-Covers: svc_vizzori.gateway.budget, svc_vizzori.gateway.port -> svc_vizzori.gateway.budget, svc_vizzori.gateway.port -> svc_vizzori.gateway.repo, svc_vizzori.gateway.budget -> svc_vizzori.gateway.repo
-
-#### Scenario: A spent review sends nothing more to sluice
-- **Given** a review whose spend has reached its limit
-- **When** the model port receives another request for that review and the budget guard reads the spend so far
-- **Then** the request is refused before it leaves
-- **And** the call log records the refusal with the limit that caused it
-
-### Requirement: sluice's answers are retried within the job's limits, and only some of them
+### Requirement: Only what can pass is tried again
 Requirement-ID: ARCH-GATEWAY-RETRIES
 
-A transient failure does not fail a review, and a refusal does not burn its budget.
+A short failure does not lose a review, and a refusal does not burn its budget.
 
-- When sluice answers 429 `rate_limited`, the sluice client SHALL wait at least the `Retry-After` delay sluice sent before it tries again; on a server error, among them 502 `provider_error` and 503 `store_unavailable`, it SHALL retry with exponential backoff. Either way it SHALL stop at the configured number of attempts, and sooner when the job's limits are reached.
-- On any other answer, among them 422 `budget_exceeded`, 401 `key_invalid` and 400 `request_refused`, the sluice client SHALL fail at once with a typed error naming sluice's code and the cause. A budget sluice refused SHALL never be retried.
-- The call log SHALL record every attempt.
+- On 429 the model client SHALL wait at least as long as `Retry-After` says. On a server error or a broken connection it SHALL wait longer each time. It SHALL stop at the configured number of attempts, and sooner at a limit of the run.
+- On 402, a spent budget, and on 403, a closed pass, the model client SHALL stop at once. So it SHALL on any other refusal.
+- The run record SHALL hold every attempt.
 
-Covers: svc_vizzori.gateway.sluiceClient, svc_vizzori.gateway.sluiceClient -> svc_sluice
+Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_sluice
 
-#### Scenario: A rate limit is retried after the delay sluice asks for
-- **Given** sluice answers the first attempt with 429 `rate_limited` and a `Retry-After` of 2 seconds, and the second with a response
-- **When** the sluice client sends a request for a job that allows three attempts
-- **Then** the request succeeds on the second attempt, sent no sooner than 2 seconds after the first
-- **And** the call log records both attempts
+#### Scenario: A rate limit is waited out
+- **Given** a gateway that answers 429 with a `Retry-After` of 2 seconds, and then answers normally
+- **When** the model client sends a request
+- **Then** the second attempt is sent no sooner than 2 seconds after the first, and succeeds
 
-#### Scenario: A spent team budget is not retried
-- **Given** sluice answers a request with 422 `budget_exceeded`
-- **When** the sluice client sends it for a job that allows three attempts
-- **Then** the request fails at once with a typed error naming `budget_exceeded`
-- **And** sluice receives no second attempt
+#### Scenario: A spent budget is not tried again
+- **Given** a gateway that answers 402
+- **When** the model client sends a request
+- **Then** the gateway receives no second attempt
+- **And** the run ends with the reason that its budget is spent
 
-#### Scenario: A refused request is not retried
-- **Given** sluice refuses a request with 400 `request_refused`
-- **When** the sluice client sends it
-- **Then** the request fails at once with a typed error naming sluice's code and the cause
+### Requirement: The runner stops a run at its limits
+Requirement-ID: ARCH-RUN-LIMITS
 
-### Requirement: One pipeline, verification before the gate
+vizzori counts for itself and does not wait for sluice to refuse.
+
+- The runner SHALL count the turns, the time and the money of a run, and SHALL check them before every model request.
+- The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and a price table of the release.
+- The verifier SHALL spend from the same limits as the reviewer.
+- The Decider SHALL open each pass with the limit on money of its run, so that sluice stops a run the runner did not.
+
+Covers: svc_vizzori.think.runner, svc_vizzori.think.runner -> svc_vizzori.think.finder, svc_vizzori.think.runner -> svc_vizzori.think.verifier, svc_vizzori.decider -> svc_sluice
+
+#### Scenario: A run at its limit sends nothing more
+- **Given** a run whose spending has reached its limit
+- **When** the verifier asks for one more verdict
+- **Then** no model request is sent
+- **And** the run record names the limit
+
+### Requirement: One path for every finding
 Requirement-ID: ARCH-PIPELINE-ORDER
 
-Every candidate takes the same path, so no shortcut can skip verification.
+No shortcut can skip the check or the verification.
 
-- The review engine SHALL take every candidate through triage, context reading, proposal, verification, the gate and placement, in that order.
-- No candidate SHALL reach the gate without a verification result.
+- The runner SHALL take every finding through the finding check, the verifier and the selection, in that order.
+- The finding check and the selection SHALL be plain code that asks no model.
+- The verifier SHALL get the finding and the task of verifying, and SHALL NOT get the conversation of the reviewer.
+- A finding SHALL reach the selection only with a verdict.
 
-Covers: svc_vizzori.review.contextReader, svc_vizzori.review.verifier, svc_vizzori.review.triage -> svc_vizzori.review.contextReader, svc_vizzori.review.contextReader -> svc_vizzori.review.reviewers, svc_vizzori.review.reviewers -> svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.gate, svc_vizzori.review.gate -> svc_vizzori.review.anchor
+Covers: svc_vizzori.think.finder, svc_vizzori.think.check, svc_vizzori.think.verifier, svc_vizzori.think.selection, svc_vizzori.think.runner -> svc_vizzori.think.check, svc_vizzori.think.runner -> svc_vizzori.think.verifier, svc_vizzori.think.runner -> svc_vizzori.think.selection
 
-#### Scenario: An unverified candidate never reaches the result
-- **Given** a candidate whose verification request failed
-- **When** triage hands over the request, the context reader the change with its expectations, the reviewers the candidates and the verifier the confirmed findings
-- **Then** the candidate never reaches the gate
-- **And** the result counts it as dropped unverified
+#### Scenario: The verifier does not see the reasoning
+- **Given** a reviewer that explained at length why a line is wrong
+- **When** the runner hands the finding to the verifier
+- **Then** the recorded request of the verifier holds the finding, and none of that explanation outside it
 
-### Requirement: A finding keeps one identity across revisions
+#### Scenario: A finding whose verification failed is not selected
+- **Given** two findings, and a model that answers for the first and fails for the second
+- **When** the run ends
+- **Then** only the first can be shown
+- **And** the run record names the second as not verified
+
+### Requirement: A finding keeps its identity when lines move
 Requirement-ID: ARCH-FINDING-IDENTITY
 
-Never repeating a finding depends on knowing that two findings are the same one.
+Not repeating a finding depends on knowing that two findings are the same one.
 
-- vizzori SHALL give every finding an identity derived from its file, the normalized code it concerns, its category and its claim, so that the identity survives line shifts caused by unrelated edits.
-- The finding ledger SHALL be the only record the gate consults, through the ledger repository, to decide whether a finding was already returned for the change before this revision.
+- The identity of a finding SHALL be computed from its file, its kind and the text of its lines without their spacing. The wording of the finding and the name of the reviewer SHALL NOT be part of it.
+- The record in the message SHALL hold the identity of every finding shown in the pull request, with the commit it was first shown for.
+- The record SHALL be the only source from which vizzori knows what it already showed.
 
-Covers: svc_vizzori.review.gate, svc_vizzori.review.gate -> svc_vizzori.review.repo
+Covers: svc_vizzori.think.selection, svc_vizzori.publish
 
-#### Scenario: A shifted line does not create a duplicate
-- **Given** a finding returned for line 40 of a file
-- **When** a later revision inserts ten lines above it and leaves the code it concerns unchanged
-- **Then** the gate finds the finding's identity in the ledger as already returned
-- **And** the result does not contain it again
+#### Scenario: Lines added above do not make a new finding
+- **Given** a finding shown for line 40 of a file
+- **When** a later push adds ten lines above it, and the review reports the same defect in other words at line 50
+- **Then** both have the same identity
+- **And** the message does not show it as new
 
-### Requirement: The rule registry alone reads and changes configuration
-Requirement-ID: ARCH-RULE-RESOLUTION
+### Requirement: Settings are read at the base commit
+Requirement-ID: ARCH-SETTINGS-AT-BASE
 
-Which rule applied to which file, and every switch of a rule or a configuration, has one owner.
+Collect answers for where every setting came from.
 
-- The rule registry SHALL be the only context that reads or changes rules and configuration, and its layer resolver SHALL apply the layers in one fixed order.
-- Rule states and configuration versions SHALL change only through the registry's rule lifecycle: Tuning proposes, the registry switches.
-- Every result SHALL record the configuration version and the rule pack versions it was computed under.
-- The rule lifecycle SHALL refuse, and the layer resolver SHALL drop, any learned rule that would add a check, apply to a protected category, or apply outside the project it was learned in.
-- A rule candidate SHALL be registered in the registry before its replay, and the resolver SHALL answer a replay with the active rules plus that candidate.
-- Outcomes and Tuning SHALL read the parameters and explicit rules they need only through their rules clients.
+- Collect SHALL read the settings file at the base commit of the pull request, and SHALL first check by git ancestry, never by the name of a branch, that this commit is on the default branch.
+- Collect SHALL merge the settings in one order: the definition of the release, the settings file, the ceilings of the release.
+- The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
 
-Covers: svc_vizzori.rules, svc_vizzori.rules.resolver, svc_vizzori.rules.lifecycle, svc_vizzori.rules.port -> svc_vizzori.rules.resolver, svc_vizzori.rules.port -> svc_vizzori.rules.lifecycle, svc_vizzori.rules.resolver -> svc_vizzori.rules.repo, svc_vizzori.rules.lifecycle -> svc_vizzori.rules.repo, svc_vizzori.review.triage -> svc_vizzori.review.rulesClient, svc_vizzori.review.reviewers -> svc_vizzori.review.rulesClient, svc_vizzori.review.gate -> svc_vizzori.review.rulesClient, svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.rulesClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.rulesClient, svc_vizzori.tuning.critic -> svc_vizzori.tuning.rulesClient
+Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 
-#### Scenario: A result records the versions it used
-- **Given** a project that extends rule pack `base` version 2 under configuration version 5
-- **When** triage, the reviewers and the gate ask the rules client for the effective rules of a file
-- **Then** the result records configuration version 5 and pack `base` version 2
+#### Scenario: A base that is not on the default branch
+- **Given** a pull request whose base commit is not in the history of the default branch
+- **When** Collect prepares it
+- **Then** no settings are read from that commit
+- **And** the message says that the review did not happen, and why
 
-#### Scenario: A learned rule that would silence security is refused
-- **Given** a candidate that would withhold findings in the security category
-- **When** the rule critic registers it through the rules client
-- **Then** the rule lifecycle refuses it with the error code for a protected category
-
-### Requirement: Projects never mix
+### Requirement: Reviews never mix
 Requirement-ID: ARCH-PROJECT-ISOLATION
 
-One project's code and conventions never shape another project's review.
+Many reviews run in one process, and none sees another's code.
 
-- vizzori SHALL NOT combine records of two projects in one model request, one rule or one statistic.
-- Published rule packs SHALL be the only data that projects share.
-- Every record SHALL carry its organization and its project.
-- The rule miner SHALL compare a finding only with findings of the same project, and Model access SHALL reuse a recorded response only for a request of the same project.
+- Each run SHALL have its own conversation, its own tools bound to its repository and commit, its own limits, its own timer and its own pass.
+- A model request SHALL hold text of one pull request only.
+- Cancelling or failing one run SHALL NOT change another.
 
-Covers: vizzori, svc_vizzori.tuning.miner, svc_vizzori.tuning.store, svc_vizzori.outcomes.store, svc_vizzori.gateway.store
+Covers: svc_vizzori.think, svc_vizzori.think.runner, svc_vizzori.decider -> svc_vizzori.think.runner
 
-#### Scenario: A rule learned in one project stays there
-- **Given** a rule learned in project B that withholds requests for value objects
-- **When** vizzori reviews a change in project A, which declares value objects
-- **Then** the rule is not applied
+#### Scenario: Five reviews at once
+- **Given** five pull requests of five repositories, each with a word in its code that no other has
+- **When** the service reviews them at the same time
+- **Then** no model request and no message holds the word of another pull request
 
-### Requirement: Outcomes come from facts; reply classes are recorded as derived
-Requirement-ID: ARCH-OUTCOMES-FROM-FACTS
+### Requirement: Publish trusts nothing it is given
+Requirement-ID: ARCH-PUBLISH-CHECKS
 
-What vizzori learns from is what people did, which a model cannot invent.
+The part that can write is the last one to check.
 
-- The outcome recorder SHALL derive touched and unanswered from revisions and closures, confirmed addressed from the review engine's findings for the final revision, and dismissed from the replies and thread states of maintainers and members.
-- A reply's class SHALL be recorded as derived by the reply classifier, together with the reply text, so that it can be derived again.
+- Publish SHALL check every finding again: the kind is one the reviewer may report, the lines are in the diff, the failure is named, and the verdict is confirmed.
+- Publish SHALL pass every text a model wrote through one sanitizer, which removes what the code host would carry out or pass on, and what looks like a key.
+- Publish SHALL build labels, numbers and links from the run record and the settings, never from a model's text.
+- Publish SHALL call no function of the code host that approves, requests changes or merges.
 
-Covers: svc_vizzori.outcomes, svc_vizzori.outcomes.port, svc_vizzori.outcomes.recorder, svc_vizzori.outcomes.classifier, svc_vizzori.outcomes.port -> svc_vizzori.outcomes.recorder, svc_vizzori.outcomes.port -> svc_vizzori.outcomes.repo, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.classifier, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.archiveClient, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.reviewClient, svc_vizzori.outcomes.recorder -> svc_vizzori.outcomes.repo
+Covers: svc_vizzori.publish, svc_vizzori.publish -> codeHost, svc_vizzori.decider -> svc_vizzori.publish
 
-#### Scenario: An outcome carries its evidence
-- **Given** a finding whose lines changed in revision D
-- **When** the outcomes port hands over the closure, and the outcome recorder reads the later revisions through its archive client and the findings of the final revision through its review client
-- **Then** the outcome store holds the outcome confirmed addressed, with revision D and the final review as its evidence
+#### Scenario: A forged result is not published
+- **Given** a result in which one finding has no verdict and another points outside the diff
+- **When** Publish receives it
+- **Then** neither finding is in the message
 
-### Requirement: The fix check is part of the review job
-Requirement-ID: ARCH-FIX-CHECK
+### Requirement: A trigger carries no right
+Requirement-ID: ARCH-ROUND
 
-The check runs where verification already runs, so it needs no new way into the engine.
+What starts a review decides nothing about it.
 
-- For each review of a later revision the verifier SHALL read the open findings of the change and their last answers from the ledger repository, whether or not the reviewers hand over a candidate, and SHALL hand its answers to the gate beside the confirmed findings.
-- The ledger SHALL keep with each finding and each answer a digest of the normalized code it was based on, so that the verifier sees which code changed from the request's own snapshot, without reading an earlier one.
-- The answers SHALL be written with the review result, by the anchor, and by nothing else; a replay writes none.
-- The fix check SHALL count against the limits of its review job, and SHALL NOT count as the one re-verification the review port accepts for a finding (ARCH-REVERIFY-ONCE).
+- The Decider SHALL start reviews from its own round, and SHALL take from any trigger only which pull request to look at. Everything else SHALL be read again from the code host.
+- Several triggers for one commit SHALL start one review.
+- The queue SHALL live in memory. After a restart the next round SHALL find every pull request without a result from the records in the messages.
+- The Decider SHALL close the pass of a run when the run ends, is cancelled or fails.
 
-Covers: svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.repo, svc_vizzori.review.verifier -> svc_vizzori.review.gate, svc_vizzori.review.anchor -> svc_vizzori.review.repo
+Covers: svc_vizzori.decider, svc_vizzori.decider -> svc_vizzori.collect, svc_vizzori.decider -> svc_sluice
 
-#### Scenario: A revision with no new candidate still gets its answers
-- **Given** a change with one open finding, and a later revision that changes its code and gives the reviewers nothing to propose
-- **When** the verifier reads the open findings through the ledger repository and hands its answer to the gate
-- **Then** the anchor writes a result with no finding and one answer
-- **And** the review port still accepts one re-verification of that finding after a dispute
+#### Scenario: Two rounds find the same commit
+- **Given** a review of commit C that is still running
+- **When** the next round finds that commit C has no result yet
+- **Then** no second review of C starts
 
-### Requirement: A dispute reaches the verifier once
-Requirement-ID: ARCH-REVERIFY-ONCE
+#### Scenario: A cancelled run leaves no open pass
+- **Given** a run whose pull request gets a newer push
+- **When** the Decider cancels it
+- **Then** the gateway is told to close the pass of that run
 
-A reply with an argument gets one more verification, through the review port, and no debate.
+### Requirement: Every run leaves a record
+Requirement-ID: ARCH-RUN-RECORD
 
-- The reply classifier SHALL ask the review engine, through its review client, to verify a finding disputed with an argument.
-- The review port SHALL accept one re-verification per finding and refuse every further one, whoever asks.
-- The verifier SHALL write the outcome of that verification through the ledger repository as a follow-up on the finding, and nothing else for it.
+What a message says about a review can be checked later.
 
-Covers: svc_vizzori.outcomes.classifier -> svc_vizzori.outcomes.reviewClient, svc_vizzori.review.port -> svc_vizzori.review.verifier, svc_vizzori.review.verifier -> svc_vizzori.review.repo
+- The runner SHALL write one record per run: the repository and commits, the settings with their sources, the model, the hash of the task text, the files read, every proposed finding with its confidence and verdict or the reason it was dropped, the tokens, the price and the time.
+- The record SHALL be stored before the result is handed on.
+- The record SHALL NOT hold a key or a pass.
 
-#### Scenario: A second dispute of the same finding is not verified again
-- **Given** a finding the verifier already checked once more after a maintainer's dispute
-- **When** the reply classifier asks the review port, through its review client, to verify it again after a second dispute
-- **Then** the review port refuses the re-verification
-- **And** the finding keeps its first follow-up as its only one
+Covers: svc_vizzori.runs, svc_vizzori.think.runner -> svc_vizzori.runs
 
-### Requirement: No rule takes effect without a critic and a replay
-Requirement-ID: ARCH-LEARNING-PIPELINE
+#### Scenario: A record that cannot be stored
+- **Given** a disk with no room left
+- **When** a run ends with one confirmed finding
+- **Then** the message says that the review did not happen, because its record could not be stored
 
-Every learned rule takes the same path from evidence to effect.
+### Requirement: The command and the service run the same review
+Requirement-ID: ARCH-SAME-REVIEW
 
-- Tuning SHALL take every rule candidate from the rule miner through the rule critic to the replayer, in that order.
-- No rule SHALL reach shadow mode without a critic verdict and a replay result.
-- The scheduler SHALL start rule mining, the shadow-mode tally, rule revisits and depth calibration; nothing else starts them.
-- On each sweep the promoter SHALL collect reported missed defects from Outcomes and ask the registry to send every rule they match back to shadow mode; Outcomes never calls Tuning.
+What was measured on old pull requests is what reviews new ones.
 
-Covers: svc_vizzori.tuning, svc_vizzori.tuning.scheduler, svc_vizzori.tuning.miner, svc_vizzori.tuning.critic, svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.miner, svc_vizzori.tuning.scheduler -> svc_vizzori.tuning.promoter, svc_vizzori.tuning.miner -> svc_vizzori.tuning.outcomesClient, svc_vizzori.tuning.miner -> svc_vizzori.tuning.repo, svc_vizzori.tuning.miner -> svc_vizzori.tuning.critic, svc_vizzori.tuning.critic -> svc_vizzori.tuning.replayer
+- The command, the replay and the service SHALL start the same runner with the same reviewer definitions of one release.
+- The command SHALL need no server, no database and no code host to review a local branch.
+- Given a pull request, the command SHALL take its input from Collect and SHALL write only through Publish.
 
-#### Scenario: A candidate the critic rejects is never replayed
-- **Given** a candidate the rule miner formed from dismissals it read through its outcomes client
-- **When** the rule critic rejects it as broader than its evidence
-- **Then** the replayer is never asked to replay it
+Covers: svc_vizzori.cli, maintainer -> svc_vizzori.cli, svc_vizzori.cli -> svc_vizzori.think.runner, svc_vizzori.cli -> svc_vizzori.collect, svc_vizzori.cli -> svc_vizzori.publish
 
-### Requirement: Replays never reach a change, and the registry makes every switch
-Requirement-ID: ARCH-REPLAY-ISOLATION
-
-vizzori experiments on its history, and every switch it makes can be traced and undone.
-
-- Replays SHALL run on archived requests through the review port, and their results SHALL never appear in a change's state or start an audit.
-- The replayer SHALL pin its sample in the archive for as long as the sample is in use, and unpin it after.
-- The promoter SHALL only ask the rule registry, through its rules client, for a rule state or configuration switch that names the replay result it rests on; the registry records and makes the switch.
-- The promoter SHALL ask for no activation until the shadow-mode tally, read from the review engine through its review client, covers the configured number of reviews.
-
-Covers: svc_vizzori.tuning.replayer, svc_vizzori.tuning.promoter, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.archiveClient, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.repo, svc_vizzori.tuning.replayer -> svc_vizzori.tuning.promoter, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.rulesClient, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.repo, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.reviewClient, svc_vizzori.tuning.promoter -> svc_vizzori.tuning.outcomesClient
-
-#### Scenario: A replay shows up nowhere but in its own result
-- **Given** the replayer reads 200 archived requests through its archive client and asks for replays under a candidate configuration through its review client
-- **When** it hands the replay results to the promoter
-- **Then** no change's state shows a finding from the replay
-- **And** the promoter's switch request names the replay result it rests on
+#### Scenario: The same change, by hand and by itself
+- **Given** a fake model with fixed answers, and one pull request
+- **When** the command reviews it, and then the service does
+- **Then** both runs send the same model requests and record the same findings

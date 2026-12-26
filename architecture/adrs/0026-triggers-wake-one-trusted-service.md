@@ -1,6 +1,6 @@
 # 26. Triggers wake one trusted service; only a heavy harness gets a machine of its own
 
-Status: accepted on 2026-12-22 for the owner's requirement (CI and schedules only trigger; light agents take requests in parallel where they are deployed; a heavy harness runs on a machine of its own). Amends [0024](0024-review-is-a-set-of-configurable-reviewers.md) (where review runs, its rules 1 to 3) and [0002](0002-sluice-is-its-own-product.md) (where review's model key lives); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (the model key leaves the service: every model call goes through sluice). The rules that follow from it and the defaults are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (CI and schedules only trigger; light agents take requests in parallel where they are deployed; a heavy harness runs on a machine of its own). Amends [0024](0024-review-is-a-set-of-configurable-reviewers.md) (where review runs, its rules 1 to 3) and [0002](0002-sluice-is-its-own-product.md) (where review's model key lives); amended by [0029](0029-every-model-call-goes-through-sluice.md) on 2026-12-22 (the model key leaves the service: every model call goes through sluice); its defaults amended on 2026-12-27, when the owner accepted the [plan for building the review](../../research/review-plan.md) (the first trigger is a frequent sweep; the replay comes before the service). The rules that follow from it and the defaults are proposals the owner can change
 Date: 2026-12-22
 
 ## Context
@@ -101,13 +101,16 @@ or cloud.
   the heavy machine, as before. Since [0029](0029-every-model-call-goes-through-sluice.md) the
   Postgres in which sluice counts money comes at stage 1; review's own records still lie in the PR
   and in run files.
-- `bugs` becomes a light agent: our own harness with read-only tools, on `strong`. Before 1a goes
-  live it is replayed on the trial's PRs with the bar of
+- `bugs` becomes a light agent: our own harness with read-only tools, on `strong`. Before the
+  service is built it is replayed on the trial's PRs with the bar of
   [0024](0024-review-is-a-set-of-configurable-reviewers.md): at least 6 of the 7 known bugs, and at
   least a third of its findings worth fixing. If it misses the bar, `bugs` runs Claude Code as a
   heavy agent, and the machine comes forward into stage 1.
-- Code host events are the main trigger where the host can send them. A CI file is the fallback,
-  and the hourly sweep catches what both missed.
+- The first trigger is the sweep itself, every couple of minutes. It needs no address open to the
+  internet, works the same on every code host, and finds what a restart lost. Code host events come
+  later, if a couple of minutes is too long; the sweep then catches what they missed. Changed on
+  2026-12-27; before that events were the main trigger, with a CI file as the fallback and an hourly
+  sweep.
 
 ## Consequences
 
@@ -125,8 +128,8 @@ or cloud.
   host connections, and check and publish; sluice; the machine for heavy agents. sluice and the
   machine serve only heavy agents, so they can be built in parallel once the run contract is fixed
   ([team roadmap](../../research/team-roadmap.md)).
-- FEAT-1 is rewritten for the service, not for CI jobs. This record does not edit it. Until then,
-  [reviewers](../../research/reviewers.md), section 7, the stage-1 parts of
+- FEAT-1 is rewritten for the service, not for CI jobs; on 2026-12-27 it was, together with
+  [reviewers](../../research/reviewers.md), section 7. The stage-1 parts of
   [services we need](../../research/services-we-need.md) and
   [start with review](../../research/start-with-review.md), and
   [0002](0002-sluice-is-its-own-product.md) still describe the three CI jobs. Where they differ

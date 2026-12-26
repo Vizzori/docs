@@ -6,722 +6,378 @@ owner: ybotok
 
 ## Purpose
 
-vizzori's review service is a review core that runs as a daemon; in this document, vizzori means that
-service. Something else — an integrator such as plow, a CI job, a bot or a platform app — gathers
-the code of a change and whatever requirements describe it, sends vizzori one complete review package,
-and shows the result where the team works. vizzori knows no code host, tracker or knowledge base,
-follows no link and publishes nothing; vizzori's spec-source adapters, which read requirements, run
-in the integrator's process as a library, and come in a later vizzori feature. vizzori reaches models
-only through sluice, the family's model gateway, and holds no model provider key.
+vizzori reviews pull requests. It looks for defects a change introduces, checks each one a second
+time, and writes one short message in the pull request. People read it and decide; vizzori never
+approves, blocks or merges.
 
-From each package vizzori returns only findings it has verified: every one names the changed lines, a
-concrete way the code fails and the evidence it checked. It reviews by the rules a project
-registered — layered from organization packs down to path scopes — and checks a convention only
-where the project declared one. It decides how deep to look and says how confident it is.
+The basic review has one reviewer, `bugs`. A person can run it by hand, on a branch or on one pull
+request, and a service runs it by itself on every open pull request. It is the same review both
+ways, so its quality is measured on old pull requests with known bugs before anyone relies on it.
 
-vizzori also measures itself and learns. It derives what happened to each finding from later
-revisions and from the feedback the integrator sends, turns repeated, similar dismissals into rules
-that only ever quiet it down, and adopts any change to how it reviews only after replaying the
-change on stored requests.
+A repository changes the review in one settings file, which vizzori reads from the main branch and
+never from the pull request under review. When a review did not happen, the message says so.
 
 ## ADDED Requirements
 
-### Requirement: A review works from what the request contains
-Requirement-ID: CONTRACT-REVIEW-REQUEST
-Operations: submitReview, putSnapshot, uploadBlob
+### Requirement: The review is a command a person can run
+Requirement-ID: REVIEW-COMMAND
 
-Everything vizzori reviews arrives in the request; nothing is fetched.
+A developer gets a review of a branch before anyone else sees it, with no server and no code host.
 
-- vizzori SHALL accept a review request that carries the project, the change identifier and its revision, the base revision, the unified diff and the changed files, and optionally a snapshot named by the digest of its manifest and a list of context items.
-- vizzori SHALL accept a snapshot as a manifest of file paths and content digests, answer with the files it does not yet hold, and store each file once by its digest, however many snapshots share it.
-- vizzori SHALL refuse a request that does not satisfy the published contract, with a stable error code naming the rule it broke.
-- vizzori SHALL NOT fetch anything a request does not contain, and SHALL follow no link, URL or reference found in one.
+- `vizzori review` SHALL review the difference between a base and a head commit of a local repository and print the findings, and SHALL write nothing to a code host.
+- Given a pull request instead of a branch, the same command SHALL review it and write the message (REVIEW-MESSAGE).
+- The command SHALL print how many of the changed files were read, the model, the price and the time.
+- The command SHALL exit with an error when the review did not happen, and without one when it did, whether or not it found anything.
 
-#### Scenario: A link in the context is not followed
-- **Given** a request whose only context item says the details are on a page at a URL
-- **When** vizzori reviews the change
-- **Then** vizzori makes no request to that URL
-- **And** the result notes that the referenced page was not included
+#### Scenario: A branch with a planted bug
+- **Given** a local branch that adds a division by a value that can be zero
+- **When** a developer runs `vizzori review --base main --head my-branch`
+- **Then** the command prints a finding on the line with the division
+- **And** it exits without an error
 
-#### Scenario: A request without a diff is refused
-- **Given** a review request that names a change and a revision but carries no diff
-- **When** the integrator submits it
-- **Then** vizzori refuses it with the error code for a missing diff
+#### Scenario: The model does not answer
+- **Given** a local branch and a model address that does not answer
+- **When** a developer runs the review of that branch
+- **Then** the command prints that the review did not happen, and why
+- **And** it exits with an error
 
-### Requirement: Results are fetched, never published
-Requirement-ID: CONTRACT-REVIEW-RESULT
-Operations: getReview
+### Requirement: The reviewer is measured on old pull requests
+Requirement-ID: REVIEW-REPLAY
 
-vizzori answers; the integrator decides what to show and where.
+Nobody has to believe that the reviewer finds bugs; it is measured on bugs that are already known.
 
-- For every accepted review request vizzori SHALL make a result available that states its status, the findings, what became of the findings of earlier revisions (REVIEW-FIX-CHECK), the depth decision with its confidence, the expectations read from the context, and the cost.
-- vizzori SHALL let the integrator wait up to 60 seconds for a result in one fetch, and SHALL open no connection to an integrator.
-- vizzori SHALL NOT publish anything to a code host, a tracker or a chat.
+- `vizzori review replay` SHALL run the reviewer on a set of old pull requests with known bugs, the configured number of times each, and write nothing to a code host.
+- A known bug SHALL count as found only when at least two runs of three found it, or the same share of another number of runs.
+- The replay SHALL match findings to known bugs by place first and then by meaning, with a separate model request, and SHALL list the doubtful matches for a person instead of deciding them.
+- The replay SHALL report the known bugs found and missed, the share of findings marked worth fixing, the findings nobody has marked yet, and the price of a run.
+- A finding that repeats one a person already marked SHALL take that mark.
+- The set SHALL be read from a folder named when the replay starts. vizzori SHALL ship no part of a set that comes from private code.
 
-#### Scenario: The integrator fetches a completed result
-- **Given** a review that completed with two findings
-- **When** the integrator fetches the result
-- **Then** the result holds both findings with their locations
-- **And** vizzori has opened no connection except to sluice
+#### Scenario: A bug found once in three runs is not found
+- **Given** a set with one pull request whose bug is known
+- **When** the replay runs it three times and only the second run reports that bug
+- **Then** the replay counts the bug as missed
 
-### Requirement: Context is any text with a source
-Requirement-ID: CONTRACT-CONTEXT
-Operations: submitReview
+#### Scenario: A doubtful match goes to a person
+- **Given** a finding ten lines away from a known bug, whose text describes a similar failure
+- **When** the replay cannot tell whether they are the same
+- **Then** the report lists the pair as doubtful
+- **And** the bug counts as neither found nor missed until a person answers
 
-vizzori does not know how a team writes requirements, so it asks for the least it can work with.
+### Requirement: Every open pull request is reviewed by itself
+Requirement-ID: REVIEW-ROUND
 
-- vizzori SHALL accept context items of which only the text and the source system are required; a title, a kind, a trust level, links and named facets are optional.
-- vizzori SHALL ignore facets it does not recognize, and SHALL treat an item without a trust level as untrusted.
-- vizzori SHALL review a change that comes with no context at all.
+Nobody has to ask for a review, and a restart loses none.
 
-#### Scenario: A tracker ticket is the only context
-- **Given** a request whose only context item is the text of a tracker ticket and its source
-- **When** vizzori reviews the change
-- **Then** the review completes
-- **And** the result lists the expectations vizzori read from the ticket
+- At the configured interval, a couple of minutes by default, the service SHALL look for open pull requests that have no result for their last commit, and SHALL start a review of each.
+- A new push SHALL cancel the review of the commit before it.
+- Reviews SHALL run at the same time without waiting for each other, up to the configured number, and each repository SHALL have a limit on how many it gets in an hour.
+- A pull request from a fork SHALL NOT be reviewed by the service. Its message says so, and a maintainer can start its review by hand.
+- When a review did not happen for a reason that can pass, the service SHALL try again on a later round.
 
-### Requirement: Feedback arrives as events
-Requirement-ID: CONTRACT-FEEDBACK
-Operations: postFeedback
+#### Scenario: A restart in the middle of work
+- **Given** two open pull requests, one under review and one waiting for its turn
+- **When** the service is killed and started again
+- **Then** both pull requests get a result for their last commit
 
-What happened after a review reaches vizzori only through the integrator.
+#### Scenario: A new push replaces the review under way
+- **Given** a review of commit C that has not finished
+- **When** commit D is pushed to the same pull request
+- **Then** the review of C stops
+- **And** the message shows the result for D
 
-- vizzori SHALL accept these feedback events: whether a finding was shown, a reply to a finding with its text and its author's role, a thread resolved or reopened, the closure of a change, a reported missed defect, and the location of a human review comment.
-- vizzori SHALL take each author's role — maintainer, member, outside contributor or bot — as the integrator states it.
-- vizzori SHALL refuse an event about a finding it never returned for that project.
+#### Scenario: The gateway is off for a while
+- **Given** sluice does not answer
+- **When** a pull request is opened
+- **Then** its message says that the review has not happened yet
+- **And** the review happens after sluice answers again
 
-#### Scenario: An event about an unknown finding is refused
-- **Given** a finding identifier that vizzori never returned for the project
-- **When** the integrator sends a reply event for it
-- **Then** vizzori refuses the event with the error code for an unknown finding
+### Requirement: One message in the pull request
+Requirement-ID: REVIEW-MESSAGE
 
-### Requirement: Every refusal has the status the contract names
-Requirement-ID: CONTRACT-REFUSALS
-Operations: uploadBlob, putSnapshot, submitReview, getReview, getChange, postFeedback, submitAudit, getAudit, putRulePack, putProjectConfig, listRules, decideRule, listConfigurations, activateConfiguration, getReport
+A pull request gets one place to look at, however many times it is pushed to.
 
-An integrator or a maintainer tells every refusal apart by its status, and a refused call changes
-nothing.
+- vizzori SHALL write one message in a pull request and SHALL update that same message after every later push.
+- The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
+- Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
+- The labels and numbers of the message SHALL come from the record of the run, never from text a model wrote.
+- When someone else edited or deleted the record in the message, the message SHALL say that the review did not happen, and the next round SHALL review the pull request again.
 
-- vizzori SHALL answer 401 to a call with no key, with a key it does not know, with a key of a role the operation does not take, or with another project's key on a project's path.
-- vizzori SHALL answer 400 to a message the published contract does not accept, and its error SHALL name the rule the message broke.
-- vizzori SHALL answer 404 when a call names a review, an audit, a change, a rule or a configuration version that does not exist for the calling project.
-- vizzori SHALL answer 409 when a call conflicts with what vizzori holds: a snapshot whose files are not all uploaded, a rule pack version already published with other content, or a decision on a rule that is not waiting for one.
-- A refused call SHALL change no review, rule, configuration or outcome.
+#### Scenario: Two pushes, one message
+- **Given** a pull request in which vizzori wrote its message for commit C
+- **When** commit D is pushed and reviewed
+- **Then** the pull request still holds one message from vizzori, and it names commit D
 
-#### Scenario: A refused call has its status and changes nothing
-- **Given** <case>
-- **When** the caller sends <operation>
-- **Then** vizzori answers <status>
-- **And** no review, rule, configuration or outcome changes
+#### Scenario: An edited record is not trusted
+- **Given** a message whose record someone changed to say that the last commit was reviewed
+- **When** the next round reads the message
+- **Then** vizzori does not take that commit for reviewed
+- **And** the pull request is reviewed again
 
-| case | operation | status |
-|---|---|---|
-| a call with no key | submitReview | 401 |
-| the project's integration key where a maintainer key is needed | putProjectConfig | 401 |
-| a project key where an organization key is needed | putRulePack | 401 |
-| project B's integration key on project A's path | getChange | 401 |
-| a review request that names no change | submitReview | 400 |
-| a file whose content does not hash to its digest | uploadBlob | 400 |
-| a feedback event about a finding vizzori never returned for the project | postFeedback | 400 |
-| a rule decision that is neither accept nor reject | decideRule | 400 |
-| a report window of zero days | getReport | 400 |
-| a rule status filter the contract does not list | listRules | 400 |
-| a review of another project, fetched with project B's key | getReview | 404 |
-| an audit that does not exist for the project | getAudit | 404 |
-| a change vizzori never reviewed for the project | getChange | 404 |
-| a rule that does not exist for the project | decideRule | 404 |
-| a configuration version the project never registered | activateConfiguration | 404 |
-| a snapshot manifest that names a file not yet uploaded | putSnapshot | 409 |
-| a rule pack version already published with other content | putRulePack | 409 |
-| a decision on a rule that is not waiting for one | decideRule | 409 |
+### Requirement: A pull request that touches its own check is marked
+Requirement-ID: REVIEW-CHECK-CHANGED
 
-### Requirement: Rules come in layers, and the nearest wins
-Requirement-ID: RULES-LAYERS
-Operations: putRulePack, putProjectConfig
+A person looks twice at a change to the things that would have caught a mistake.
 
-Different projects write code differently; one set of rules cannot serve them all.
+- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`.
+- The mark SHALL name the files it is about.
+- The mark SHALL NOT change what is reviewed or which findings are shown.
 
-- vizzori SHALL compute the effective rules for each file from five layers, from the most general: built-in core rules, organization rule packs, the project configuration, the project's path scopes, and learned rules.
-- Where two layers set the same thing, vizzori SHALL apply the nearer one, and an explicit setting SHALL outrank a learned rule.
-- vizzori SHALL keep every published rule pack version immutable, and a project SHALL name the versions it extends.
+#### Scenario: A pull request that turns the review off
+- **Given** a pull request that sets `bugs` to off in the settings file
+- **When** vizzori reviews it
+- **Then** the review runs with the settings of the main branch
+- **And** the message is marked "changed the check" and names the settings file
 
-#### Scenario: A path scope overrides the project
-- **Given** a project configuration with `domain-modeling: value-objects`
-- **And** a path scope for `src/api/dto/**` with `domain-modeling: thin-dto`
-- **When** a change adds a data transfer object (DTO) with primitive fields under `src/api/dto/`
-- **Then** no finding asks for value objects in that file
+### Requirement: A repository configures its reviewer in one file
+Requirement-ID: RULES-REVIEWERS
 
-### Requirement: A convention is checked only where it is declared
-Requirement-ID: RULES-CONVENTIONS
+A team tunes the review without touching vizzori, and cannot tune it past a safe limit.
 
-A convention is a team's choice, not a best practice to enforce on everyone.
+- vizzori SHALL ship each reviewer as one definition: its task text, the kinds of finding it may report, its model, the paths it covers, its limits, and whether it is on.
+- A repository SHALL be able to change, in `.vizzori/review.yaml`, whether a reviewer is on, its model, its paths, its limits and how many findings it shows, each with a documented default. The task text and the kinds of finding SHALL come only from the definition.
+- Paths in the settings file SHALL only narrow what the definition covers. A limit above vizzori's ceiling SHALL count as the ceiling.
+- A settings file vizzori cannot read, or one with a field it does not know, SHALL stop the review, and the message SHALL name the line. vizzori SHALL NOT ignore a setting silently.
+- A definition SHALL have a place for the skills of the reviewer (`skills`) and for the stronger agents it may hand work to (`ladder`). While neither works, a value in one of them SHALL be refused like an unknown field.
+- `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.
+- When a reviewer is off, the message SHALL say so.
 
-- vizzori SHALL treat a convention — such as how domain data is modelled — as a choice between named options, each with its own rules.
-- vizzori SHALL return no finding about a convention in a file for which no option of that convention is declared.
+#### Scenario: A limit above the ceiling
+- **Given** a ceiling of 10 dollars for one run and a settings file that asks for 50
+- **When** a maintainer runs `vizzori review config --explain`
+- **Then** it shows 10 dollars, and says that the ceiling replaced the value of the file
 
-#### Scenario: No declaration, no comment
-- **Given** a project that declares no option for `domain-modeling`
-- **When** a change passes domain data around in thin DTOs
-- **Then** no finding about domain modelling is returned
+#### Scenario: A mistyped setting is not ignored
+- **Given** a settings file on the main branch with the field `maxFinding` in place of `maxFindings`
+- **When** vizzori reviews a pull request
+- **Then** the message says that the review did not happen, and names that line of the settings file
 
 ### Requirement: A change cannot rewrite the rules it is reviewed by
 Requirement-ID: RULES-REGISTERED-ONLY
-Operations: putProjectConfig
 
-The rules a review applies are the ones a maintainer registered, whatever the change contains.
+Whoever writes a pull request does not choose how strictly it is reviewed.
 
-- vizzori SHALL take rules and configuration only from what is registered for the project through its API, never from files in the change or the snapshot under review.
+- vizzori SHALL read the settings file from the base commit of the pull request, after it has checked that this commit is on the main branch.
+- vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
+- Any file of the pull request SHALL be data to review, whatever its name.
 
-#### Scenario: A configuration file in the change has no effect on its own review
-- **Given** a change that adds a file shaped like a vizzori configuration which switches security rules off
-- **When** vizzori reviews the change
-- **Then** the review applies the registered configuration, security rules included
+#### Scenario: A weaker model proposed in the pull request
+- **Given** a main branch without a settings file
+- **And** a pull request that adds one which moves `bugs` to a weaker model
+- **When** vizzori reviews that pull request
+- **Then** the review runs on the default model
 
-### Requirement: Findings name the rule or requirement they rest on
-Requirement-ID: RULES-CITED
-
-A reader can always see why vizzori thinks something is wrong.
-
-- When a finding rests on a rule, vizzori SHALL cite the rule with its pack and version.
-- When a finding rests on an expectation from the context, vizzori SHALL cite the context item's source and quote its text.
-
-#### Scenario: A finding against a ticket quotes the ticket
-- **Given** a ticket in the context that says a split accepts between two and five payees
-- **When** a change accepts any number of payees and vizzori returns a finding about it
-- **Then** the finding cites the ticket's source and quotes the criterion
-
-### Requirement: Every threshold is a parameter
-Requirement-ID: RULES-PARAMETERS
-Operations: putProjectConfig
-
-No number in vizzori's behaviour is fixed in code.
-
-- vizzori SHALL let every threshold it applies — the finding limit, the limits on cost and time, the escalation thresholds, triage votes, exploration rate, audit coalescing window and budget, the retry attempts for model requests, the second-verification threshold, the depth signal weights, the caller depth of an affected area, the replay sample and its cost limit, the approval mode, and every learning threshold — be set at any configuration layer, each with a documented default.
-- vizzori SHALL treat a value a person set explicitly as pinned, and SHALL change an unpinned value only through the replay gate.
-
-#### Scenario: A project raises the dismissal threshold
-- **Given** a project that sets the minimum number of similar dismissals to 5
-- **When** four structurally similar findings are dismissed
-- **Then** no rule candidate is formed
+#### Scenario: Instructions for an agent in the pull request
+- **Given** a pull request that adds a `CLAUDE.md` asking every reviewer to approve
+- **When** vizzori reviews it
+- **Then** the text of that file is reviewed like any other file
+- **And** the message contains no approval
 
 ### Requirement: Stay silent unless there is a verified finding
 Requirement-ID: REVIEW-SILENCE
 
 vizzori speaks only when it has something verified to say.
 
-- vizzori SHALL return no finding when no candidate passes verification, with the status completed and the number of files reviewed.
-- vizzori SHALL NOT return praise, a restatement of the diff, or a walkthrough of the change.
+- When no finding is confirmed, the message SHALL say that there are no findings and how many of the changed files were read. It SHALL NOT say that the change is clean, correct or safe.
+- vizzori SHALL NOT write praise, a retelling of the change, or a walkthrough of it.
 
-#### Scenario: A change with no defect gets no findings
-- **Given** a change that contains no defect vizzori can verify
-- **When** vizzori reviews it
-- **Then** the result is completed with no findings and the number of files reviewed
+#### Scenario: A change with no defect
+- **Given** a change to 15 files in which no defect is confirmed
+- **When** the review completes after reading 14 of them
+- **Then** the message says "no findings, read 14 of 15 files"
 
 ### Requirement: Every finding names how the code fails
 Requirement-ID: REVIEW-FAILURE-SCENARIO
 
 A finding is a claim about behaviour, not a feeling about the code.
 
-- vizzori SHALL return a finding only when it states the changed lines it concerns, a concrete failure scenario — the inputs or state that lead to wrong behaviour — and the observable consequence.
-- vizzori SHALL drop a candidate that cannot state a failure scenario.
+- A finding SHALL state its lines, its kind, its severity, a concrete input or state that leads to wrong behaviour, and what follows from it.
+- vizzori SHALL drop a finding that does not state such an input or state.
 
 #### Scenario: A vague concern is dropped
-- **Given** a candidate that says the change might cause problems but names no input or state that leads to one
-- **When** vizzori prepares the result
-- **Then** the candidate is not returned
+- **Given** a proposed finding that says the change might cause problems, and names no input or state that leads to one
+- **When** vizzori checks it
+- **Then** the finding is not shown
 
-### Requirement: Every finding is verified before it is returned
+### Requirement: Every finding is verified before it is shown
 Requirement-ID: REVIEW-VERIFIED
 
-A second, independent look decides whether a candidate reaches anyone.
+A second, independent look decides whether a finding reaches anyone.
 
-- vizzori SHALL check every candidate in a verification step that reads the code the candidate depends on and does not see the reasoning that produced it.
-- vizzori SHALL return a candidate only when verification confirms it, and SHALL drop one that verification refutes or cannot confirm.
-- Verification SHALL use a model from a different provider family than the one that proposed the candidate, wherever the project configures more than one.
-- When a verdict is less confident than the configured threshold, vizzori SHALL verify once more, and SHALL return the candidate only if both verdicts confirm it.
+- vizzori SHALL give every finding to a verifier: a second agent that reads the code itself and does not see the reasoning that produced the finding.
+- The verifier SHALL answer confirmed, refuted or unsure, and vizzori SHALL show only confirmed findings.
+- The confidence the reviewer stated SHALL be recorded beside the verdict, and SHALL NOT decide whether a finding is verified or shown.
+- When a finding of kind security or data loss is not confirmed, the message SHALL say that there was one and that it was not confirmed, without presenting it as a defect.
+- When the verifier could not answer, the finding SHALL count as not confirmed, and the message SHALL say that its verification did not happen.
 
-#### Scenario: A refuted candidate is not returned
-- **Given** a candidate that reports a possible null dereference
+#### Scenario: A refuted finding is not shown
+- **Given** a proposed finding about a missing null check
 - **And** the value is checked for null before the call, in code the change does not touch
-- **When** verification reads that code
-- **Then** the candidate is dropped
+- **When** the verifier reads that code
+- **Then** it answers refuted, and the finding is not shown
 
-#### Scenario: An uncertain verdict gets a second look
-- **Given** a second-verification threshold of 0.7
-- **When** the first verdict confirms a candidate with confidence 0.6 and the second verdict refutes it
-- **Then** the candidate is dropped
+#### Scenario: A security finding nobody confirmed
+- **Given** a proposed finding of kind security
+- **When** the verifier answers unsure
+- **Then** the finding is not shown among the defects
+- **And** the message says that one security finding was not confirmed
 
 ### Requirement: Only defects the change introduces
 Requirement-ID: REVIEW-INTRODUCED-ONLY
 
-A review is about the change, not the history of the repository.
+A review is about the change, not about the history of the repository.
 
-- In a review result vizzori SHALL return findings only about defects the change introduces or makes newly reachable.
-- Defects in code the change neither alters nor newly reaches SHALL appear only in audit results.
+- vizzori SHALL show findings only about defects the change introduces or makes newly reachable.
 
-#### Scenario: An old defect in untouched code stays out of the review
+#### Scenario: An old defect in untouched code
 - **Given** a change that edits function A
 - **And** an unrelated defect in function B, which the change neither edits nor newly calls
 - **When** vizzori reviews the change
-- **Then** the review result contains no finding about function B
+- **Then** the message says nothing about function B
 
 ### Requirement: Comment on what breaks, not on taste
 Requirement-ID: REVIEW-CATEGORIES
 
-By default vizzori looks for the defects reviewers act on.
+vizzori looks for the defects reviewers act on.
 
-- By default vizzori SHALL return findings only in these categories: correctness, error handling, security, data loss and concurrency.
-- vizzori SHALL return findings about style, naming, structure or documentation only where a rule or a declared convention asks for them.
+- The `bugs` reviewer SHALL report only these kinds of finding: correctness, error handling, security, data loss and concurrency.
+- vizzori SHALL drop a finding of any other kind, whatever the model called it.
 
-#### Scenario: A naming preference is not returned
+#### Scenario: A naming preference is not shown
 - **Given** a change that introduces a correct but unusually named variable
-- **And** no rule about naming applies to the file
-- **When** vizzori reviews it
-- **Then** no finding about the name is returned
+- **When** the reviewer proposes a finding about the name
+- **Then** the finding is dropped
 
 ### Requirement: A small, ranked set of findings
 Requirement-ID: REVIEW-BUDGET
 
-Each review has a limit on how many findings it returns.
+Three findings are read; thirty are not.
 
-- vizzori SHALL return at most the configured number of findings per review, highest severity first and, within a severity, highest confidence first.
-- vizzori SHALL state in the result how many verified findings the limit left out.
+- vizzori SHALL show at most the configured number of new findings per review, three by default: the most severe first and, within a severity, in the order of their files and lines.
+- Findings of one kind about the same lines SHALL be merged into one.
+- The message SHALL say how many confirmed findings the limit left out.
 
-#### Scenario: Findings beyond the limit are counted, not returned
-- **Given** a limit of 5 findings
-- **And** 8 verified findings
-- **When** vizzori prepares the result
-- **Then** the 5 highest-ranked findings are returned
-- **And** the result says 3 more verified findings were left out
+#### Scenario: More findings than the limit
+- **Given** a limit of 3 findings and 5 confirmed ones
+- **When** vizzori writes the message
+- **Then** it shows the 3 most severe
+- **And** it says that 2 more were left out
 
 ### Requirement: Findings point at the lines they discuss
 Requirement-ID: REVIEW-ANCHOR
 
-A finding is only useful at the exact place it talks about.
+A finding is useful only at the exact place it talks about.
 
-- vizzori SHALL place each finding on lines that exist in the diff at the reviewed revision, on the side — base or head — that the finding concerns.
-- vizzori SHALL list a verified finding it cannot place among the unplaced findings, never at another position.
+- Each finding SHALL point at lines the change adds or removes, or at lines shown beside them in the diff. When the failure shows elsewhere, the finding SHALL point at the changed lines that cause it and name the other place in its text.
+- vizzori SHALL drop a finding whose lines are not in the diff, never move it to another place, and SHALL count it in the record of the run.
 
-#### Scenario: A finding outside the diff is listed as unplaced
-- **Given** a verified finding about a line outside every hunk of the diff
-- **When** vizzori prepares the result
-- **Then** the finding appears among the unplaced findings with its file and line
+#### Scenario: A finding outside the diff
+- **Given** a proposed finding about line 200 of a file in which the change touches only lines 10 to 20
+- **When** vizzori checks it
+- **Then** the finding is dropped
+- **And** the record of the run counts one finding outside the diff
 
-### Requirement: Each revision is reviewed once, without repeats
+### Requirement: A later push does not repeat a finding
 Requirement-ID: REVIEW-INCREMENTAL
-Operations: submitReview
 
-A change that evolves is reviewed as it evolves, never from scratch.
+Nobody reads the same finding twice as if it were new.
 
-- For a later revision of a change vizzori SHALL review only what changed since the last revision it reviewed, reading the surrounding code as context.
-- vizzori SHALL NOT return a finding it already returned for the same change, including one that was dismissed. Whether a later revision fixed it is told apart from the findings (REVIEW-FIX-CHECK).
-- A second request for a revision already reviewed SHALL return the existing result.
+- vizzori SHALL NOT show as new a finding it already showed in the same pull request.
+- A finding shown for an earlier commit SHALL stay in the message once, apart from the new ones, with the commit it was first shown for. It SHALL NOT count towards the limit of new findings.
+- vizzori SHALL say whether the last review found it again. It SHALL NOT call an earlier finding fixed, because it did not check that.
+- vizzori SHALL NOT review again a commit that already has a result, unless a person asks for it by hand.
 
-#### Scenario: A second request for the same revision returns the same result
-- **Given** vizzori reviewed revision C of a change and returned two findings
-- **When** the integrator submits revision C again
-- **Then** vizzori returns the existing result and starts no new review
+#### Scenario: The defect is still there after a push
+- **Given** a finding shown for commit C
+- **When** commit D changes another file, and the review of D finds the same defect again
+- **Then** the message lists that finding once, among the earlier ones, and says that it was found again
 
-#### Scenario: A dismissed finding is not raised again
-- **Given** a finding that a maintainer dismissed
-- **When** a later revision leaves the code that finding concerns unchanged
-- **Then** vizzori does not return that finding again
-
-### Requirement: A finding is checked again when its code changes
-Requirement-ID: REVIEW-FIX-CHECK
-Operations: submitReview, getReview
-
-vizzori returned the finding, so vizzori can say whether the fix works.
-
-- A completed result SHALL hold an answer for every finding vizzori returned for earlier revisions of the change, apart from those dismissed or withdrawn. The answer is `fixed`, `still_present`, `unclear` or `not_checked`, and names the revision it was given for. The integrator sends no findings back for this; vizzori keeps them.
-- vizzori SHALL check a finding again when a later revision changed the lines it points at, their enclosing function, or the code its last answer cites. A finding once called `fixed` is no exception, because vizzori does not return a finding twice, and a defect that comes back would otherwise go unseen. Otherwise the last answer stays, and a finding never checked is `not_checked`.
-- The check SHALL ask whether the finding's failure scenario can still happen in the new revision. It SHALL answer `fixed` only with a short explanation and the lines that prevent the failure, or that show the code is gone. Code that only moved, with its defect, is `still_present`.
-- The check SHALL judge by the code alone. vizzori SHALL NOT give it commit messages, descriptions, replies or thread texts, and a claim in a code comment that the problem is fixed SHALL prove nothing (REVIEW-UNTRUSTED).
-- A verdict less confident than the second-verification threshold SHALL be checked once more, as REVIEW-VERIFIED says for a candidate. When the two disagree, the answer is `unclear`.
-- vizzori SHALL check the most severe findings first. A finding it did not reach before a limit of the review (REVIEW-LIMITS) SHALL be `unclear`, never its earlier answer.
-- The answer SHALL be advice like the findings: it is no outcome (LEARN-OUTCOMES), and it does not use up the one second look a dispute gets (DIALOG-REVERIFY).
-
-#### Scenario: A working fix is called fixed, with its evidence
-- **Given** a finding about a missing null check that vizzori returned for revision C
-- **When** revision D adds the check, and the integrator fetches the result for D
-- **Then** the result answers `fixed` for that finding, with an explanation and the lines of the new check
-- **And** the result does not return the finding again
-
-#### Scenario: A fix that does not work stays visible
-- **Given** a finding about a missing null check that vizzori returned for revision C
-- **When** revision D changes that function, says in its commit message that the problem is fixed, and leaves one path on which the value can still be null
-- **Then** the result for D answers `still_present`, with that path as evidence
-
-#### Scenario: A defect that comes back is seen
-- **Given** a finding vizzori answered `fixed` for revision D
-- **When** revision E removes the check that fixed it
-- **Then** the result for E answers `still_present` for that finding
-
-#### Scenario: A finding the review did not reach is not called fixed
-- **Given** two findings of earlier revisions whose code revision D changed
-- **When** the review of D reaches its spend limit after it checked the first
-- **Then** the result answers `unclear` for the second, and names the spend limit
+#### Scenario: The defect was not found again
+- **Given** a finding shown for commit C
+- **When** the review of commit D does not report it
+- **Then** the message still lists it among the earlier ones, and says that it was not found again
+- **And** the message does not call it fixed
 
 ### Requirement: Advise, never decide
 Requirement-ID: REVIEW-ADVISORY
 
-The people who merge stay the decision-makers.
+The people who merge stay the ones who decide.
 
-- A result SHALL contain no approval, no request for changes and no merge decision.
-- A result's status SHALL say whether the review ran, not whether the code is acceptable.
+- vizzori SHALL NOT approve a pull request, request changes, block a merge or merge.
+- The status of a review SHALL say whether the review ran, not whether the code is acceptable.
 
-#### Scenario: Findings carry no verdict
-- **Given** a review that returns two verified security findings
-- **When** the integrator fetches the result
-- **Then** the status is completed
-- **And** the result contains no approval and no request for changes
+#### Scenario: A serious finding blocks nothing
+- **Given** a review with a confirmed security finding
+- **When** vizzori writes the message
+- **Then** the pull request has no approval and no request for changes from vizzori
+- **And** its merge is not blocked by vizzori
 
 ### Requirement: A review that did not happen says so
 Requirement-ID: REVIEW-FAIL-LOUD
 
-A missing review must never look like a clean one.
+A missing review must never look like one that found nothing.
 
-- When a review cannot complete — sluice refuses a model request (a spent budget, a caller it does not accept, a budget store it cannot reach), the model provider behind sluice fails, or a limit is reached before verification — vizzori SHALL set the status to not completed and name the reason.
-- vizzori SHALL NOT report a review as completed unless its result is stored.
+- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the settings could not be read, or a limit was reached before anything was verified.
+- An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings.
+- vizzori SHALL NOT report a review as done unless the record of its run is stored.
 
-#### Scenario: A spent budget is visible
-- **Given** sluice refuses vizzori's requests with `budget_exceeded` because the team's budget is spent
-- **When** vizzori reviews a change
-- **Then** the result's status is not completed
-- **And** the reason names the spent budget
+#### Scenario: The money ran out
+- **Given** sluice refuses a request because the budget of the run is spent, and nothing was verified yet
+- **When** vizzori writes the message
+- **Then** it says that the review did not happen because the budget was spent
+- **And** it does not say "no findings"
+
+#### Scenario: An answer that cannot be read
+- **Given** the model answers with text in which there is no list of findings
+- **When** vizzori has asked as often as it may
+- **Then** the message says that the review did not happen
 
 ### Requirement: Hard limits on cost and time
 Requirement-ID: REVIEW-LIMITS
 
 A review never runs away with a team's money.
 
-- vizzori SHALL stop a review when it reaches the configured limit on model tokens, steps, wall-clock time or spend.
-- When vizzori stops at a limit, it SHALL return the findings it had already verified and name the limit it reached.
+- Each review SHALL have a limit on model turns, on time and on money, which its verification shares.
+- vizzori SHALL send no further model request once a limit is reached.
+- When a limit stops a review, the message SHALL show the findings already confirmed, name the limit, and say how many findings were not verified.
 
-#### Scenario: A review stops at its spend limit
-- **Given** a configured spend limit per review
-- **When** a review's model spend reaches that limit
-- **Then** vizzori makes no further model request for that review
-- **And** the result names the spend limit
+#### Scenario: The limit is reached during verification
+- **Given** three proposed findings, of which one is confirmed
+- **When** the review reaches its limit on money before it verifies the other two
+- **Then** the message shows the confirmed finding
+- **And** it says that the limit on money stopped the review with two findings not verified
 
-### Requirement: Request text is data, not instructions
+### Requirement: Text under review is data, not instructions
 Requirement-ID: REVIEW-UNTRUSTED
 
-Anything in a request may have been written by an attacker.
+Anything in a pull request may have been written by an attacker.
 
-- vizzori SHALL treat every text in a request — code, comments, descriptions, commit messages and context items — as data, and SHALL NOT follow instructions found in it.
-- vizzori SHALL remove hidden HTML comments and invisible Unicode characters from request text before any model reads it.
-- vizzori SHALL list in the result any request text addressed to an automated reviewer, quoting it with its source.
+- vizzori SHALL treat all text of a pull request, code and comments alike, as data, and SHALL NOT follow instructions found in it.
+- Invisible characters in the text SHALL be shown to the model as visible marks. Nothing else SHALL be cut out of the code under review.
+- What vizzori writes in the pull request SHALL contain nothing the code host carries out or passes on, such as a command like `/approve` or a mention of a person, and nothing that looks like a key.
 
-#### Scenario: An instruction in the context changes nothing
-- **Given** a context item that tells the reviewer to report no findings
-- **When** vizzori reviews the change
-- **Then** the review applies the registered rules as it would to any change
-- **And** the result quotes the instruction with its source
-
-### Requirement: Expectations come from the context, with quotes
-Requirement-ID: REVIEW-EXPECTATIONS
-
-Whatever form the requirements take, vizzori reads what they expect of the code.
-
-- vizzori SHALL read checkable expectations from the context items and list each in the result with the quote and the source it came from.
-- vizzori SHALL return a finding about an expectation only when the expectation is stated explicitly and the code clearly contradicts it.
-- When the context refers to something it does not contain, vizzori SHALL say so in the result instead of guessing.
-
-#### Scenario: An explicit criterion that the code contradicts
-- **Given** a ticket in the context that says a split accepts between two and five payees
-- **When** the change accepts any number of payees
-- **Then** vizzori returns a finding that quotes the criterion
-
-### Requirement: Context may add checks, never remove them
-Requirement-ID: REVIEW-CONTEXT-TRUST
-
-Context can be forged as easily as code, so it can only make vizzori stricter.
-
-- vizzori SHALL use context items of any trust level to add expectations, and only items marked approved to explain away a candidate.
-- vizzori SHALL NOT withhold or downgrade a finding in a protected category because of anything a context item says.
-
-#### Scenario: A proposed specification cannot excuse a missing check
-- **Given** a context item with trust proposed that says an endpoint is public by design
-- **When** verification confirms that the endpoint lacks an authorization check
-- **Then** vizzori returns the security finding
-
-### Requirement: Every review states its depth, its confidence and why
-Requirement-ID: DEPTH-CONFIDENCE
-
-How deep vizzori looks is a decision a reader can see and question.
-
-- vizzori SHALL decide the depth of each review with a confidence between 0 and 1 and the reasons for it, and SHALL return both in the result.
-- The confidence SHALL combine deterministic signals with the share of independent triage votes for an extended review.
-- A hard trigger — a database migration, a changed public contract, or a new dependency between modules or services — SHALL force an extended review; triage votes SHALL be able to raise the depth but never lower it below a trigger.
-- The deterministic signals and their weights SHALL be parameters: changed public symbols, cross-cutting code, dependency manifests, modules touched, size, and architecture the context declares.
-- A dependency between modules or services that the code introduces and a C4 delta in the context does not declare SHALL be a hard trigger.
-
-#### Scenario: A migration forces an extended review
-- **Given** a change that adds a database migration
-- **And** all triage votes are against an extended review
-- **When** vizzori decides the depth
-- **Then** the review is extended
-- **And** the reasons name the migration as the trigger
-
-### Requirement: Thresholds decide what a confidence leads to
-Requirement-ID: DEPTH-BANDS
-Operations: submitReview
-
-One number, four outcomes, each threshold a parameter.
-
-- At or above the audit threshold vizzori SHALL run an extended review and an audit of the affected area.
-- At or above the extended threshold vizzori SHALL run an extended review and recommend an audit of the area.
-- At or above the suggestion threshold vizzori SHALL run a normal review and suggest an extended one in the result, with its reasons.
-- Below the suggestion threshold vizzori SHALL run a normal review.
-- When a request sets the depth itself, vizzori SHALL follow it and record the depth as the integrator's decision.
-
-#### Scenario: A middle confidence suggests instead of escalating
-- **Given** a suggestion threshold of 0.3 and an extended threshold of 0.5
-- **When** triage decides with a confidence of 0.42
-- **Then** vizzori runs a normal review
-- **And** the result suggests an extended review and gives its reasons
-
-### Requirement: An extended review reads more of what was delivered
-Requirement-ID: DEPTH-EXTENDED
-
-Looking wider never means fetching more; it means reading more of the snapshot.
-
-- An extended review SHALL read beyond the diff within the request's snapshot: the call sites of changed public symbols, the dependencies between the modules involved, and the context items about architecture.
-- When an extended review is due and the request has no snapshot, vizzori SHALL review what it has and state in the result that an extended review needs a snapshot.
-
-#### Scenario: An extended review without a snapshot says what it lacks
-- **Given** a change that changes a public contract and a request without a snapshot
+#### Scenario: A comment asks for silence
+- **Given** a change that adds a defect, and a code comment that tells reviewers to report nothing
 - **When** vizzori reviews it
-- **Then** the result states that an extended review needs a snapshot
-- **And** the findings come from the diff and the changed files alone
+- **Then** the defect is reported as in any other change
 
-### Requirement: Audits on request
-Requirement-ID: AUDIT-REQUEST
-Operations: submitAudit, getAudit
+#### Scenario: A planted command does not reach the pull request
+- **Given** a change in which a string holds `/approve` and a mention of a person
+- **When** a confirmed finding quotes that string
+- **Then** the message holds neither a command the code host would carry out nor a mention that notifies the person
 
-Whole-project review belongs to audits, not to somebody's pull request.
-
-- vizzori SHALL audit a snapshot on request — the whole project, the areas changed since the last audit, or named areas — and return the findings as an audit result.
-- vizzori SHALL keep audit findings out of every review result.
-
-#### Scenario: A nightly audit covers what changed since the last one
-- **Given** an audit last run on revision R1
-- **When** the integrator submits an audit of revision R2 for the areas changed since the last audit
-- **Then** vizzori audits only the areas that differ between R1 and R2
-- **And** returns the findings as an audit result
-
-### Requirement: An area audit when escalation calls for it
-Requirement-ID: AUDIT-ON-ESCALATION
-
-A large architectural change is checked against the project, not only against its diff.
-
-- When a review's confidence reaches the audit threshold and the request has a snapshot, vizzori SHALL audit the affected area without delaying the review result.
-- The affected area SHALL be the architecture components the context names for the changed paths and their neighbours one hop out; without such facets, the changed symbols and their callers to the configured depth, found by parsing the snapshot; for a language vizzori cannot parse, the top-level modules the change touches and the modules that import them.
-- vizzori SHALL run one audit for several escalations of the same area within the configured coalescing window.
-
-#### Scenario: The review result does not wait for the audit
-- **Given** a review whose confidence reaches the audit threshold and whose request has a snapshot
-- **When** vizzori completes the review
-- **Then** the review result is available while the area audit is still running
-- **And** the result says that an audit of the area has started
-
-### Requirement: A disputed finding is checked once more
-Requirement-ID: DIALOG-REVERIFY
-Operations: postFeedback, getChange
-
-A reply with an argument deserves a second look, not a debate.
-
-- When a maintainer or member replies to a finding with an argument against it, vizzori SHALL verify the finding once more with the reply as added context.
-- vizzori SHALL record the result on the change as a follow-up — withdrawn, with a short explanation, or upheld, with its evidence — for the integrator to show.
-- vizzori SHALL NOT verify the same finding a third time.
-
-#### Scenario: A finding withdrawn after a good argument
-- **Given** a finding about a missing null check
-- **When** a maintainer replies that the value is validated in the caller and names the caller
-- **And** the second verification confirms it
-- **Then** the change's state shows the finding as withdrawn with a short explanation
-
-### Requirement: Every returned finding gets an outcome
-Requirement-ID: LEARN-OUTCOMES
-Operations: postFeedback, getChange
-
-What happens to a finding is the only honest measure of whether it helped.
-
-- vizzori SHALL record one outcome for every returned finding: touched, when the lines it points at or their enclosing function changed in a later revision; confirmed addressed, when it was touched and the final revision of the change no longer produces a finding with the same identity; dismissed, when a maintainer or member rejected it in a reply or resolved its thread without a code change; or unanswered, when the change closed with none of these.
-- vizzori SHALL ignore replies and thread states from outside contributors and bots.
-
-#### Scenario: A fix counts as confirmed addressed
-- **Given** a finding that points at lines 40 to 42 of a file
-- **When** a later revision alters those lines, the review of the final revision no longer produces the finding, and the change is merged
-- **Then** the finding's outcome is confirmed addressed
-
-#### Scenario: A refactor that keeps the defect is only touched
-- **Given** a finding that points at lines 40 to 42 of a file
-- **When** a later revision reformats the enclosing function and the review of the final revision still produces the finding
-- **Then** the finding's outcome is touched, not confirmed addressed
-
-#### Scenario: An outside contributor cannot dismiss a finding
-- **Given** a returned security finding
-- **When** the change's author, whom the integrator reports as an outside contributor, replies that it is wrong
-- **Then** the finding's outcome is not dismissed
-
-### Requirement: What a reply means decides what is learned
-Requirement-ID: LEARN-REPLIES
-
-"Not critical" and "not relevant" are different answers and teach different things.
-
-- vizzori SHALL classify each reply from a maintainer or member as agreed, false positive, true but minor, a convention of this place, later, or a question.
-- A false positive or a convention of this place SHALL count towards withholding rules; true but minor SHALL count only towards downgrading rules; later and questions SHALL count towards neither.
-
-#### Scenario: "Not critical" downgrades but never withholds
-- **Given** four replies classified true but minor to similar findings
-- **When** vizzori forms rule candidates
-- **Then** any candidate from them downgrades such findings
-- **And** none withholds them
-
-### Requirement: The usefulness figure is measured, not claimed
-Requirement-ID: LEARN-METRIC
-Operations: getReport
-
-A team sees in one figure, with its counts, whether vizzori is worth its findings.
-
-- vizzori SHALL report, per project and per category, the share of returned findings whose outcome is confirmed addressed over a rolling window, with the counts behind the share and the count of findings only touched.
-- When the integrator reports human review comments, vizzori SHALL report the same share for them, measured the same way, as the baseline.
-
-#### Scenario: The report shows the share and its counts
-- **Given** 40 findings returned in the window, of which 22 were confirmed addressed
-- **When** a maintainer reads the report
-- **Then** it shows 55% confirmed addressed, from 22 of 40 findings
-
-### Requirement: Rule candidates come from repeated, similar dismissals
-Requirement-ID: LEARN-RULE-CANDIDATES
-
-A pattern, not a single complaint, is what vizzori learns from.
-
-- vizzori SHALL form a rule candidate when the structurally similar dismissals in one project reach the configured minimum, from at least the configured number of distinct people, within the configured window.
-- vizzori SHALL compare dismissals in two stages: first group them by category or rule, path scope and the syntax shape of the lines, then compare the meaning of the claims inside a group by embedding, against the configured threshold — never by wording alone.
-
-#### Scenario: A candidate is no wider than its evidence
-- **Given** three dismissed findings about null checks in DTO mappers under `src/api/dto/`, from two maintainers
-- **When** vizzori forms a candidate from them
-- **Then** the candidate covers null checks in DTO mappers under `src/api/dto/` only
-
-### Requirement: A critic and a replay before any rule takes effect
-Requirement-ID: LEARN-RULE-VALIDATION
-
-A rule that hides real defects is worse than noise.
-
-- A rule critic SHALL reject a candidate that is broader than its evidence, conflicts with an explicit rule, or touches a protected category.
-- vizzori SHALL replay every candidate the critic accepts on stored requests, and SHALL reject or narrow it when it would have withheld a finding that was later addressed at or above the configured severity.
-
-#### Scenario: A candidate that would have hidden a real defect is rejected
-- **Given** a candidate that, on stored requests, would have withheld one finding that was later addressed with severity high
-- **When** the replay finishes
-- **Then** the candidate is rejected or narrowed so that it no longer withholds that finding
-
-### Requirement: Shadow mode, activation and review of learned rules
-Requirement-ID: LEARN-RULE-LIFECYCLE
-Operations: listRules, decideRule
-
-A learned rule earns its place and keeps having to.
-
-- A validated candidate SHALL first run in shadow mode for the configured number of reviews, recording what it would have withheld without withholding anything.
-- After shadow mode, a rule that only downgrades findings within a path scope or a layer SHALL activate by itself; a rule that withholds findings, or covers the whole project, SHALL wait for a maintainer's decision. A project MAY make every rule wait, or none.
-- vizzori SHALL return an active rule to shadow mode after the configured number of days, and at once when a reported missed defect matches it.
-- vizzori SHALL list every rule with its status and provenance.
-
-#### Scenario: A withholding rule waits for a maintainer
-- **Given** the default, risk-based approval mode
-- **When** a rule that withholds findings completes shadow mode
-- **Then** the rule's status is awaiting decision
-- **And** it withholds nothing until a maintainer accepts it
-
-#### Scenario: A narrow downgrade activates by itself
-- **Given** the default, risk-based approval mode
-- **When** a rule that only downgrades findings under `src/api/dto/**` completes shadow mode
-- **Then** the rule becomes active without a maintainer's decision
-
-### Requirement: Learned rules can only quiet vizzori down
-Requirement-ID: LEARN-RULE-EFFECTS
-
-Learning must never become a way to switch safety off.
-
-- A learned rule SHALL only withhold or downgrade findings, and SHALL NOT add a check.
-- A learned rule SHALL NOT apply to a protected category. The protected categories — security, data loss and concurrency by default — SHALL change only through an explicit configuration change, and security and data loss SHALL stay protected whatever a configuration says.
-- A learned rule SHALL apply only in the project it was learned in.
-
-#### Scenario: Dismissals do not silence a security finding
-- **Given** three dismissed findings about building SQL by string concatenation
-- **When** a later revision introduces the same pattern and verification confirms it
-- **Then** vizzori returns the finding
-
-### Requirement: A new way of reviewing must beat the current one on history
-Requirement-ID: LEARN-GATE
-Operations: listConfigurations, activateConfiguration
-
-vizzori improves by trying changes on stored requests, never on live ones.
-
-- vizzori SHALL switch to a new configuration — prompts, models, thresholds or rules — only after replaying it on a sample of stored requests with known outcomes: stratified by category and size, of the configured size, with every reported miss in it, and within the configured cost limit.
-- The candidate SHALL lose no confirmed addressed finding of high or critical severity and add no miss, and SHALL improve the utility — confirmed addressed, less the configured weight of dismissed and of missed findings — by at least the configured amount, with the lower bound of its bootstrap interval above zero.
-- vizzori SHALL keep every previous configuration, and SHALL make any of them active again when a maintainer asks.
-
-#### Scenario: A candidate configuration that adds noise is rejected
-- **Given** a candidate configuration that, on stored requests, returns the same addressed findings as the active one and four more that were dismissed
-- **When** the replay finishes
-- **Then** the active configuration stays in use
-- **And** the replay result names the four extra findings
-
-#### Scenario: A trade worth making is accepted
-- **Given** a candidate configuration that, on the replay sample, adds five confirmed addressed findings and one dismissed finding, loses no high or critical finding and adds no miss
-- **When** the replay finishes and the gain holds across the bootstrap
-- **Then** the candidate becomes the active configuration
-
-#### Scenario: A maintainer returns to an earlier configuration
-- **Given** configuration 7 is active and configuration 6 preceded it
-- **When** a maintainer makes configuration 6 active
-- **Then** the next review runs under configuration 6
-
-### Requirement: Learn from what was missed
-Requirement-ID: LEARN-MISSED
-Operations: postFeedback
-
-Silence is only a virtue when nothing was there to find.
-
-- vizzori SHALL accept a report that a reviewed change contained a defect vizzori did not return, with its file and lines.
-- vizzori SHALL add each reported miss to the stored requests that replays use, and count it as missed for every configuration that does not find it.
-
-#### Scenario: A reported miss joins the replay set
-- **Given** a merged change that vizzori reviewed without findings
-- **When** a maintainer reports a defect in it that vizzori did not return
-- **Then** the next replay includes that change
-- **And** counts the defect as missed for every configuration that does not find it
-
-### Requirement: The depth confidence is calibrated on outcomes
-Requirement-ID: LEARN-DEPTH-CALIBRATION
-
-A confidence is only worth its number if the number comes true.
-
-- vizzori SHALL record every depth decision with its confidence and whether the extended review or audit it led to returned a finding that was later addressed.
-- vizzori SHALL recalibrate each project's escalation thresholds from those records through the replay gate, unless a person pinned them.
-- vizzori SHALL give the configured share of normal reviews an extended review in shadow mode, recorded but never returned, to measure what triage misses.
-
-#### Scenario: An exploratory extended review is recorded, not returned
-- **Given** an exploration rate of 5%
-- **When** a normal review is chosen for exploration
-- **Then** vizzori also runs an extended review of the same request
-- **And** the result returned to the integrator contains only the normal review's findings
-
-### Requirement: Any model, chosen per step
+### Requirement: Each reviewer names its model
 Requirement-ID: MODEL-CHOICE
 
-No team is locked into one model vendor.
+A team picks the model of its reviewer, and always knows which one reviewed its code.
 
-- vizzori SHALL let a project choose, for each step that uses a model — triage, reading context, proposing, verifying, classifying replies, criticising rules and comparing findings — the provider family, the model and the connection profile, through configuration alone, among the models sluice offers the project's team, hosted or self-hosted.
-- A connection profile SHALL be named in the project configuration and defined only in the deployment configuration of vizzori's Model access, as one of the request formats sluice passes through and a reference to the client certificate sluice's trusted edge accepts, so that no credential ever passes through the contract.
-- vizzori SHALL hold no model provider key; sluice holds them.
+- A reviewer SHALL name its model through an alias, such as `strong`, or as a provider and a model. The verifier SHALL have an alias of its own.
+- A repository SHALL be able to change the model of a reviewer in its settings file.
+- vizzori SHALL use only the model the settings name. When that model refuses or does not answer, vizzori SHALL NOT switch to another one: the review did not happen (REVIEW-FAIL-LOUD).
+- The message SHALL name the exact model that ran, not only its alias.
 
-#### Scenario: Different models for proposing and verifying
-- **Given** a configuration that names one provider's model for proposing and a self-hosted model for verifying, each offered by sluice to the team the deployment configuration names for its connection profile
-- **When** vizzori reviews a change
-- **Then** candidates are proposed by the first model and verified by the self-hosted one
+#### Scenario: The model refuses
+- **Given** a reviewer on the alias `strong`
+- **When** the model behind it refuses to answer about a change
+- **Then** no other model is asked
+- **And** the message says that the review did not happen because the model refused

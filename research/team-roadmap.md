@@ -10,6 +10,8 @@ Date: 2026-12-22. This is a proposal; the owner decides. It makes no new decisio
 
 ## 1. Answer
 
+**Since 2026-12-27 piece 1a is built by the [plan for building the review](review-plan.md),** which the owner accepted. The reviewer is measured first, and the service comes after. Wave 0, wave 1, the rules and the wishes below are updated to match. Until sluice passes its gate, a developer may run the reviewer on their own computer with a separate key that has a small limit; the service never gets a key.
+
 On 2026-12-22 [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) sent every model call through sluice, review included. So the gateway is now on the path of 1a. Role R3, wave 1, the rules, the wishes and the section on the number of people are updated to match.
 **[ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) applies from 2026-12-22.** CI and schedules only wake the trusted service. Light agents, reviewers among them, run inside it in parallel. A heavy harness gets its own machine. This page is updated where that changes things: rule 1 below, roles R1 and R2, wave 1, piece 1c and on-call duty. Where the text still talks about CI jobs, ADR 26 is right. The same day [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) made heavy agents pluggable: machine driver, image, harness adapter. So wave 0 now has contracts, and R4 has the driver and the adapter.
 
@@ -34,8 +36,8 @@ We assume four developers and five roles. From wave 2, R1 takes the page, role R
 
 | Role | What it holds | Language | Folders and repositories | Which feature in docs it writes |
 |---|---|---|---|---|
-| **R1, review** | Everything that reaches the model: the schemas for profile, settings, glossary and result, settings loading, the decider and, from stage 3, the flow engine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), light agents and their thin harness with read-only tools, the `bugs` task text, `review replay` and `review stats`, then `naming` | TypeScript | `review/` in vizzori, with no host connections | Rewrites [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) for stage 1 |
-| **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: host events, the fallback CI file, schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings store and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
+| **R1, review** | Everything that reaches the model: the schemas for profile, settings, glossary and result, settings loading, the decider and, from stage 3, the flow engine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)), light agents and their thin harness with read-only tools, the `bugs` task text, `review replay` and `review stats`, then `naming` | TypeScript | `review/` in vizzori, with no host connections | Rewrites [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) for the basic review |
+| **R2, service, hosts and checks** | The trusted service: image, queue, limit per repository. Triggers: the round every couple of minutes, later host events and schedules. Everything that reaches the host: the GitHub connection, then GitLab, Collect, Check and publish as a separate process, the sweep, test repositories, bot accounts. Then the settings store and the rest of the closed part | TypeScript | Host connections inside the closed part's boundary, templates, the stand | Host connection features. Each starts with a note about its host in [hosts](../hosts/README.md) |
 | **R3, gateway** | sluice: the rename leftovers, four rule changes, the second half, the image. Since [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) every model call goes through it, review included: provider keys with an owner and a limit, then people's personal keys. Then the gateway side of the closed part | Rust, then TypeScript | The sluice repository | Rewrites [FEAT-0](../features/FEAT-0-founding-the-product-family/intent.md): plow goes, sluice stays |
 | **R4, shepherd** | The server with Incus, its install files, the driver contract and the Incus driver, the script driver with a libvirt example and the driver test suite, the adapter contract and the Claude Code adapter, the first image, shepherd for 3a and 3b ([ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md)). A custom agent's own program, `harness: own`, and tool steps without a model in the machine ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). Until the server exists, the set of harmful PRs for 1a | TypeScript and Linux | shepherd, the machine image, the server install files | shepherd's feature, if the owner decides to give it one (section 9, question 7) |
 | **R5, page** | Sign-in through Keycloak. Screens: what waits for you, review by reviewer, agent tasks with "stop", "continue" and a message, settings edits. From stage 4 the flow builder, the person step and the question inbox ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). First against a mock of the closed part's API, then against the closed part itself | TypeScript | Its own repository, `vizzori-page` ([ADR 25](../architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), section 8) | A new page feature, together with R2: the closed part's API that the page uses. In docs the page becomes a service of its own. Rewrites ADR 19 and 21 |
@@ -53,7 +55,7 @@ Agents appear one after another: a simple agent, then one that learns, and so on
 flowchart TB
   subgraph w0["Wave 0. Preparation, no code"]
     dec["Owner decisions<br/>section 9"]
-    f1["FEAT-1 for stage 1<br/>R1"]
+    f1["FEAT-1 for the basic review<br/>R1"]
     f0["FEAT-0 without plow<br/>R3"]
     repo["Branch protection, CODEOWNERS,<br/>import check, bots<br/>R2"]
     pre["Checks before 1a<br/>R1"]
@@ -62,7 +64,7 @@ flowchart TB
   subgraph w1["Wave 1"]
     schema["1a-0: schemas and settings<br/>R1"]
     think["Think, bugs, replay<br/>R1"]
-    host["Service, GitHub trigger,<br/>Collect, Publish, sweep<br/>R2"]
+    host["Service, round,<br/>Collect, Publish<br/>R2"]
     gate1a{{"Gate 1a"}}
     sluice["sluice: rule changes,<br/>second half, image<br/>R3"]
     r3a["shepherd 3a<br/>R4"]
@@ -120,24 +122,24 @@ The dashed line means shepherd starts with a fake gateway and a fake model, as i
 
 ### Wave 0. Preparation, no code
 
-There is no stage 1 code until FEAT-1 and FEAT-0 are rewritten ([Notes](README.md), "Next", item 1). So wave 0 is documents, repositories and decisions. Everything runs in parallel.
+There is no review code until FEAT-1 is rewritten and the owner has read it, and no change to sluice's rules until FEAT-0 is ([Notes](README.md), "Next", item 1). So wave 0 is documents, repositories and decisions. Everything runs in parallel.
 
 | What | Who | Source |
 |---|---|---|
 | The owner's decisions from section 9. Record a default and a deadline for each question | Owner | Section 9 |
-| Rewrite FEAT-1 for stage 1, with the set of reviewers | R1 | [Reviewers](reviewers.md), section 14 |
+| Rewrite FEAT-1 for the basic review. Written 2026-12-27; the owner has not read it yet | R1 | [Plan](review-plan.md), step 0 |
 | Rewrite FEAT-0: plow goes, sluice stays. Record the four rule changes for sluice. Remove ADR 4, 10 and 14 | R3 | [Running our own agents](own-agents.md), sections 5 and 10 |
 | In vizzori: main branch protection, CODEOWNERS by folder, an import check required in CI, a separate release with its own image for each program | R2 and the owner | [ADR 23](../architecture/adrs/0023-new-code-goes-into-vizzori.md) |
 | The same for `.vizzori/`: CODEOWNERS set to the owner | R2 | [Reviewers](reviewers.md), section 5. Why this matters now: section 9, question 10 |
 | A bot account on GitHub. A separate account for each developer's Claude Code | R2 and the owner | Rule 8 in [Services we need](services-we-need.md), question 8 in [Where to start](start-with-review.md) |
 | A test repository on GitHub | R2 | [Projects and names](projects-and-names.md), section 2 |
-| Checks before 1a: `--append-system-prompt-file` together with `--bare`, the `--max-budget-usd` flag, the Claude Code license for other teams, leaks through settings for each tool | R1 | [Reviewers](reviewers.md), section 13 |
+| Checks before 1a: `--append-system-prompt-file` together with `--bare`, the `--max-budget-usd` flag, the Claude Code license for other teams, leaks through settings for each tool | R1 | [Reviewers](reviewers.md), section 13. Since 2026-12-27 needed only if `bugs` moves to a machine |
 | Set of harmful PRs: nine cases and the expected result of each, as data for now | R4 | [Reviewers](reviewers.md), section 10 |
 | **Shared contracts:** agent profile with a `skills` field, trigger event, run record, what Check and publish receives, question to a person, the step contract and a first sketch of the flow file. One person writes them, everyone reviews | R1 with the owner | [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md), section 11 |
 | **Machine contracts:** driver, harness adapter, work log events. The adapter serves two agents from the start. The adapter contract covers from the start a model's question going out and the answer coming back into the same conversation ([Parts](parts.md), 2.4) | R4 | [ADR 27](../architecture/adrs/0027-heavy-agents-plug-in.md) |
 | Delete the old vizzori code in a separate commit, if the owner agrees | R1 | Question 2 in [Services we need](services-we-need.md), section 10 |
 
-**FEAT-1 and FEAT-0 refer to each other.** FEAT-0 draws vizzori; FEAT-1 draws the edge from vizzori to sluice. So R1 and R3 first agree what remains of this link after the rewrite, and record it in one PR to FEAT-1. Then each writes their own part. They merge in the order `loam dependencies` gives: now FEAT-1, then FEAT-0.
+**FEAT-1 and FEAT-0 refer to each other.** FEAT-0 draws vizzori; FEAT-1 draws the edge from vizzori to sluice. So R1 and R3 first agree what remains of this link after the rewrite, and record it in one PR to FEAT-1. Then each writes their own part. FEAT-1's decision 0001 lists what the joint edit changes. They merge in the order `loam dependencies` gives: now FEAT-1, then FEAT-0.
 
 **Gate of wave 0:**
 - FEAT-1 and FEAT-0 are rewritten, and the owner has read them;
@@ -152,13 +154,13 @@ There is no stage 1 code until FEAT-1 and FEAT-0 are rewritten ([Notes](README.m
 
 | Step | Who | What |
 |---|---|---|
-| **1a-0** | R1 | Schemas for reviewer, settings, glossary and result. Loading and merging settings with ceilings. `config --explain`. This is the contract between jobs, so it merges first. After that only a PR that both R1 and R2 review changes the schema |
-| Think | R1 | Our thin harness: model requests and our own read-only tools, bound to the repository and commit. Each request has its own context, budget and timer, `result/<id>.json`, price. The decider: event → reviewers. The `bugs` task text. `review replay`. We do not run Claude Code in the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The service has no model key: each request goes to sluice with a pass for the run ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
-| Gateway | R3 | sluice up to its own gate, below. Until the gateway passes it, 1a is written against a fake model |
-| Collect, Publish, sweep | R2 | The GitHub connection inside the closed part's boundary. Collect: base ancestry check, fork skip, `bundle/`, `plan.json`. Publish as a separate process with the only write key: checks, one sanitizer, finding identity by place and kind, the record in the PR, one message with a line per reviewer, "did not happen", the "changed the check" mark. An hourly sweep on a schedule |
-| Service and trigger | R2 | One service image. A trigger from GitHub events, a fallback CI file with no keys. The trigger carries no rights: the service itself rereads the PR and the settings at base. Repeats are merged, and each repository has a run limit. The model key lives in the service, not in CI ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)) |
+| **1a-0** | R1 | Since 2026-12-27 the command on a laptop, its measurement and the verification come first ([plan](review-plan.md), steps 1–3), and this contract grows out of them. Schemas for reviewer, settings and result. Loading and merging settings with ceilings. `config --explain`. This is the contract between jobs, so it merges first. After that only a PR that both R1 and R2 review changes the schema |
+| Think | R1 | Our thin harness: model requests and our own read-only tools, bound to the repository and commit. Each request has its own context, budget and timer, `result/<id>.json`, price. The decider: pull request → reviewers. The `bugs` task text. `review replay`. We do not run Claude Code in the service ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). The service has no model key: each request goes to sluice with a pass for the run ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
+| Gateway | R3 | sluice up to its own gate, below. Until the gateway passes it, the service is written against a fake gateway, and the reviewer runs on a developer's computer with a separate key |
+| Collect, Publish, sweep | R2 | The GitHub connection inside the closed part's boundary. Collect: base ancestry check, fork skip, `bundle/`, `plan.json`. Publish as a separate process with the only write key: checks, one sanitizer, finding identity by place and kind, the record in the PR, one message with a line per reviewer, "did not happen", the "changed the check" mark. The round every couple of minutes, which is also the sweep |
+| Service and trigger | R2 | One service image. The first trigger is the round; GitHub events come later, if a couple of minutes is too long. A trigger carries no rights: the service itself rereads the PR and the settings at base. Repeats are merged, and each repository has a run limit. There is no model key in the service or in CI ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md)) |
 | Harmful PRs | R4 | Runs the set on the test repository as soon as the service is built |
-| Trial replay | Owner and R1 | `review replay` on the trial's 10 PRs and 4 spare ones, through sluice. The trial's code is closed; the owner runs it, or someone the owner gives access to (section 6) |
+| Trial replay | Owner and R1 | `review replay` on the trial's 10 PRs, and on 6 more for the final check. First before the service is built, with the separate key, then once more through sluice. The trial's code is closed; the owner runs it, or someone the owner gives access to (section 6) |
 
 **Gate 1a** ([ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [Reviewers](reviewers.md), sections 10 and 11):
 - the replay found at least 6 of 7 known bugs, and at least a third of the findings are worth fixing. It also gives the first real price of a run;
@@ -235,7 +237,7 @@ Schedules, each team's share of machines and money, a second host for agents, th
 
 These dependencies are hard. Everything else can move.
 
-1. **Review code only after FEAT-1 is rewritten. sluice rules only after FEAT-0 is rewritten.** sluice checks itself against this repository's documents at a pinned version (`DOCS_REV`).
+1. **Review code only after FEAT-1 is rewritten and read by the owner. sluice rules only after FEAT-0 is rewritten.** sluice checks itself against this repository's documents at a pinned version (`DOCS_REV`).
 2. **Collect, Think and Publish only after the 1a-0 schemas.**
 3. **A real repository, even vizzori itself, only after the set of harmful PRs and the short-lived key.**
 4. **`naming` to `on` only after 20 marks with at least a third useful.**
@@ -375,8 +377,8 @@ Date: 2026-12-22. Every wish from the notes and ADRs in one place, each with the
 | Wish | Status | Stream | When | Source |
 |---|---|---|---|---|
 | Several configurable reviewers | Decided | R1 | 1a, 1b | [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) |
-| Reads the PR description and discussion, and trusts them only so far | Needed | R1 | FEAT-1, 1a | [Parts](parts.md), 1.4 A |
-| Verification by confidence, with a mini agent on `strong` | Needed | R1 | FEAT-1, 1a | [Parts](parts.md), 1.4 B |
+| Reads the PR description and discussion, and trusts them only so far | Needed | R1 | 1d, together with replies. Moved from 1a on 2026-12-27 | [Parts](parts.md), 1.4 A |
+| Verification with a mini agent on `strong` | Decided 2026-12-27: every finding. Choosing the way by confidence waits for numbers | R1 | FEAT-1, 1a | [Parts](parts.md), 1.4 B |
 | A person is called only after a check | Proposed | R1 | 1d | [Parts](parts.md), 1.4 C |
 | Answers in a PR when mentioned | Needed | R1, trigger R2 | Proposed 1d | [Parts](parts.md), 1.4 D |
 | Learns from the team's answers | Needed | R1 | Proposed stage 2 | [Parts](parts.md), 1.4 D |

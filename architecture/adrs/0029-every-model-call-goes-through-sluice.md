@@ -1,6 +1,6 @@
 # 29. Every model call goes through sluice; a person may hold a key of their own with its own limit
 
-Status: accepted on 2026-12-22 for the owner's requirement (everything reaches the model through the gateway; people may have a limit of their own, that is a key of their own with a limit). Amends [0002](0002-sluice-is-its-own-product.md) (review reaches the provider without sluice), [0024](0024-review-is-a-set-of-configurable-reviewers.md) (key slots held by review) and [0026](0026-triggers-wake-one-trusted-service.md) (the light agents' model key lives in the service). Who pays for a run, the kinds of limits, when personal keys arrive and the stage order are proposals the owner can change
+Status: accepted on 2026-12-22 for the owner's requirement (everything reaches the model through the gateway; people may have a limit of their own, that is a key of their own with a limit). Amends [0002](0002-sluice-is-its-own-product.md) (review reaches the provider without sluice), [0024](0024-review-is-a-set-of-configurable-reviewers.md) (key slots held by review) and [0026](0026-triggers-wake-one-trusted-service.md) (the light agents' model key lives in the service). Who pays for a run, the kinds of limits, when personal keys arrive and the stage order are proposals the owner can change; amended on 2026-12-27, when the owner accepted the [plan for building the review](../../research/review-plan.md) (until sluice passes its gate, a developer may measure the reviewer with a separate key)
 Date: 2026-12-22
 
 ## Context
@@ -89,8 +89,12 @@ at stage 5. Reports still wait.
 **Defaults, chosen without asking the owner.** The owner can change each one:
 
 - Review keeps its own provider key, the company's, apart from the agents' key.
-- Development of 1a before sluice's gate uses a fake model. Every request to a real model, the
-  replay of `bugs` on the trial's pull requests included, goes through sluice.
+- Until sluice passes its gate, a developer may run the reviewer and its replay on their own computer
+  with a separate provider key. The key is used for nothing else and has a small monthly limit at the
+  provider, 100 dollars. The service never gets a provider key: until sluice's gate it is written
+  against a fake gateway. When sluice passes its gate the key is revoked, and the replay runs once
+  more through sluice. Accepted by the owner on 2026-12-27; before that every request to a real
+  model, the replay included, had to go through sluice.
 - sluice's gate gets a light-agent case: our own harness, holding a pass, finishes the review of a
   test pull request.
 - Personal keys: from stage 3 the owner issues them by a command; from stage 4 a person gets their
@@ -102,13 +106,13 @@ at stage 5. Reports still wait.
 
 ## Consequences
 
-- Stage 1 waits for sluice. Before, sluice did not depend on review and was not on the path of
+- The review service waits for sluice; the command on a laptop and its measurement do not. Before, sluice did not depend on review and was not on the path of
   stage 1. Now 1a goes live only after sluice's gate, and the person who writes sluice is on the
   path of stage 1.
 - At stage 1 someone has to watch two programs and a database: the review service, sluice and the
   Postgres in which sluice counts money. Before, it was one program with no database. Review's own
   records still lie in the pull request and in run files.
-- Review depends on sluice being up. If sluice is down, review waits, and the hourly sweep runs
+- Review depends on sluice being up. If sluice is down, review waits, and the sweep runs
   the pull requests it missed. One more hop sits between review and the model; its cost in time is
   not measured.
 - The stop rule of sluice now decides stage 1 as well. If it fires, LiteLLM at a pinned version

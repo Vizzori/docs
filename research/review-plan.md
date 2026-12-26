@@ -1,6 +1,6 @@
 # Plan for building the review
 
-Date: 2026-12-23. This is a proposal; the owner decides. It cuts piece 1a of the [Roadmap](roadmap.md) into small steps, so that something works after each one. What the review is and why is in [Reviewers](reviewers.md), [Parts](parts.md), section 1, [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) and [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md). Where this plan departs from them is in section 6.
+Date: 2026-12-23. **Accepted by the owner on 2026-12-27,** with the answers advised in section 7. It cuts piece 1a of the [Roadmap](roadmap.md) into small steps, so that something works after each one. What the review is and why is in [Reviewers](reviewers.md), [Parts](parts.md), section 1, [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md), [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) and [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md). Where this plan changed them is in section 6.
 
 ## 1. Answer
 
@@ -61,12 +61,14 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 - **0.3** Go through the 19 architecture requirements the same way, and redraw the parts and the review flow.
 - **0.4** FEAT-0 calls two operations of the old service, `submitReview` and `getReview`. Removing them is one joint edit with whoever rewrites FEAT-0.
 
+**Written on 2026-12-27:** 0.1, 0.2 and 0.3, in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md). The step is done when the owner has read it. 0.4 is open: until then the two operations stay named in FEAT-1's `openapi.yaml`, marked as not built.
+
 ### Step 1. A command on a laptop
 
 - **1.1 The folder.** `review/` in the vizzori repository: TypeScript, tests, CI. Before it, the old code is deleted (section 7, question 3).
 - **1.2 Tools that only read.** Read a file, search, list files. They read from git at the exact commit, not from the disk. So nothing is checked out, a link in the repository leads nowhere, and there is nothing to run.
 - **1.3 The conversation with the model.** Our own loop: request, tool, answer, again. Limits on turns, time and money. The model's address and the token come from the environment, so the same code talks to a fake model in tests, to the provider, or to sluice.
-- **1.4 The finding.** Its shape: place, kind, severity, confidence, how the code fails, what follows. The task text of `bugs` in a file, as in section 3 of [Reviewers](reviewers.md). The program itself drops a finding of another kind, one whose lines are not in the diff, and one that does not say how the code fails.
+- **1.4 The finding.** Its shape: place, kind, severity, confidence, how the code fails, what follows. The task text of `bugs` in a file, as in section 3 of [Reviewers](reviewers.md). The file's format has a place for `skills` and for `ladder`, as the [Roadmap](roadmap.md) asks; until they work, a value there is refused. The program itself drops a finding of another kind, one whose lines are not in the diff, and one that does not say how the code fails.
 - **1.5 The command.** `vizzori review --base main --head my-branch`. It prints the findings and writes a run record: model, hash of the task text, files read, tokens, price, time.
 
 **Check.** Three planted bugs are found. A change without bugs gives "no findings, read N of M files". When the model does not answer, the command says "did not happen" and exits with an error.
@@ -126,7 +128,7 @@ Findings go into the one message with links to lines. Separate comments on lines
 
 | What | Needed for | Until then |
 |---|---|---|
-| sluice passed its gate | Step 5, the pass | Steps 1–4 work without it, if the answer to question 1 is yes. Step 5 is written against a fake gateway |
+| sluice passed its gate | Step 5, the pass | Steps 1–4 work without it, on a separate key with a small limit (section 7, question 1). Step 5 is written against a fake gateway |
 | The set of harmful PRs | Step 6 | Does not hold anything else up |
 | A test repository and a bot account on GitHub | Step 4 | Steps 1–3 need no host at all |
 | Main branch protection in vizzori | Step 6 | |
@@ -143,9 +145,9 @@ One at a time, each with a small plan of its own. The order is from the [Roadmap
 
 ## 6. How this departs from the other notes
 
-If the owner agrees, the notes are corrected; until then they stand.
+The notes were corrected on 2026-12-27, when the owner accepted the plan. The column "Before" is what they said until then.
 
-| What | Now | Here |
+| What | Before | Here |
 |---|---|---|
 | Model before sluice | A fake model only; every real request, the replay included, goes through sluice. A default in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) | On a developer's computer, steps 1–4 may use a separate key with a small limit. The service never gets a key |
 | When the replay happens | At gate 1a, with everything already built | Step 2, before the service |
@@ -154,12 +156,14 @@ If the owner agrees, the notes are corrected; until then they stand.
 | First trigger | GitHub events | A round every couple of minutes, events later |
 | FEAT-1 | Rewritten for the whole of stage 1 | Rewritten for the basic review; the rest gets features of its own |
 
-## 7. What the owner decides
+## 7. What the owner decided
 
-1. **A separate key for development, before sluice is ready?** We advise yes. Otherwise step 2 waits for sluice, and we learn whether the reviewer is any good only after that. Default while there is no answer: ADR 29 stands, and step 2 waits.
-2. **How much money for it?** One full replay is 10 PRs three times, 30 runs. With the ceiling of $3 a run from [Reviewers](reviewers.md) that is at most $90; the real price is unknown until the first run. We advise a limit of $100 a month at the provider, and one run of each PR first.
-3. **Delete the old vizzori code before step 1?** We advise yes: it is in another language and describes another service. It stays in git history.
-4. **Cut FEAT-1 down to the basic review?** We advise yes.
+On 2026-12-27 the owner accepted the plan as a whole, so each answer is the one advised here.
+
+1. **A separate key for development, before sluice is ready?** **Yes.** Otherwise step 2 waits for sluice, and we learn whether the reviewer is any good only after that. The exception is recorded in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) and ends when sluice passes its gate.
+2. **How much money for it?** One full replay is 10 PRs three times, 30 runs. With the ceiling of $3 a run from [Reviewers](reviewers.md) that is at most $90; the real price is unknown until the first run. **A limit of $100 a month at the provider, and one run of each PR first.**
+3. **Delete the old vizzori code before step 1?** **Yes,** in a separate commit, and the owner is asked once more right before it. The code is in another language and describes another service. It stays in git history.
+4. **Cut FEAT-1 down to the basic review?** **Yes.**
 
 ## 8. What to trust with caution
 
