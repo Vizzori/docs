@@ -47,7 +47,7 @@ Ten rules shape the products now:
   [0001, five repositories](architecture/adrs/0001-five-repositories.md)). There are two exceptions:
   a code host requires a repository (a marketplace listing, or a test repository on each host), or
   a trust boundary cannot be held inside a repository. Listings and test repositories are not
-  products. Since [ADR 0025](architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), the page has a repository of its own as well.
+  products. Since [ADR 0025](architecture/adrs/0025-the-page-has-a-repository-of-its-own.md), the page has a repository of its own as well, and since [ADR 0031](architecture/adrs/0031-the-test-platform-is-a-project-of-its-own.md) the test platform does.
 - Inside vizzori, the closed part holds the code host's key. Its image is built only from its own
   code. The adapters for GitHub, GitLab and Bitbucket live inside the closed part's boundary, and a
   named person reviews every change to them. The review program takes the adapters from the closed

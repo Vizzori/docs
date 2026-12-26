@@ -1,6 +1,6 @@
 # 23. New code goes into vizzori
 
-Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0025](0025-the-page-has-a-repository-of-its-own.md) on 2026-12-22 (the page has a repository of its own); amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (no team settings repository: settings live in the closed part's database)
+Status: accepted; supersedes [0001](0001-five-repositories.md); amended on 2026-12-22 (the `review/` folder and the review settings templates, [0024](0024-review-is-a-set-of-configurable-reviewers.md)); amended by [0025](0025-the-page-has-a-repository-of-its-own.md) on 2026-12-22 (the page has a repository of its own); amended by [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) on 2026-12-23 (no team settings repository: settings live in the closed part's database); amended by [0031](0031-the-test-platform-is-a-project-of-its-own.md) on 2026-12-27 (the test platform is a project of its own)
 Date: 2026-12-21; amended 2026-12-22
 
 ## Context
@@ -64,7 +64,7 @@ The closed part holds the code host's key, so inside vizzori:
 - the page's libraries never get into the closed part's image.
 
 **A new repository is created only when a code host requires one, or when a trust boundary cannot
-be held inside a repository.** [0025](0025-the-page-has-a-repository-of-its-own.md) adds a third exception: the page. A host requires one for:
+be held inside a repository.** [0025](0025-the-page-has-a-repository-of-its-own.md) adds a third exception: the page. [0031](0031-the-test-platform-is-a-project-of-its-own.md) adds a fourth: the test platform. A host requires one for:
 
 - a marketplace listing (GitHub Marketplace, the GitLab catalog, an Atlassian listing);
 - a test repository on each host, because a host's CI runs only on that host.

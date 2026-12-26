@@ -371,6 +371,7 @@ Date: 2026-12-22. Every wish from the notes and ADRs in one place, each with the
 | Settings decide what to do without a person's answer | Needed. A draft in Parts | R2 | Question contract in wave 0, file at stage 2 | [Parts](parts.md), 2.2 |
 | Every agent learns from people's answers in PRs, for a team or a repository: names, style, "how we do it here". Never the security level or what the administrator set. One store for settings, locks, agents, skills and what was learned; agents and skills combine | Needed (2026-12-23) | R1. Store and locks R2, screens R5 | The `skills` field in the profile contract in wave 0, the reviewer at stage 2, other agents from stage 3 | [Parts](parts.md), 2.11 |
 | Agents, skills and flows are built all the time, and anyone may make their own. Everything lives in the closed part's database at four levels: company, team, repository, person | Decided | R2. Schemas R1, screens R5 | The store at stage 2, the personal level at stage 4 | [ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) |
+| An independent test platform: component, load, chaos and end-to-end tests of our own products | Needed, as a project of its own (2026-12-27) | Not assigned. Not the author of the part it tests | In pieces from step 1 of the [plan](review-plan.md) | [The test platform](test-platform.md) |
 
 ### Reviewer
 

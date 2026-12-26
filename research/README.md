@@ -11,6 +11,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 | [Services we need](services-we-need.md) | What we build and what we drop, 5 stages, security rules | 2026-12-21 | Current |
 | [Reviewers a team configures](reviewers.md) | Review as a set of configurable reviewers: errors and names, the settings file, models, keys, stage 1 | 2026-12-22 | Current |
 | [Plan for building the review](review-plan.md) | Piece 1a in seven small steps: a command on a laptop, measuring, verification, a message in the PR, a service. What waits, and what it changed in the other notes | 2026-12-23 | Current. Accepted by the owner on 2026-12-27 |
+| [The test platform](test-platform.md) | Component, load, chaos and end-to-end tests of our own products: fakes, an environment for one run, faults, and rules that must always hold | 2026-12-27 | Current. The main points are decided |
 | [Running our own agents](own-agents.md) | How we run agents ourselves: shepherd, the sluice gateway, the agent machine, pieces 3a–3c | 2026-12-21 | Current |
 | [Which projects we need and what to call them](projects-and-names.md) | Which repositories stay live, what goes into vizzori as folders, where the name Vizzori comes from | 2026-12-21 | Current |
 | [Roadmap for several developers](team-roadmap.md) | Roles, parallel streams, waves with gates, what must not run in parallel, the page as a folder in vizzori or a repository of its own, questions for the owner | 2026-12-22 | Current. A proposal; the owner decides |
@@ -66,6 +67,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - the description and the discussion of a PR are read together with replies, in 1d ([Parts](parts.md), section 1.4 A);
   - the first trigger is a round every couple of minutes, and host events come later ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
 - **[FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) is rewritten for the basic review only.** The 22 requirements that wait for features of their own are listed in it. The owner has not read it yet.
+- **Needed, 2026-12-27: an independent test platform** for component, load, chaos and end-to-end tests. **Decided the same day: it is a project of its own,** recorded in [ADR 31](../architecture/adrs/0031-the-test-platform-is-a-project-of-its-own.md). The rest is in [The test platform](test-platform.md).
 
 ## Next
 
