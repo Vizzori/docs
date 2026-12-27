@@ -61,13 +61,17 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 
 ## Decided on 2026-12-27
 
-- **The [plan for building the review](review-plan.md) is accepted.** We first measure our own reviewer on old PRs and only then build the service around it. What changed in the other notes:
-  - until sluice passes its gate, a developer may run the reviewer on their own computer with a separate key that has a small limit; the service never gets a key ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md));
+- **The [plan for building the review](review-plan.md) is accepted.** It first measured our own reviewer on old PRs and only then built the service around it; the next section changed that. What changed in the other notes:
+  - a separate key for a developer's computer until sluice passes its gate, not used since 2026-12-28; the service never gets a key ([ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md));
   - every finding is verified by a second agent, and confidence is only recorded ([Parts](parts.md), section 1.4 B);
   - the description and the discussion of a PR are read together with replies, in 1d ([Parts](parts.md), section 1.4 A);
   - the first trigger is a round every couple of minutes, and host events come later ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)).
 - **[FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) is rewritten for the basic review only.** The 22 requirements that wait for features of their own are listed in it. The owner has not read it yet.
 - **Needed, 2026-12-27: an independent test platform** for component, load, chaos and end-to-end tests. **Decided the same day: it is a project of its own,** recorded in [ADR 31](../architecture/adrs/0031-the-test-platform-is-a-project-of-its-own.md). The rest is in [The test platform](test-platform.md).
+
+## Decided on 2026-12-28
+
+- **A real model is used only at integration.** It answers differently each time, so it cannot test our code. Everything before that is built and tested on a fake model, and the [plan](review-plan.md) measures the reviewer in step 6, after the service.
 
 ## Next
 

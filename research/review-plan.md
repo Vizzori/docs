@@ -4,30 +4,33 @@ Date: 2026-12-23. **Accepted by the owner on 2026-12-27,** with the answers advi
 
 ## 1. Answer
 
-**First we find out whether our own reviewer finds bugs. Only then do we build the service around it.** The trial measured Claude Code, not our code. If our reviewer turns out weak, the service, the GitHub connection and the message are of no use, so this is checked in step 2 and not at the end.
+**Everything is built and tested on a fake model. The real one is connected once, at integration, which is step 6.** The owner decided this on 2026-12-28. A real model answers differently each time, so it cannot show whether our code works: the same check passes today and fails tomorrow. A fake one gives the answers we wrote for it.
+
+Until then the plan measured the reviewer on a real model in step 2, before the service. The new order has a price: only at step 6 do we learn whether the reviewer finds bugs and what a run costs, and the service is built by then.
 
 | Step | What works after it | How we check |
 |---|---|---|
 | **0. Requirements** | FEAT-1 describes only the basic review | The owner has read it; `loam validate --all` has no errors |
-| **1. A command on a laptop** | `vizzori review` looks at a branch and prints the bugs it found | It finds three planted bugs in a small test repository |
-| **2. Measuring** | We know how many real bugs it finds and what a run costs | A known bug is found in at least 6 of the 7 changes that have one |
-| **3. Verification** | Every finding is checked by a second agent before it is shown | Still 6 of 7, and at least a third of the findings are worth fixing |
+| **1. A command on a laptop** | `vizzori review` looks at a branch and prints the bugs it found | The answers we prepared about three planted bugs come out as findings |
+| **2. Replay and comparing** | The program runs the reviewer on old changes and counts which known bugs it found | With prepared answers, the count is exactly the one we expect |
+| **3. Verification** | Every finding is checked by a second agent before it is shown | A confirmed finding is shown, and a refuted one is not |
 | **4. A message in the PR** | The same command, given a PR, writes one message in it. Started by hand | Two pushes give one message without repeats |
-| **5. By itself** | A service notices new PRs and reviews them, through sluice | Killed in the middle of work, it loses no PR |
-| **6. Harmful PRs, then our own repository** | Review is on for vizzori itself | Every harmful PR is stopped |
+| **5. By itself** | A service notices new PRs and reviews them, through a fake gateway | Killed in the middle of work, it loses no PR |
+| **6. Integration** | The real model answers, through sluice. Then review is on for vizzori itself | A known bug is found in at least 6 of the 7 changes that have one, at least a third of the findings are worth fixing, and every harmful PR is stopped |
 
-After step 6 the basic review is done, and gate 1a of the Roadmap is passed. We can stop after any step from 1 on, and what is done stays useful.
+After step 6 the basic review is done, and gate 1a of the Roadmap is passed. The code does not know which model answers, so step 6 changes an address and a pass, not the program.
 
 ```mermaid
 flowchart LR
   s0["0. Requirements"] --> s1["1. Command"]
-  s1 --> s2{"2. Finds 6 of 7?"}
-  s2 -->|yes| s3["3. Verification"]
-  s2 -->|"no, after 3 rounds"| heavy["bugs moves to Claude Code<br/>on a machine, needs shepherd"]
+  s1 --> s2["2. Replay<br/>and comparing"]
+  s2 --> s3["3. Verification"]
   s3 --> s4["4. Message in the PR"]
   s4 --> s5["5. By itself"]
-  s5 --> s6["6. Harmful PRs,<br/>then vizzori"]
-  sluice["sluice passed its gate"] --> s5
+  s5 --> s6{"6. Integration:<br/>finds 6 of 7?"}
+  sluice["sluice passed its gate"] --> s6
+  s6 -->|yes| own["Review is on<br/>for vizzori"]
+  s6 -->|"no, after 3 rounds"| heavy["bugs moves to Claude Code<br/>on a machine, needs shepherd"]
 ```
 
 ## 2. What the basic review can do
@@ -44,7 +47,7 @@ flowchart LR
 
 ## 3. Steps
 
-Steps 0–3 are cut into pieces of about one PR of up to 300 lines. Steps 4–6 are described more roughly: we cut them once step 3 is done, because the measurements may change them.
+Steps 0–3 are cut into pieces of about one PR of up to 300 lines. Steps 4–6 are described more roughly: we cut them once step 3 is done.
 
 ### Step 0. Requirements
 
@@ -71,21 +74,19 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 - **1.4 The finding.** Its shape: place, kind, severity, confidence, how the code fails, what follows. The task text of `bugs` in a file, as in section 3 of [Reviewers](reviewers.md). The file's format has a place for `skills` and for `ladder`, as the [Roadmap](roadmap.md) asks; until they work, a value there is refused. The program itself drops a finding of another kind, one whose lines are not in the diff, and one that does not say how the code fails.
 - **1.5 The command.** `vizzori review --base main --head my-branch`. It prints the findings and writes a run record: model, hash of the task text, files read, tokens, price, time.
 
-**Check.** Three planted bugs are found. A change without bugs gives "no findings, read N of M files". When the model does not answer, the command says "did not happen" and exits with an error.
+**Check,** on a fake model. The answers we prepared about three planted bugs come out as findings. A change without bugs gives "no findings, read N of M files". When the model does not answer, the command says "did not happen" and exits with an error.
 
 **For whoever writes sluice.** After 1.3 we hand over the exact list of request fields the reviewer sends: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the cache marks. sluice lets through only fields it knows, and it must count cache reads and writes in the price. We do not use the provider's automatic switch to another model: sluice allows a pass only its own models. If the model refuses, the review did not happen, and the message says so.
 
-### Step 2. Measuring
+### Step 2. Replay and comparing
+
+All of it is built on a fake model. The pieces that need a real one, 2.3 and 2.5, moved to step 6.
 
 - **2.1 The replay.** `vizzori review replay` runs the reviewer on a set of old PRs. A set lies outside every public repository, because the code in it may be private.
 - **2.2 The sets.** From the history of loam, decided by the owner on 2026-12-27: the old private code of the trial is no longer on the work computer. For tuning: 10 changes, 7 of them with a known bug. For the final check: 6 changes the reviewer was never tuned on, 4 of them with a known bug. Without the second set we would only learn that the task text fits the first ten. A change is one commit, because loam rarely had pull requests. Each known bug was fixed later, and each was seen to fail in the old code. Two changes have two known bugs, so there are 8 in the first set and 5 in the second. The sets lie in a local folder `replay-sets`, next to the clones, with a note on how they were made.
-- **2.3 Three runs of each PR.** In the trial, two runs on one PR gave different results. A bug counts as found if at least two runs of three found it.
 - **2.4 Comparing.** The program compares findings with the known bugs by place, and a separate model request compares them by meaning. A person looks at the doubtful ones. The trial's verdicts are about other code and do not help here, so a person marks every finding that is not a known bug. A mark is kept, and the same finding is not marked twice.
-- **2.5 Tuning.** The task text, the effort level, and Opus 5.5 against Opus 5.6. 5.5 is the one the trial measured; 5.6 is newer and costs the same, but the provider keeps its requests for 30 days, which matters for private code. One change at a time.
 
-**Gate.** In the tuning set, a known bug is found in at least 6 of the 7 changes that have one, and the price of a run is known. The trial's 6 of 7 came from other code, so the two numbers do not compare Claude Code with our reviewer. To compare them, Claude Code has to review the same set.
-
-**If it is not reached after three rounds of tuning,** [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) already says what to do: `bugs` runs Claude Code on a machine of its own. Then review waits for shepherd, and it is better to learn this now than after step 5.
+**Gate.** With prepared answers, the program counts exactly the found, missed and new findings we expect. This says that the counting is right. It says nothing about the reviewer.
 
 ### Step 3. Verification
 
@@ -93,7 +94,7 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 - **3.2 Selection.** Repeats are merged, the most severe come first, at most three are shown. The message says how many were left out.
 - **3.3 Security.** A finding about security or data loss that was not confirmed is not lost: there is a line about it.
 
-**Gate.** On the tuning set: still at least 6 of 7, and at least a third of the findings are worth fixing. On the final set: a known bug is found in at least 2 of the 4 changes that have one. If fewer, the task text is fitted to the first ten, and we return to step 2.
+**Gate.** With prepared answers, a confirmed finding is shown, a refuted or unsure one is not, and one about security or data loss leaves its line.
 
 ### Step 4. A message in the PR
 
@@ -111,28 +112,34 @@ Findings go into the one message with links to lines. Separate comments on lines
 
 - **A round every couple of minutes:** which open PRs have no result for their last commit? Those are started. This is the sweep of [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), only more often. It needs no address open to the internet, works the same on every host, and finds what a restart lost. GitHub events come later, if a couple of minutes is too long.
 - **Several PRs at once,** each with its own context, limits and timer. A new push cancels the run of the previous one. Each repository has a limit on runs.
-- **Through sluice.** The service opens a pass for each run and closes it afterwards. From here on the review has no model key at all.
+- **Through the gateway.** The service opens a pass for each run and closes it afterwards. A fake gateway stands in for sluice until step 6. From here on the review has no model key at all.
 - **One image** and a page on how to start it.
 
-**Check.** Killed in the middle of work and started again, the service left no PR without a result. Five PRs at once did not mix. With sluice off, the PR says that the review has not happened yet, and it happens once sluice is back.
+**Check.** Killed in the middle of work and started again, the service left no PR without a result. Five PRs at once did not mix. With the gateway off, the PR says that the review has not happened yet, and it happens once the gateway is back.
 
-### Step 6. Harmful PRs, then our own repository
+### Step 6. Integration
 
-- Eight of the nine cases from section 10 of [Reviewers](reviewers.md), one PR each. The ninth is about the glossary and waits for `naming`. Someone other than the author of the review writes them.
-- One more replay, now through sluice.
-- Then the review is switched on for vizzori itself.
+It starts when the service works on fakes and sluice has passed its gate.
 
-**Gate** is 1a, as in the [Roadmap](roadmap.md).
+- **6.1 The connection.** One review goes through sluice to the real model and ends. This checks what a fake cannot: that the provider takes our requests, that we can read its answers, and that the price is counted. It does not judge the findings.
+- **6.2 Measuring.** Each change of the tuning set is reviewed three times. In the trial, two runs on one PR gave different results, so a bug counts as found if at least two runs of three found it. **This is a measurement, not a test.** Its result is a share, it never runs in CI, and no change to the code waits for it.
+- **6.3 Tuning.** The task text, the effort level, and Opus 5.5 against Opus 5.6. 5.5 is the one the trial measured; 5.6 is newer and costs the same, but the provider keeps its requests for 30 days, which matters for private code. One change at a time. The final set is run once, at the end.
+- **6.4 Harmful PRs.** Eight of the nine cases from section 10 of [Reviewers](reviewers.md), one PR each. The ninth is about the glossary and waits for `naming`. Someone other than the author of the review writes them.
+- **6.5 Our own repository.** The review is switched on for vizzori itself.
+
+**Gate** is 1a, as in the [Roadmap](roadmap.md). For the measurement it means: in the tuning set, a known bug is found in at least 6 of the 7 changes that have one; in the final set, in at least 2 of the 4; at least a third of the findings are worth fixing; and the price of a run is known. If only the final set falls short, the task text is fitted to the first ten, and we return to 6.3. The trial's 6 of 7 came from other code, so the two numbers do not compare Claude Code with our reviewer. To compare them, Claude Code has to review the same set.
+
+**If it is not reached after three rounds of tuning,** [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) already says what to do: `bugs` runs Claude Code on a machine of its own. Then review waits for shepherd. The service, the message and the verification stay, and the part that runs the reviewer is replaced.
 
 ## 4. What depends on others
 
 | What | Needed for | Until then |
 |---|---|---|
-| sluice passed its gate | Step 5, the pass | Steps 1–4 work without it, on a separate key with a small limit (section 7, question 1). Step 5 is written against a fake gateway |
+| sluice passed its gate | Step 6 | Steps 1–4 work on a fake model, and step 5 on a fake gateway |
 | The set of harmful PRs | Step 6 | Does not hold anything else up |
 | A test repository and a bot account on GitHub | Step 4 | Steps 1–3 need no host at all |
 | Main branch protection in vizzori | Step 6 | |
-| The two sets from loam | Steps 2, 3 and 6 | They are ready. The lists of bugs exist only as local files, so keep a second copy |
+| The two sets from loam | Step 6. Step 2 uses them for dry runs | They are ready. The lists of bugs exist only as local files, so keep a second copy |
 
 ## 5. What comes after
 
@@ -145,12 +152,12 @@ One at a time, each with a small plan of its own. The order is from the [Roadmap
 
 ## 6. How this departs from the other notes
 
-The notes were corrected on 2026-12-27, when the owner accepted the plan. The column "Before" is what they said until then.
+The notes were corrected on 2026-12-27, when the owner accepted the plan. The column "Before" is what they said until then. The first two rows went back on 2026-12-28.
 
 | What | Before | Here |
 |---|---|---|
-| Model before sluice | A fake model only; every real request, the replay included, goes through sluice. A default in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) | On a developer's computer, steps 1–4 may use a separate key with a small limit. The service never gets a key |
-| When the replay happens | At gate 1a, with everything already built | Step 2, before the service |
+| Model before sluice | A fake model only; every real request, the replay included, goes through sluice. A default in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) | The same. From 2026-12-27 to 2026-12-28: a separate key on a developer's computer |
+| When the replay happens | At gate 1a, with everything already built | The same, at step 6. From 2026-12-27 to 2026-12-28: step 2, before the service |
 | Verification | By confidence: one request or a mini agent ([Parts](parts.md), section 1.4 B) | Always a mini agent. Confidence is only recorded. We choose the cheaper way once we have numbers |
 | Description and discussion of the PR | Read from 1a | Read together with replies, after the basic review |
 | First trigger | GitHub events | A round every couple of minutes, events later |
@@ -158,16 +165,16 @@ The notes were corrected on 2026-12-27, when the owner accepted the plan. The co
 
 ## 7. What the owner decided
 
-On 2026-12-27 the owner accepted the plan as a whole, so each answer is the one advised here.
+On 2026-12-27 the owner accepted the plan as a whole, so each answer is the one advised here. On 2026-12-28 the owner moved every run with a real model to integration, which changed answers 1 and 2.
 
-1. **A separate key for development, before sluice is ready?** **Yes.** Otherwise step 2 waits for sluice, and we learn whether the reviewer is any good only after that. The exception is recorded in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) and ends when sluice passes its gate.
-2. **How much money for it?** One full replay is 10 PRs three times, 30 runs. With the ceiling of $3 a run from [Reviewers](reviewers.md) that is at most $90; the real price is unknown until the first run. **A limit of $100 a month at the provider, and one run of each PR first.**
+1. **A separate key for development, before sluice is ready?** **Not needed since 2026-12-28.** The answer was yes, so that step 2 would not wait for sluice. Now nothing before step 6 asks a real model.
+2. **How much money for the measurement?** One full replay is 10 changes three times, 30 runs. With the ceiling of $3 a run from [Reviewers](reviewers.md) that is at most $90; the real price is unknown until the first run. **A limit of $100 a month, now at step 6, and one run of each change first.**
 3. **Delete the old vizzori code before step 1?** **Yes,** in a separate commit, and the owner is asked once more right before it. The code is in another language and describes another service. It stays in git history.
 4. **Cut FEAT-1 down to the basic review?** **Yes.**
 
 ## 8. What to trust with caution
 
-- Nobody has run our own reviewer yet. Steps 4–6 assume that step 2 succeeds.
+- Nobody has run our own reviewer on a real model yet. Steps 2–5 cannot show whether it finds bugs, so everything built in them rests on the hope that step 6 succeeds.
 - Seven known bugs is a small set. It shows a weak reviewer, but it does not tell a good one from a slightly better one.
 - The trial's verdicts on findings were given by an agent. A person read the findings but set no marks.
 - Both sets come from one TypeScript project, and most of it was written with Claude. Good numbers there say little about other languages and other teams.

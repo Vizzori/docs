@@ -94,7 +94,9 @@ at stage 5. Reports still wait.
   provider, 100 dollars. The service never gets a provider key: until sluice's gate it is written
   against a fake gateway. When sluice passes its gate the key is revoked, and the replay runs once
   more through sluice. Accepted by the owner on 2026-12-27; before that every request to a real
-  model, the replay included, had to go through sluice.
+  model, the replay included, had to go through sluice. **Not used since 2026-12-28:** the owner
+  moved every run with a real model to integration, which comes after sluice's gate, so no separate
+  key is needed.
 - sluice's gate gets a light-agent case: our own harness, holding a pass, finishes the review of a
   test pull request.
 - Personal keys: from stage 3 the owner issues them by a command; from stage 4 a person gets their

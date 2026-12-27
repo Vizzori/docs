@@ -320,10 +320,10 @@ Proposed: at 1b, repeat the same suite with the naming reviewer, since it brings
 
 **A reviewer in shadow mode** collects marks the same way, from the run records. Once it has at least 20 marks and at least a third are worth fixing, the owner moves it to `on`. This is how `naming` gets turned on.
 
-**A replay before an edit.** Before changing a reviewer's model or task text, we run `vizzori review replay --reviewer <id>` on a fixed set of PRs. For `bugs` that is the trial's 10 PRs, and 6 more that the reviewer is never tuned on.
+**A replay before an edit.** Before changing a reviewer's model or task text, we run `vizzori review replay --reviewer <id>` on a fixed set of PRs. For `bugs` that is 10 changes from the history of loam, and 6 more that the reviewer is never tuned on.
 
-Our task text for `bugs` must pass such a replay before the service is built ([plan](review-plan.md), steps 2 and 3):
-- find no fewer than the trial: 6 of the 7 known bugs;
+Our task text for `bugs` must pass such a replay at integration, before review is switched on for our own repository ([plan](review-plan.md), step 6):
+- find a known bug in at least 6 of the 7 changes that have one;
 - at least a third of its findings are worth fixing.
 
 The same replay gives the first real cost of a run.

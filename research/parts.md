@@ -131,7 +131,7 @@ What each part does according to the current notes. This is short; the details a
   2. Is a "review inside CI" mode needed? Default: no. Without a server, `vizzori review` works on a laptop.
   3. Where is the light agents' model key? Decided in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): only in sluice; the service holds a pass per run.
   4. Does the service need a database at stage 1? Default: none of its own. Since ADR 29 the gateway's Postgres stands from stage 1. Records live in PRs and in run files, the queue lives in memory, and the sweep finds what was lost.
-  5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine. Since 2026-12-27 the replay comes before the service is built ([plan](review-plan.md), step 2).
+  5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine. The replay happens at integration, after the service is built ([plan](review-plan.md), step 6).
 
 ### 2.2. Question to a person
 
