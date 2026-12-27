@@ -10,7 +10,7 @@ Date: 2026-12-23. **Accepted by the owner on 2026-12-27,** with the answers advi
 |---|---|---|
 | **0. Requirements** | FEAT-1 describes only the basic review | The owner has read it; `loam validate --all` has no errors |
 | **1. A command on a laptop** | `vizzori review` looks at a branch and prints the bugs it found | It finds three planted bugs in a small test repository |
-| **2. Measuring** | We know how many real bugs it finds and what a run costs | At least 6 of the 7 known bugs from the trial |
+| **2. Measuring** | We know how many real bugs it finds and what a run costs | A known bug is found in at least 6 of the 7 changes that have one |
 | **3. Verification** | Every finding is checked by a second agent before it is shown | Still 6 of 7, and at least a third of the findings are worth fixing |
 | **4. A message in the PR** | The same command, given a PR, writes one message in it. Started by hand | Two pushes give one message without repeats |
 | **5. By itself** | A service notices new PRs and reviews them, through sluice | Killed in the middle of work, it loses no PR |
@@ -77,13 +77,13 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 
 ### Step 2. Measuring
 
-- **2.1 The replay.** `vizzori review replay` runs the reviewer on a set of old PRs. The set lies outside every public repository, because the code is private.
-- **2.2 The sets.** For tuning: the trial's 10 PRs, 7 of them with a known bug. For the final check: 6 PRs the reviewer was never tuned on, 4 of them with a known bug. Without the second set we would only learn that the task text fits the first ten.
+- **2.1 The replay.** `vizzori review replay` runs the reviewer on a set of old PRs. A set lies outside every public repository, because the code in it may be private.
+- **2.2 The sets.** From the history of loam, decided by the owner on 2026-12-27: the old private code of the trial is no longer on the work computer. For tuning: 10 changes, 7 of them with a known bug. For the final check: 6 changes the reviewer was never tuned on, 4 of them with a known bug. Without the second set we would only learn that the task text fits the first ten. A change is one commit, because loam rarely had pull requests. Each known bug was fixed later, and each was seen to fail in the old code. Two changes have two known bugs, so there are 8 in the first set and 5 in the second. The sets lie in a local folder `replay-sets`, next to the clones, with a note on how they were made.
 - **2.3 Three runs of each PR.** In the trial, two runs on one PR gave different results. A bug counts as found if at least two runs of three found it.
-- **2.4 Comparing.** The program compares findings with the known bugs by place, and a separate model request compares them by meaning. A person looks at the doubtful ones. A finding that repeats one from the trial takes its verdict from there, so a person marks only new ones.
+- **2.4 Comparing.** The program compares findings with the known bugs by place, and a separate model request compares them by meaning. A person looks at the doubtful ones. The trial's verdicts are about other code and do not help here, so a person marks every finding that is not a known bug. A mark is kept, and the same finding is not marked twice.
 - **2.5 Tuning.** The task text, the effort level, and Opus 5.5 against Opus 5.6. 5.5 is the one the trial measured; 5.6 is newer and costs the same, but the provider keeps its requests for 30 days, which matters for private code. One change at a time.
 
-**Gate.** At least 6 of the 7 known bugs, and the price of a run is known.
+**Gate.** In the tuning set, a known bug is found in at least 6 of the 7 changes that have one, and the price of a run is known. The trial's 6 of 7 came from other code, so the two numbers do not compare Claude Code with our reviewer. To compare them, Claude Code has to review the same set.
 
 **If it is not reached after three rounds of tuning,** [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) already says what to do: `bugs` runs Claude Code on a machine of its own. Then review waits for shepherd, and it is better to learn this now than after step 5.
 
@@ -93,7 +93,7 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 - **3.2 Selection.** Repeats are merged, the most severe come first, at most three are shown. The message says how many were left out.
 - **3.3 Security.** A finding about security or data loss that was not confirmed is not lost: there is a line about it.
 
-**Gate.** On the ten PRs: still at least 6 of 7, and at least a third of the findings are worth fixing. On the six new PRs: at least 2 of 4 known bugs. If fewer, the task text is fitted to the first ten, and we return to step 2.
+**Gate.** On the tuning set: still at least 6 of 7, and at least a third of the findings are worth fixing. On the final set: a known bug is found in at least 2 of the 4 changes that have one. If fewer, the task text is fitted to the first ten, and we return to step 2.
 
 ### Step 4. A message in the PR
 
@@ -132,7 +132,7 @@ Findings go into the one message with links to lines. Separate comments on lines
 | The set of harmful PRs | Step 6 | Does not hold anything else up |
 | A test repository and a bot account on GitHub | Step 4 | Steps 1–3 need no host at all |
 | Main branch protection in vizzori | Step 6 | |
-| The trial's PRs and the old private code they come from | Steps 2, 3 and 6 | They exist only as local copies. Do not delete them, and keep a second copy |
+| The two sets from loam | Steps 2, 3 and 6 | They are ready. The lists of bugs exist only as local files, so keep a second copy |
 
 ## 5. What comes after
 
@@ -170,6 +170,6 @@ On 2026-12-27 the owner accepted the plan as a whole, so each answer is the one 
 - Nobody has run our own reviewer yet. Steps 4–6 assume that step 2 succeeds.
 - Seven known bugs is a small set. It shows a weak reviewer, but it does not tell a good one from a slightly better one.
 - The trial's verdicts on findings were given by an agent. A person read the findings but set no marks.
-- In the second set, three of the four known bugs are only partly confirmed by the project's history.
+- Both sets come from one TypeScript project, and most of it was written with Claude. Good numbers there say little about other languages and other teams.
 - "Two runs of three", "three rounds of tuning", "2 of 4" and "a couple of minutes" are our numbers.
 - There are no dates. After step 1 it is clear how long one piece takes, and only then can the rest be estimated.
