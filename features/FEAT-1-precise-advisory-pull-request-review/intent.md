@@ -76,7 +76,7 @@ A step is done when its requirements hold. The steps are in the
 | Step | Product requirements | Architecture requirements |
 |---|---|---|
 | 1. A command on a laptop | REVIEW-COMMAND for a branch, REVIEW-SILENCE, REVIEW-FAILURE-SCENARIO, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-ANCHOR, REVIEW-FAIL-LOUD, REVIEW-LIMITS, MODEL-CHOICE | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, ARCH-GATEWAY-RETRIES, ARCH-RUN-LIMITS, ARCH-RUN-RECORD |
-| 2. Measuring | REVIEW-REPLAY | ARCH-SAME-REVIEW |
+| 2. Replay and comparing | REVIEW-REPLAY | ARCH-SAME-REVIEW |
 | 3. Verification | REVIEW-VERIFIED, REVIEW-BUDGET | ARCH-PIPELINE-ORDER |
 | 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS |
 | 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION |
@@ -108,8 +108,8 @@ model call through sluice).
 | ID | Decision | Applied in |
 |---|---|---|
 | R1 | This feature is the basic review only. What waits is listed below | Scope |
-| R2 | The reviewer is measured before the service is built. If it finds fewer than 6 of the 7 known bugs after three rounds of tuning, `bugs` runs Claude Code on a machine of its own, and the service waits for shepherd | REVIEW-REPLAY; the plan, step 2 |
-| R3 | Until sluice passes its gate, a developer may run the command and the replay with a separate provider key that has a small monthly limit. The service never gets one. The exception ends when sluice is ready | ARCH-SINGLE-EGRESS, ARCH-KEYS-SPLIT |
+| R2 | Everything is built and tested on a fake model. The reviewer is measured on a real one at integration, after the service and through sluice (decided on 2026-12-28; until then: before the service). If it finds a known bug in fewer than 6 of the 7 changes that have one after three rounds of tuning, `bugs` runs Claude Code on a machine of its own, and the review waits for shepherd | REVIEW-REPLAY; the plan, step 6 |
+| R3 | No separate provider key is needed: before integration nothing asks a real model. The service never gets a key (changed on 2026-12-28; until then a developer could use one before sluice passed its gate) | ARCH-SINGLE-EGRESS, ARCH-KEYS-SPLIT |
 | R4 | Every finding is verified by an agent, whatever confidence the reviewer states. The confidence is recorded, so that a cheaper way can be chosen once there are numbers | REVIEW-VERIFIED |
 | R5 | The description and the discussion of a pull request are read together with replies, in 1d. Until then the reviewer sees code only | Scope |
 | R6 | The service looks for pull requests every couple of minutes. Events of the code host come later, if that is too slow | REVIEW-ROUND, ARCH-ROUND |
