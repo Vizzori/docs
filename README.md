@@ -174,7 +174,8 @@ Stage 1 is proposed to come in these pieces:
   only if a program confirms it: the term is in the glossary at the recorded commit, the quote is
   part of that term's text, and the name is on the cited added line. `naming` is switched on once
   the owner's marks of its findings pass the one-third rule, over at least 20 marks.
-- 1c: GitLab, with its own connection and trigger.
+- 1c: GitLab, with its own trigger. Its connection is built together with the one to GitHub, in 1a
+  (decided on 2026-12-28).
 - Bitbucket comes later, with its own connection and trigger. Review is not tied to one code host.
 
 These are defaults, chosen without asking the owner, who can change them:

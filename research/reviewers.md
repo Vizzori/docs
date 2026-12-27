@@ -341,7 +341,7 @@ Stage numbers are as in section 4 of [Services we need](services-we-need.md). Th
   - a round every couple of minutes, which is also the sweep;
   - the safety suite.
 - **1b, naming in shadow mode:** `naming` with the word list and the model pass, both kinds of glossary, `shadow` mode. The first trial runs in the new vizzori code with its own glossary file, once that code exists (a default, section 15).
-- **1c, GitLab:**
+- **1c, GitLab** (its connection is built in 1a, together with the one to GitHub, decided on 2026-12-28):
   - a settings repository template: `review.yaml`, the `repos:` map and the CI file;
   - the same safety suite.
 - **Question to a person.** A simple question to one person exists already at stage 1, as in section 4 of [Services we need](services-we-need.md). Only `bugs` findings of kind security, data loss or breaking can ask it. Which piece of stage 1 it belongs to is not decided yet.

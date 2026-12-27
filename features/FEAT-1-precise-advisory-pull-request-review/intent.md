@@ -116,6 +116,7 @@ model call through sluice).
 | R7 | Findings go into the one message, with links to lines. Comments on lines come together with replies | REVIEW-MESSAGE |
 | R8 | The code is TypeScript, in the `review/` folder of vizzori ([decision 0020](../../architecture/adrs/0020-rust-for-the-products-that-hold-rights.md), [decision 0023](../../architecture/adrs/0023-new-code-goes-into-vizzori.md)) | |
 | R9 | The two operations FEAT-0 calls, `submitReview` and `getReview`, stay named in openapi.yaml as not built, until one change removes them from both features | openapi.yaml; [decision 0001](adrs/0001-sluice-placed-by-two-features.md) |
+| R14 | The connections to GitHub and to GitLab are built together, in step 4, each against a stand-in for the host (decided on 2026-12-28; until then: GitLab after 1b). Where this feature says pull request, it means a merge request of GitLab, too | REVIEW-COMMAND, REVIEW-MESSAGE; the plan, step 4 |
 
 ## What waits, and what is gone
 
