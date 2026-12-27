@@ -99,7 +99,7 @@ All of it is built on a fake model. The pieces that need a real one, 2.3 and 2.5
 ### Step 4. A message in the PR
 
 - **The connections to GitHub and GitLab:** read the PR and its base, fetch the code as data, write and update one own comment. Both are built on stand-ins. GitLab was to come after 1b; the owner moved it here on 2026-12-28.
-- **Settings:** `.vizzori/review.yaml` from the main branch. For `bugs`: on or off, model, paths, limits. Ceilings on top. `config --explain` shows where each value came from.
+- **Settings:** `.vizzori/review.yaml` from the main branch. For `bugs`: on or off, model, paths, limits, number of findings. Ceilings on top. `config --explain` shows where each value came from. The form is in the README of vizzori.
 - **Publishing is a separate process.** Only it holds the key that writes to the PR, and it never sees the model. It checks the findings again and strips from the text everything the host would execute.
 - **A record in the PR** remembers what was already shown. If someone edited or erased it, the message says "did not happen".
 - **A mark "changed the check"** if the PR changes tests, CI or the review settings.
