@@ -104,7 +104,7 @@ All of it is built on a fake model. The pieces that need a real one, 2.3 and 2.5
 - **A record in the PR** remembers what was already shown. If someone edited or erased it, the message says "did not happen", and after a start by hand that what was shown before is not known. It lies in the message, signed.
 - **A mark "changed the check"** if the PR changes tests, CI, the review settings or instructions for agents. It names the files. A new test alone sets no mark.
 
-Findings go into the one message with links to lines. Separate comments on lines come together with replies: until the reviewer can answer, there is nothing to discuss under them.
+Findings go into the one message with links to lines. The links stand in one line above the quotation, by the numbers of the findings, because nobody can click on anything inside it. Separate comments on lines come together with replies: until the reviewer can answer, there is nothing to discuss under them.
 
 **Check,** on a test repository: two pushes give one message without repeats. A PR that turns `bugs` off is still reviewed, on the settings of the main branch, and is marked.
 

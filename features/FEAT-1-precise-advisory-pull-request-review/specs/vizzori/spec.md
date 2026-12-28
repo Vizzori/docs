@@ -100,6 +100,7 @@ A pull request gets one place to look at, however many times it is pushed to.
 - vizzori SHALL write one message in a pull request and SHALL update that same message after every later push.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
+- A link SHALL lead to the lines in the commit they were found in, and not to a branch. Removed lines are shown in the commit the branch began at. When the name of a file cannot stand in a link safely, or looks like a key, the message SHALL say that there is no link.
 - The labels and numbers of the message SHALL come from the record of the run, never from text a model wrote.
 - When someone else edited or deleted the record in the message, the message SHALL say that the review did not happen, and the next round SHALL review the pull request again. A review that a person starts by hand SHALL happen all the same, and its message SHALL say that what was shown before is not known.
 
