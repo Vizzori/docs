@@ -102,12 +102,19 @@ A pull request gets one place to look at, however many times it is pushed to.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
 - A link SHALL lead to the lines in the commit they were found in, and not to a branch. Removed lines are shown in the commit the branch began at. When the name of a file cannot stand in a link safely, or looks like a key, the message SHALL say that there is no link.
 - The labels and numbers of the message SHALL come from the record of the run, never from text a model wrote.
+- When the code host says that it gets too many requests, vizzori SHALL wait as long as it is told and then write the message. When that is too long to wait for, whoever started the review SHALL get it printed, with the length of the pause.
 - When someone else edited or deleted the record in the message, the message SHALL say that the review did not happen, and the next round SHALL review the pull request again. A review that a person starts by hand SHALL happen all the same, and its message SHALL say that what was shown before is not known.
 
 #### Scenario: Two pushes, one message
 - **Given** a pull request in which vizzori wrote its message for commit C
 - **When** commit D is pushed and reviewed
 - **Then** the pull request still holds one message from vizzori, and it names commit D
+
+#### Scenario: The host gets too many requests
+- **Given** a review that is done, and a code host that answers the first attempt to write with 429 and a `Retry-After` of 4 seconds
+- **When** vizzori writes the message
+- **Then** the second attempt comes no sooner than 4 seconds after the first
+- **And** the pull request holds one message with the result
 
 #### Scenario: An edited record is not trusted
 - **Given** a message whose record someone changed to say that the last commit was reviewed

@@ -102,6 +102,7 @@ All of it is built on a fake model. The pieces that need a real one, 2.3 and 2.5
 - **Settings:** `.vizzori/review.yaml` from the main branch. For `bugs`: on or off, model, paths, limits, number of findings. Ceilings on top. `config --explain` shows where each value came from. The form is in the README of vizzori.
 - **Publishing is a separate process.** Only it holds the key that writes to the PR, and it never sees the model. It checks the findings again and strips from the text everything the host would execute. The command starts it, and a person can start it alone: `vizzori review publish`. The process that starts both was given all the keys, so until step 5 the keys are apart by process and not by machine.
 - **A record in the PR** remembers what was already shown. If someone edited or erased it, the message says "did not happen", and after a start by hand that what was shown before is not known. It lies in the message, signed.
+- **A host that gets too many requests** gets the pause it wants, up to five minutes, and then the message is written. Whoever started the command hears of the pause at once, so that the queue of step 5 can stop. A longer pause ends the command: the review is printed, and `vizzori review publish` writes the message later without a new review.
 - **A mark "changed the check"** if the PR changes tests, CI, the review settings or instructions for agents. It names the files. A new test alone sets no mark.
 
 Findings go into the one message with links to lines. The links stand in one line above the quotation, by the numbers of the findings, because nobody can click on anything inside it. Separate comments on lines come together with replies: until the reviewer can answer, there is nothing to discuss under them.
@@ -112,10 +113,11 @@ Findings go into the one message with links to lines. The links stand in one lin
 
 - **A round every couple of minutes:** which open PRs have no result for their last commit? Those are started. This is the sweep of [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), only more often. It needs no address open to the internet, works the same on every host, and finds what a restart lost. GitHub events come later, if a couple of minutes is too long.
 - **Several PRs at once,** each with its own context, limits and timer. A new push cancels the run of the previous one. Each repository has a limit on runs.
+- **Too many requests stop the queue.** A review that is told to pause, by the code host or by the gateway, passes this on at once with the time until when. Until then nothing starts that needs the same side. Afterwards the queue goes on by itself, and a review that is done but has no message yet is published from its record.
 - **Through the gateway.** The service opens a pass for each run and closes it afterwards. A fake gateway stands in for sluice until step 6. From here on the review has no model key at all.
 - **One image** and a page on how to start it.
 
-**Check.** Killed in the middle of work and started again, the service left no PR without a result. Five PRs at once did not mix. With the gateway off, the PR says that the review has not happened yet, and it happens once the gateway is back.
+**Check.** Killed in the middle of work and started again, the service left no PR without a result. Five PRs at once did not mix. When one of five was told to pause, no other started before the time was over, and all five got a result. With the gateway off, the PR says that the review has not happened yet, and it happens once the gateway is back.
 
 ### Step 6. Integration
 

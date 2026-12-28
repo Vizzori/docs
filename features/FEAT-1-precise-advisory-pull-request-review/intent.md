@@ -78,8 +78,8 @@ A step is done when its requirements hold. The steps are in the
 | 1. A command on a laptop | REVIEW-COMMAND for a branch, REVIEW-SILENCE, REVIEW-FAILURE-SCENARIO, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-ANCHOR, REVIEW-FAIL-LOUD, REVIEW-LIMITS, MODEL-CHOICE | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, ARCH-GATEWAY-RETRIES, ARCH-RUN-LIMITS, ARCH-RUN-RECORD |
 | 2. Replay and comparing | REVIEW-REPLAY | ARCH-SAME-REVIEW |
 | 3. Verification | REVIEW-VERIFIED, REVIEW-BUDGET | ARCH-PIPELINE-ORDER |
-| 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS |
-| 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION |
+| 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS, ARCH-PAUSE-PASSED-ON without the queue |
+| 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-PAUSE-PASSED-ON for the queue, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION |
 | 6. Harmful pull requests | all of them, on a test repository | all of them |
 
 ## Business requirements and what keeps them
@@ -93,7 +93,7 @@ A step is done when its requirements hold. The steps are in the
 | Reviews happen without anyone asking, and by hand when somebody does | REVIEW-ROUND, REVIEW-COMMAND, ARCH-ROUND | spec.md, arch.spec.md |
 | People decide, and a missing review never looks like a clean one | REVIEW-ADVISORY, REVIEW-FAIL-LOUD | spec.md |
 | A team tunes its review, and a pull request cannot | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-CHECK-CHANGED, ARCH-SETTINGS-AT-BASE | spec.md, arch.spec.md |
-| Cost and time stay bounded | REVIEW-LIMITS, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES | spec.md, arch.spec.md |
+| Cost and time stay bounded | REVIEW-LIMITS, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES, ARCH-PAUSE-PASSED-ON | spec.md, arch.spec.md |
 | Text written by an attacker gets nothing | REVIEW-UNTRUSTED, ARCH-NO-EXECUTION, ARCH-KEYS-SPLIT, ARCH-PUBLISH-CHECKS, ARCH-PROJECT-ISOLATION | spec.md, arch.spec.md |
 | The model is the team's choice, and no key of its provider leaves sluice | MODEL-CHOICE, ARCH-SINGLE-EGRESS | spec.md, arch.spec.md |
 
@@ -123,6 +123,7 @@ model call through sluice).
 | R20 | The same wrong lines in two places of one file are one finding, which names both places. By their identity they are one, so otherwise nobody would ever hear of the second place (decided on 2026-12-28) | ARCH-FINDING-IDENTITY, REVIEW-BUDGET |
 | R21 | When somebody changed the record in the message and a person starts the review by hand, it happens at once, and the message says that what was shown before is not known. The service says "did not happen", and reviews on its next round (decided on 2026-12-28) | REVIEW-MESSAGE |
 | R22 | A review that began earlier does not write over the result of a later one. Whoever started it still gets it printed (decided on 2026-12-28) | REVIEW-MESSAGE |
+| R25 | When a code host or the model gets too many requests, the agent that hears it pauses or stops, the next ones do not start, and whatever runs the queue is told (decided on 2026-12-28) | ARCH-PAUSE-PASSED-ON, REVIEW-MESSAGE |
 
 ## What waits, and what is gone
 
@@ -183,3 +184,4 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 | R18 | Publish drops a finding that passed the same checks in Think. Then vizzori is broken, or somebody took Think over. What do people see? | ARCH-PUBLISH-CHECKS, REVIEW-FAIL-LOUD | vizzori owner | The message says how many findings did not pass the last check, without a word of theirs, and the exit code is 1 |
 | R23 | How does vizzori know that the record in the message is its own? Whoever may write to the repository may change the message. The part that starts the rounds reads the records as well, and holds no key that writes | REVIEW-MESSAGE, ARCH-FINDING-IDENTITY, ARCH-KEYS-SPLIT; step 5 | vizzori owner | The record is signed with the key that writes, and for one pull request. So no key more is needed for the command, and after that key was changed, what was shown before counts as not known, once. For the service: a key of its own for the signature |
 | R24 | Which files are "the check"? A path tells most of it. It does not tell that `package.json` changed the command that runs the tests, and nearly every pull request adds a test | REVIEW-CHECK-CHANGED | vizzori owner | Paths only. A test that is only added sets no mark, because a mark on nearly every pull request is one nobody reads. `package.json` and its like set none either |
+| R26 | How long does a review wait by itself when somebody gets too many requests, and what happens to the reviews that are under way already? | ARCH-PAUSE-PASSED-ON; step 5 | vizzori owner | For a code host five minutes in all for one request, for the model as long as the run has left. Longer pauses end the work. Reviews under way go on, and each waits when it is refused itself |

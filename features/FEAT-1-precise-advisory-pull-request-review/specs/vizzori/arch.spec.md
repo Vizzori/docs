@@ -112,6 +112,32 @@ Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_slui
 - **Then** the gateway receives no second attempt
 - **And** the run ends with the reason that its budget is spent
 
+### Requirement: Whoever gets too many requests is left alone by everybody
+Requirement-ID: ARCH-PAUSE-PASSED-ON
+
+One agent that waits is not enough. If the next ones start in the meantime, they are refused as well, and a code host may lock out the account.
+
+- When a code host or the gateway says that it gets too many requests, the process that hears it SHALL tell the one that started it at once, before it waits: who needs a pause, and until when. Each process in between SHALL pass this on.
+- That process SHALL send nothing to this side before the pause is over. A pause that is too long for it SHALL end its work, with the reason and the length of the pause.
+- Until the pause is over, the Decider SHALL start no run and no step that needs this side, for any pull request. What waits stays in the queue, and starts after the pause without anyone asking.
+- When a pause ended the work of one agent, the runner SHALL start no further agent in the same run, and the replay SHALL start no further run.
+- When a review is done and only its message could not be written, the Decider SHALL publish it from its record after the pause. It SHALL NOT pay for the review again.
+- A process that reads a stranger's text may have been taken over. The one that started it SHALL believe a pause for an hour at most.
+
+Covers: svc_vizzori.decider, svc_vizzori.decider -> svc_vizzori.collect, svc_vizzori.decider -> svc_vizzori.think.runner, svc_vizzori.decider -> svc_vizzori.publish, svc_vizzori.think.modelClient
+
+#### Scenario: The next review does not start
+- **Given** one review under way and two pull requests in the queue
+- **When** the gateway answers the first review with 429 and a `Retry-After` of 60 seconds
+- **Then** neither of the two starts before the 60 seconds are over
+- **And** both are reviewed afterwards
+
+#### Scenario: The code host needs a pause when the message is written
+- **Given** a review that is done, and a code host that answers with 429 and a `Retry-After` of one hour
+- **When** Publish writes the message
+- **Then** Publish ends and says how long the pause is
+- **And** after the pause the message is written from the record, and the gateway receives no request for it
+
 ### Requirement: The runner stops a run at its limits
 Requirement-ID: ARCH-RUN-LIMITS
 
