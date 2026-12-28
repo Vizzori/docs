@@ -119,7 +119,10 @@ Requirement-ID: REVIEW-CHECK-CHANGED
 
 A person looks twice at a change to the things that would have caught a mistake.
 
-- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`.
+- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`. To change is also to delete or to move.
+- A test that the pull request only adds SHALL NOT set the mark. A new file of any other sort SHALL.
+- vizzori SHALL know such a file by its path, and SHALL look at every file of the change, also at those the reviewer does not cover.
+- When vizzori cannot read which files changed, the message SHALL say that it is not known whether the check was changed.
 - The mark SHALL name the files it is about.
 - The mark SHALL NOT change what is reviewed or which findings are shown.
 

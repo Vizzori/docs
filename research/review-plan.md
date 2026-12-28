@@ -102,7 +102,7 @@ All of it is built on a fake model. The pieces that need a real one, 2.3 and 2.5
 - **Settings:** `.vizzori/review.yaml` from the main branch. For `bugs`: on or off, model, paths, limits, number of findings. Ceilings on top. `config --explain` shows where each value came from. The form is in the README of vizzori.
 - **Publishing is a separate process.** Only it holds the key that writes to the PR, and it never sees the model. It checks the findings again and strips from the text everything the host would execute. The command starts it, and a person can start it alone: `vizzori review publish`. The process that starts both was given all the keys, so until step 5 the keys are apart by process and not by machine.
 - **A record in the PR** remembers what was already shown. If someone edited or erased it, the message says "did not happen", and after a start by hand that what was shown before is not known. It lies in the message, signed.
-- **A mark "changed the check"** if the PR changes tests, CI or the review settings.
+- **A mark "changed the check"** if the PR changes tests, CI, the review settings or instructions for agents. It names the files. A new test alone sets no mark.
 
 Findings go into the one message with links to lines. Separate comments on lines come together with replies: until the reviewer can answer, there is nothing to discuss under them.
 
