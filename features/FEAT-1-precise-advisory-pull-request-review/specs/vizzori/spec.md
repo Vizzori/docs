@@ -101,7 +101,7 @@ A pull request gets one place to look at, however many times it is pushed to.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
 - The labels and numbers of the message SHALL come from the record of the run, never from text a model wrote.
-- When someone else edited or deleted the record in the message, the message SHALL say that the review did not happen, and the next round SHALL review the pull request again.
+- When someone else edited or deleted the record in the message, the message SHALL say that the review did not happen, and the next round SHALL review the pull request again. A review that a person starts by hand SHALL happen all the same, and its message SHALL say that what was shown before is not known.
 
 #### Scenario: Two pushes, one message
 - **Given** a pull request in which vizzori wrote its message for commit C
