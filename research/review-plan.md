@@ -71,7 +71,7 @@ FEAT-1 describes the old service: 42 product requirements and 19 architecture on
 - **1.1 The folder.** `review/` in the vizzori repository: TypeScript, tests, CI. Before it, the old code is deleted (section 7, question 3).
 - **1.2 Tools that only read.** Read a file, search, list files. They read from git at the exact commit, not from the disk. So nothing is checked out, a link in the repository leads nowhere, and there is nothing to run.
 - **1.3 The conversation with the model.** Our own loop: request, tool, answer, again. Limits on turns, time and money. The model's address and the token come from the environment, so the same code talks to a fake model in tests, to the provider, or to sluice.
-- **1.4 The finding.** Its shape: place, kind, severity, confidence, how the code fails, what follows. The task text of `bugs` in a file, as in section 3 of [Reviewers](reviewers.md). The file's format has a place for `skills` and for `ladder`, as the [Roadmap](roadmap.md) asks; until they work, a value there is refused. The program itself drops a finding of another kind, one whose lines are not in the diff, and one that does not say how the code fails.
+- **1.4 The finding.** Its shape: place, kind, severity, confidence, how the code fails, what follows. The task text of `bugs` in a file, as in section 3 of [Reviewers](reviewers.md). The file's format has a place for `skills`, as the [Roadmap](roadmap.md) asks; until it works, a value there is refused. The place for `ladder` goes with [ADR 32](../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md): what follows an answer is a rule of the core. The program itself drops a finding of another kind, one whose lines are not in the diff, and one that does not say how the code fails.
 - **1.5 The command.** `vizzori review --base main --head my-branch`. It prints the findings and writes a run record: model, hash of the task text, files read, tokens, price, time.
 
 **Check,** on a fake model. The answers we prepared about three planted bugs come out as findings. A change without bugs gives "no findings, read N of M files". When the model does not answer, the command says "did not happen" and exits with an error.
@@ -110,6 +110,8 @@ Findings go into the one message with links to lines. The links stand in one lin
 **Check,** on a test repository: two pushes give one message without repeats. A PR that turns `bugs` off is still reviewed, on the settings of the main branch, and is marked.
 
 ### Step 5. By itself
+
+**Since 2026-12-30 this step is built as steps 1 to 4 of the [plan for building the core](core-plan.md)** ([ADR 32](../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md)). The check below stays.
 
 - **A round every couple of minutes:** which open PRs have no result for their last commit? Those are started. This is the sweep of [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), only more often. It needs no address open to the internet, works the same on every host, and finds what a restart lost. GitHub events come later, if a couple of minutes is too long.
 - **Several PRs at once,** each with its own context, limits and timer. A new push cancels the run of the previous one. Each repository has a limit on runs.

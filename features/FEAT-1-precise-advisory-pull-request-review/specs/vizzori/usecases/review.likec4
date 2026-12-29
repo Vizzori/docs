@@ -12,7 +12,7 @@ views {
     svc_vizzori.decider -> svc_vizzori.collect 'which open pull requests have no result for their last commit?'
     svc_vizzori.collect -> codeHost 'open pull requests, their last commits and the records in their messages'
     svc_vizzori.decider -> svc_vizzori.collect 'collect this one'
-    svc_vizzori.collect -> codeHost 'the pull request, its base, its commits, and the settings file at the base commit'
+    svc_vizzori.collect -> codeHost 'the pull request, its base, its commits, and the settings file at the newest commit of the main branch'
     svc_vizzori.collect -> svc_vizzori.code 'stores the commits, checks nothing out'
     svc_vizzori.decider -> svc_sluice 'a pass for this run, with its limit'
     svc_vizzori.decider -> svc_vizzori.think.runner 'the diff, the settings and the pass'

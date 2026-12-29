@@ -1,6 +1,6 @@
 # 32. The core reacts by rules and keeps its journal in the closed part's database
 
-Status: accepted on 2026-12-30 by the owner. Amends [0026](0026-triggers-wake-one-trusted-service.md) (a database from the start), [0028](0028-work-is-a-flow-the-decider-runs.md) (when the engine comes, what a step may say, what "agents do not start agents" covers) and [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) (what else lives in that database). The names of fields, the default lists and every number are proposals the owner can change
+Status: accepted on 2026-12-30 by the owner. Amends [0024](0024-review-is-a-set-of-configurable-reviewers.md) (the field `ladder` leaves the definition of a reviewer), [0026](0026-triggers-wake-one-trusted-service.md) (a database from the start), [0028](0028-work-is-a-flow-the-decider-runs.md) (when the engine comes, what a step may say, what "agents do not start agents" covers) and [0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md) (what else lives in that database). The names of fields, the default lists and every number are proposals the owner can change
 Date: 2026-12-30
 
 ## Context
@@ -53,7 +53,7 @@ The shape of all this, with four worked examples and the steps, is in the
 
 - The review service needs a database from its first day. When it is off, nothing new starts. The
   command on a laptop needs none.
-- A review under way is not paid again after a restart.
+- After a restart a run that had finished is not paid again. A light run that was under way starts anew and is paid again.
 - The field `ladder` leaves the definition of a reviewer, and later `escalates` does too
   ([0024](0024-review-is-a-set-of-configurable-reviewers.md)).
 - Verifying becomes a step of its own, with a run for each finding.

@@ -31,7 +31,7 @@ A person comes from the list of pull requests on the start page.
 
 **States of a run:** works, waits, done, partial, failed, skipped, stopped by a newer push, unknown, not begun.
 
-**The pipeline of the team.** The review waits for it on the same commit, 30 minutes by default. The result goes to the reviewers, and it is one of four: green, red with the output of the tests that fell, did not finish in time, or there is no pipeline for this commit. None of the four stops the review. vizzori does not start the pipeline and does not count its cost.
+**The pipeline of the team.** When a team turns this on, the review waits for it on the same commit, 30 minutes by default. The result goes to the reviewers, and it is one of four: green, red with the output of the tests that fell, did not finish in time, or there is no pipeline for this commit. None of the four stops the review. vizzori does not start the pipeline and does not count its cost.
 
 - The settings name the pipelines to wait for. Without that, a pipeline that wakes vizzori and vizzori would wait for each other.
 - The output of the tests is a stranger's text. The page shows it as plain text and reads it at the code host; the journal does not hold it.
@@ -91,7 +91,7 @@ The page asks the closed part, and the closed part puts the journal and the reco
 
 ## 4. What is not recorded yet
 
-**From the core.** Section 3.8 of its plan has every field that agents and our program need. None of it is written in code. Two things came later, and the plan of the core proposes them as its step 8a:
+**From the core.** Section 3.8 of its plan has every field that agents and our program need. Only the first steps of the core are written, on a branch that is not merged. Two things came later, and the plan of the core proposes them as its step 8a:
 
 1. **A step that waits for the pipeline of the team** and reads its result.
 2. **A question of the kind "review this pull request"**: who was asked and by whom, when, until when, and the answer that was read at the code host.

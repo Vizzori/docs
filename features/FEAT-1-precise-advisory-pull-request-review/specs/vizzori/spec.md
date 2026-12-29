@@ -168,7 +168,7 @@ Requirement-ID: RULES-REGISTERED-ONLY
 
 Whoever writes a pull request does not choose how strictly it is reviewed.
 
-- vizzori SHALL read the settings file from the base commit of the pull request, after it has checked that this commit is on the main branch.
+- vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, after it has checked that the base commit of the pull request is in the history of that branch. It SHALL NOT read it from the commit the branch began at.
 - vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
 - Any file of the pull request SHALL be data to review, whatever its name.
 

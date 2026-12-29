@@ -201,7 +201,7 @@ Requirement-ID: ARCH-SETTINGS-AT-BASE
 
 Collect answers for where every setting came from.
 
-- Collect SHALL read the settings file at the base commit of the pull request, and SHALL first check by git ancestry, never by the name of a branch, that this commit is on the default branch.
+- Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry, never by the name of a branch, that the base commit of the pull request is on the default branch.
 - Collect SHALL merge the settings in one order: the definition of the release, the settings file, the ceilings of the release.
 - The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
 
@@ -210,7 +210,7 @@ Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 #### Scenario: A base that is not on the default branch
 - **Given** a pull request whose base commit is not in the history of the default branch
 - **When** Collect prepares it
-- **Then** no settings are read from that commit
+- **Then** no settings are read
 - **And** the message says that the review did not happen, and why
 
 ### Requirement: Reviews never mix

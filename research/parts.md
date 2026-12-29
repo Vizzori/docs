@@ -130,7 +130,7 @@ What each part does according to the current notes. This is short; the details a
   1. Where does the service run? Default: one image; we host it for the trial, and a team can run it on its own.
   2. Is a "review inside CI" mode needed? Default: no. Without a server, `vizzori review` works on a laptop.
   3. Where is the light agents' model key? Decided in [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md): only in sluice; the service holds a pass per run.
-  4. Does the service need a database at stage 1? Default: none of its own. Since ADR 29 the gateway's Postgres stands from stage 1. Records live in PRs and in run files, the queue lives in memory, and the sweep finds what was lost.
+  4. Does the service need a database at stage 1? Decided on 2026-12-30 in [ADR 32](../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md): yes. The core keeps its queue and its journal in the closed part's Postgres. The texts of a run stay in its record, outside the journal.
   5. `bugs` as a light agent or as Claude Code on a machine? Default: light. If it fails the replay on the trial's PRs, Claude Code on a machine. The replay happens at integration, after the service is built ([plan](review-plan.md), step 6).
 
 ### 2.2. Question to a person
@@ -162,13 +162,13 @@ What each part does according to the current notes. This is short; the details a
 ### 2.3. Sweep
 
 - **What it runs on.** A schedule trigger. It wakes the service and has no keys of its own ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). Since 2026-12-27 it runs every couple of minutes and is the first and only trigger of review; host events come later ([plan](review-plan.md), step 5).
-- **Responsible for:** finding a PR that has no review outcome and naming the reviewer that did not finish. It also restores work after a service restart: the queue lives in memory, and the sweep finds PRs without an outcome. From stage 2, also reminders about unanswered questions.
+- **Responsible for:** finding a PR that has no review outcome and naming the reviewer that did not finish. After a service restart the core goes on from its journal ([ADR 32](../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md)), and the sweep finds what never became a task. From stage 2, also reminders about unanswered questions.
 - **Details:** [Reviewers](reviewers.md), section 7.
 - **The owner decides:** report a PR without an outcome to anyone besides the PR itself? Default: only in the PR. Once a week the owner checks that the sweep is alive.
 
 ### 2.4. Agent
 
-- **What it runs on.** A ready-made agent program inside a machine, Claude Code first. This is a heavy agent: each run gets its own machine ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A profile of the same shape as a reviewer's describes the agent: task text, tool, model alias, limits, mode. Since 2026-12-22 the profile also has an escalation ladder ([Roadmap](roadmap.md), section 3.4). An agent that only reads, for example for a plan before work starts, can be light and run in the trusted service.
+- **What it runs on.** A ready-made agent program inside a machine, Claude Code first. This is a heavy agent: each run gets its own machine ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md)). A profile of the same shape as a reviewer's describes the agent: task text, tool, model alias, limits, mode. Since 2026-12-30 the escalation ladder is a rule of the core and no field of the profile ([ADR 32](../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md)). An agent that only reads, for example for a plan before work starts, can be light and run in the trusted service.
 - **Responsible for:** doing the task in its machine: reading code, editing it, building and running tests inside the machine. Since 2026-12-23 a task has 2 heavy agents: the test agent writes tests before the code, and the code agent writes code until they are green (below).
 - **A custom program instead of a ready-made agent** ([ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)). With `harness: own` the program in the image speaks our run contract itself; no adapter is needed. It reaches the model only through sluice. A step may have no model at all: a scanner, tests, a code-fix recipe. An agent is one step of a flow, and the flow file sets the order of steps.
 - **Does not.** It does not decide that the work is done: we run the approved tests and the pipeline, in a clean machine and in the team's CI. The code agent does not write the tests it is checked by. It does not open the PR. It sees no keys. It reaches the network only to the gateway and the package store.
@@ -257,7 +257,7 @@ What each part does according to the current notes. This is short; the details a
   - 4 commands: stop a run, pause a schedule, close a task, stop everything;
   - showing a confirmation prompt by fingerprint, face or PIN for dangerous actions;
   - writing a settings edit from the page as a new version in the settings store;
-  - from 3c, running the escalation ladder: picking the rung by facts, calling a person last.
+  - running the rules for what follows an answer, a stronger agent and a person among them: for light agents from stage 1, for heavy ones from 3c.
 - **Does not:** create machines or sit next to someone else's code. shepherd does that, so that a break-in to one part does not give the key to every repository.
 - **Details:** [Running our own agents](own-agents.md), section 3, and rules 8–14 in [Services we need](services-we-need.md).
 - **The owner decides:** one instance per company or one per team? Default: one per company, with teams separated by rights.

@@ -90,7 +90,7 @@ model {
 
     collect = container 'Collect' {
       #FEAT-1
-      description 'Reads the pull request and its base from the code host, fetches the code as data, and reads the review settings at the base commit. Holds a key that can only read'
+      description 'Reads the pull request and its base from the code host, fetches the code as data, and reads the review settings at the newest commit of the main branch. Holds a key that can only read'
     }
 
     think = container 'Think' {

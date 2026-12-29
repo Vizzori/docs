@@ -8,7 +8,7 @@ checks that the documents agree with each other.
 
 plow, a fourth product, was archived on 2026-12-21 (see the table below).
 
-The design is being rewritten. The new design is in [research/](research/README.md), in Russian.
+The design is being rewritten. The new design is in [research/](research/README.md).
 Most other documents still describe the old design, with plow. They are rewritten stage by stage,
 and the sections below say which.
 
@@ -166,8 +166,9 @@ Stage 1 is proposed to come in these pieces:
 
 - 1a: `bugs` only, on GitHub, in the seven steps of the
   [plan for building the review](research/review-plan.md), which the owner accepted on 2026-12-27.
-  First a command on a laptop, measured on old pull requests; then the review service, which looks
-  for new pull requests every couple of minutes; then test pull requests that try to subvert it.
+  First a command on a laptop, then the review service, which looks for new pull requests every
+  couple of minutes, both built on a fake model; then the real model, a measurement on old changes,
+  and test pull requests that try to subvert it.
 - 1b: `naming`, in shadow mode: it runs and records its findings but posts nothing. Inside it, a
   free word check runs first: it looks in new names for the words a glossary term lists under
   `Avoid:`. Then a model pass runs on the reviewer's own model. A finding of the model pass is kept
@@ -182,7 +183,7 @@ These are defaults, chosen without asking the owner, who can change them:
 
 - stage 1 has one provider key for review, an Anthropic key, held in sluice apart from the agents' key;
 - `bugs` runs on Opus 5.5 as a light agent, our own harness with read-only tools. The trial
-  measured Claude Code, so before 1a our harness is replayed on the trial's pull requests. If it
+  measured Claude Code, so at integration, step 6 of the plan, our harness is replayed on old changes. If it
   misses the bar, `bugs` runs Claude Code as a heavy agent on a machine of its own
   ([ADR 0026](architecture/adrs/0026-triggers-wake-one-trusted-service.md));
 - `naming` runs on its own model, alias `cheap`, which is Claude Haiku 5.5 unless a team changes
@@ -218,7 +219,7 @@ person.
 | `features/archive/` | Finished features. |
 | `glossary/` | Terms, once the feature that brings them is archived. Until then they sit in `features/<FEAT>/glossary/`. |
 | `hosts/` | What is known about each code host and CI, one note for each, all in one form ([hosts/README.md](hosts/README.md)). A note holds facts that an adapter's own feature starts from, not requirements, and no adapter exists yet. |
-| `research/` | Notes in Russian: the new design, the owner's decisions and the research behind them ([research/README.md](research/README.md)). The rest of this repository is rewritten toward them, stage by stage. |
+| `research/` | Notes: the new design, the owner's decisions and the research behind them ([research/README.md](research/README.md)). The rest of this repository is rewritten toward them, stage by stage. |
 | `AGENTS.md` | How to work in this repository, for people and for AI agents. loam generates it. |
 
 Living documents describe what is true now. A feature describes one change as a difference against
@@ -233,7 +234,7 @@ architecture requirements (`arch.spec.md`), contract (`openapi.yaml`) and flows 
 
 ## How to read it
 
-1. If you read Russian, start with the new design, in [research/README.md](research/README.md), and
+1. Start with the new design, in [research/README.md](research/README.md), and
    its one-page plan, [research/roadmap.md](research/roadmap.md). The plan gives the stages in order,
    how an agent that fails escalates to a stronger agent and then to a person, and a list of ideas
    kept out of the plan for now. Most of what follows still describes the old design. How review

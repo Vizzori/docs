@@ -145,6 +145,6 @@ We write ourselves: the fake model, the scenarios and the rules. They are what i
 
 ## 9. What to trust with caution
 
-- Nothing here has been built or run.
+- Only the first pieces exist: a scripted model, and checks of the review command from outside. No load test and no chaos test has been written or run.
 - Load numbers from a laptop or from GitHub's shared machines vary a lot. They show a tenfold slowdown, not a ten percent one. Exact numbers need one machine of our own.
 - A fake proves only that we handle what we thought of. The weekly comparison helps, but the real host and the real model will still surprise us.
