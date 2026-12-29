@@ -44,7 +44,7 @@ How many reviewers work is the number of those that are on.
 
 - The settings SHALL name the reviewers that work, their order, one verifier for all of them, the money and time for a pull request, and how many findings are shown.
 - The settings SHALL say whether every new commit is reviewed by itself, which is the default, or only when a person asks.
-- A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL be verified like all others and SHALL stay in the record. It SHALL be paid only from what the reviewers that are on have left, their verifying included.
+- A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL stay in the record and SHALL NOT be in the message. By default they SHALL be verified like all others. A setting SHALL turn this off, and then they SHALL be recorded as not verified. Such a reviewer SHALL be paid only from what the reviewers that are on have left, their verifying included.
 - When the money is not enough for all, reviewers SHALL be paid in the order of the settings.
 - Settings that name an unknown reviewer, a reviewer twice, or more than eight SHALL be refused, with the line that is wrong.
 - Findings of several reviewers about the same lines and of the same kind SHALL be shown once.
@@ -59,6 +59,12 @@ How many reviewers work is the number of those that are on.
 - **When** the review ends
 - **Then** the findings of the first one were verified
 - **And** the one in shadow did not start, and only the graph says so
+
+#### Scenario: Verifying is turned off for reviewers in shadow
+- **Given** a reviewer in shadow, and settings that turn the verifying of its findings off
+- **When** it reports two findings
+- **Then** no verifier is started for them
+- **And** the graph shows both, marked as not verified
 
 #### Scenario: Two reviewers find the same defect
 - **Given** two reviewers that report the same kind of defect on the same lines
@@ -126,7 +132,7 @@ Requirement-ID: CORE-SECOND-OPINION
 - When the verifier is unsure about a finding, the core SHALL ask one more verifier, which is not told that the first one was unsure.
 - The first clear answer, confirmed or refuted, SHALL count.
 - When the second verifier is unsure too, the finding SHALL stay in the record and SHALL NOT be shown as a defect.
-- An unconfirmed finding about security or data loss SHALL leave a line in the message, whatever the settings say.
+- An unconfirmed finding about security or data loss, of a reviewer that is on, SHALL leave a line in the message, whatever the settings say.
 - A person SHALL be able to configure another reaction, for all findings or for some kinds of them.
 
 #### Scenario: The second verifier is sure
@@ -192,7 +198,7 @@ One form serves every agent: what happened, about what, and what to do, in order
 - A rule that names a kind of finding SHALL go before one that does not.
 - Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong.
 - No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than the money of the pull request, or give an agent a right.
-- No setting SHALL be able to remove a step of the review or change their order. Every finding is verified, and a message is always written.
+- No setting SHALL be able to remove a step of the review or change their order. Every finding of a reviewer that is on is verified, and a message is always written.
 - Rules SHALL be read from the main branch, together with the other settings of the review. A pull request SHALL NOT change the rules it is reviewed by.
 
 #### Scenario: Security goes another way than the rest

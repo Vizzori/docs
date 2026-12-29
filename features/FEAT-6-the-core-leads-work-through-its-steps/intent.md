@@ -100,6 +100,8 @@ All made on 2026-12-30. The family's decision is
 | C5 | A big change is split into parts of related files, with one light agent for each and one more look at the joints. The sizes can be set | CORE-BIG-CHANGE |
 | C6 | The work of every agent is shown in a graph | CORE-GRAPH |
 | C7 | Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses | ARCH-CORE-DATABASE |
+| C8 | Findings of a reviewer in shadow are verified by default, and a setting turns this off | CORE-REVIEWER-SET |
+| C9 | Findings that are not in the pull request are kept with the reason, so that the page can show them | CORE-GRAPH |
 
 ## What this changes in FEAT-1
 

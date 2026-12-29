@@ -290,6 +290,7 @@ reviewers:                    # which ones work. Their own fields stand in the s
   naming: { mode: shadow }
 order: [bugs, naming]         # who is paid first
 verifier: verify              # one for all of them
+verifyShadow: true            # false: findings of a reviewer in shadow are only recorded
 limits: { usdPerPr: 4.00, usdPerBigPr: 10.00, minutesPerPr: 30, findingsPerPr: 5 }
 split: { part: 40000, most: 8, joints: [bugs] }
 rules:
@@ -302,6 +303,7 @@ rules:
 | `reviewers` | By `id`, value by value; the nearer one wins. One that comes from above can be turned off, not removed. "How many" is no field: it is the number of those that are on. At most 8 | Nobody below adds a reviewer or turns one on or off |
 | `order` | The nearer list replaces the whole list. A reviewer it does not name comes after those it names | The order stays |
 | `verifier` | The nearer one wins. There is one for all reviewers, because a finding of two reviewers is verified once | It stays |
+| `verifyShadow` | The nearer one wins. `true` when nobody says anything | It stays |
 | `limits` | The nearer one wins, up to the ceiling. `usdPerBigPr` holds for a change that was split | The value is the most a lower level can have |
 | `split` | Value by value; the nearer one wins. `part` is the most tokens of the change in one part: what fits into one part is not split. `most` is the most parts, `joints` names the reviewers that also look at the joints | It stays |
 | A rule | The nearer one with the same `when` and `about` replaces it whole. A rule that names the kind goes before one that does not, on whatever level it stands | Nobody below replaces it, or writes a narrower one for the same `when`. So a company can forbid showing what is not confirmed |
@@ -315,7 +317,7 @@ rules:
 | `split` | Each changed file is in exactly one part, or named as not reviewed | `split` |
 | `look` | One failed reviewer does not stop the others | `reviewers`, `order`; rules for `broke`, `refused`, `limit`, `too-big`, `missing` |
 | `sort` | All of it: the place is in the change, repeats are merged | |
-| `verify` | Every finding is verified by an agent that does not know the reasoning. A third of the money is kept for it | `verifier`; rules for `unsure` and `missing`, also by kind of finding |
+| `verify` | Every finding of a reviewer that is on is verified by an agent that does not know the reasoning. A third of the money is kept for it | `verifier`, `verifyShadow`; rules for `unsure` and `missing`, also by kind of finding |
 | `select` | Only confirmed findings are defects. One about security or data loss that is not confirmed leaves its line | `findingsPerPr` |
 | `message` | Always written, also when nothing else worked | |
 | The whole task | Money is set aside before a run. `busy` waits | `usdPerPr`, `usdPerBigPr`, `minutesPerPr` |
@@ -448,7 +450,7 @@ steps:
     always: true
 ```
 
-**A reviewer in shadow goes the same way, last and unseen.** Its findings are verified too. People decide by its findings whether to turn it on, and once it is on they would see only what a verifier confirmed. It is paid from what is left after all reviewers that are on, their verifying included. When nothing is left, its findings are recorded as not verified. A finding that a reviewer which is on has as well counts as that one's. Nothing about it is in the message; its runs are in the graph.
+**A reviewer in shadow goes the same way, last and unseen.** Its findings are verified too, unless `verifyShadow` is off; then they are recorded as not verified. People decide by its findings whether to turn it on, and once it is on they would see only what a verifier confirmed. It is paid from what is left after all reviewers that are on, their verifying included. When nothing is left, its findings are recorded as not verified. A finding that a reviewer which is on has as well counts as that one's. Nothing about it is in the message; its runs are in the graph.
 
 **A big change.** `split` counts the tokens of the change without lock files and generated ones. What fits into one part goes on whole. Otherwise it puts files together that belong together: a file and its test, files of one folder, files that name each other. Each changed file is in exactly one part, removed lines too. A reviewer gets from a part the files its own paths cover, and is not started when there are none. For the joints a program lists the names that one part changes and another one uses, and the reviewer looks at these places only. The list comes from the change and not from what the reviewers found, so the joints are looked at together with the parts and do not wait for them. A repository of loam's size has one change in four above the threshold of 40,000 tokens, by the count of the reviewer's side.
 
@@ -826,13 +828,12 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 1. A failed branch does not stop a flow, and a failed step does, except for steps marked `always`.
 2. The default lists of section 3.4, and their limits: twice at most, and one `raise` in a task for what an agent said about itself.
 3. A part has at most 40,000 tokens of the change, a change at most 8 parts, and the joints are looked at by `bugs` only. A pull request that was split may cost up to 10 dollars, any other 4. By the estimate of the reviewer's side three or four parts cost 2.6 to 3.4 dollars for one reviewer, before verifying.
-4. Findings of a reviewer in shadow are verified, from what is left of the money.
-5. An agent that builds something is tried out with the planner: a program can check its result, it is light, and the heavy agent needs it next.
-6. A person at the end of a list has four choices: give a hint, add money, take the work over, drop it. Until the page exists they answer by a command on the server.
-7. After a stop a process gets 15 seconds to save what it has, as in the code today, and a machine a minute.
-8. A machine that is silent for 10 minutes is replaced.
-9. The four commands of [Running our own agents](own-agents.md) stay: stop a run, pause a schedule, close a task, stop everything.
-10. The flow names no price of its own, and a model only inside `raise`. Outside of `raise` it can only lower the limits of a profile.
+4. An agent that builds something is tried out with the planner: a program can check its result, it is light, and the heavy agent needs it next.
+5. A person at the end of a list has four choices: give a hint, add money, take the work over, drop it. Until the page exists they answer by a command on the server.
+6. After a stop a process gets 15 seconds to save what it has, as in the code today, and a machine a minute.
+7. A machine that is silent for 10 minutes is replaced.
+8. The four commands of [Running our own agents](own-agents.md) stay: stop a run, pause a schedule, close a task, stop everything.
+9. The flow names no price of its own, and a model only inside `raise`. Outside of `raise` it can only lower the limits of a profile.
 
 ## 10. What the owner decided
 
@@ -843,6 +844,8 @@ All on 2026-12-30.
 3. When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within its budget.
 4. Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses.
 5. The contract with shepherd is agreed now, by section 5, before its code is written.
+6. Findings of a reviewer in shadow are verified, and a setting turns this off.
+7. Findings that are not in the pull request are shown on the page, each with its mark: refuted, unsure, not verified, over the limit. So `select` keeps the reason for each one (section 3.8).
 
 Nothing is left open for now. The numbers in section 9 can be changed at any time.
 
