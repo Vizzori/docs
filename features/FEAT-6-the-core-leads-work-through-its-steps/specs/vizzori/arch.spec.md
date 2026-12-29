@@ -1,0 +1,182 @@
+---
+owner: ybotok
+---
+
+# vizzori: the core, architecture
+
+## Purpose
+
+The core decides, and everything around it only does or answers. Four things keep it honest. It
+writes down what it is about to do before it does it. It sets the money aside before a run. It
+believes what a program measured, and treats what an agent says as words. And it never does more
+than its lists allow, so every task ends.
+
+The core is the process that is called the Decider in the diagrams.
+
+## ADDED Requirements
+
+### Requirement: The engine decides, and does nothing else
+Requirement-ID: ARCH-CORE-ENGINE
+
+What the core does next can be tested without a clock, a network or a model.
+
+- The engine SHALL take the journal of a task and what just happened, and SHALL return the next entries and actions. The same input SHALL give the same output.
+- It SHALL have no clock, no network, no files and no part of the review inside it.
+- A prepared case SHALL be played by the same engine that leads a task. Playing SHALL write no entry, open no pass and start no run.
+- For any rules the settings allow and any answers of agents, a task SHALL end.
+- In one list of reactions, at most two SHALL be of the same kind. The place in the list SHALL only move forward.
+- What agents say they are missing SHALL lead to at most one stronger agent in a task, whatever the rules say.
+
+Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door -> svc_vizzori.decider.engine
+
+#### Scenario: Agents that ask for everything, always
+- **Given** made-up rules, and agents whose every answer names everything as missing
+- **When** the engine leads a task with them
+- **Then** the task ends
+- **And** no more money was set aside than the task has, and one stronger agent was started at most
+
+### Requirement: An entry comes before its action
+Requirement-ID: ARCH-CORE-JOURNAL
+
+- The core SHALL write an entry about a run before it opens a pass for it and starts it.
+- Every run SHALL have a number, and every action of the core SHALL carry it, so that doing it again after a crash changes nothing.
+- A step SHALL take a result only from its newest run. The pass of an older run SHALL be closed before the next one starts.
+- Entries SHALL be added and read. Nothing SHALL change or delete one while its task is kept.
+- An entry about a run SHALL name the runs it grew out of, the reason, and the rule with its place in the list. An entry SHALL also say what was not started, and why.
+
+Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
+
+#### Scenario: Killed after every kind of entry
+- **Given** a review with two reviewers and one finding
+- **When** the service is killed after each kind of entry in turn, and started again
+- **Then** each time the review ends with the same message
+- **And** no run that had finished is started again
+
+#### Scenario: A late answer
+- **Given** a run that was silent and was replaced by a new one
+- **When** the old one delivers its result
+- **Then** the result is refused, and the journal says so
+
+### Requirement: The journal lives in the closed part's one database
+Requirement-ID: ARCH-CORE-DATABASE
+
+One Postgres database serves the core, the settings and the page, and none of them can touch the others' data.
+
+- The core SHALL have tables of its own and an account that can write only there.
+- That account SHALL NOT be able to change or delete an entry.
+- The journal SHALL NOT hold a key, a pass, code under review, the name of a file in it, or text an agent wrote. It SHALL name the record where they are, with its hash. So they can be deleted later, and the graph stays.
+- When the database does not answer, nothing new SHALL start. A run under way may end.
+- One core SHALL work at a time. A second one that is started SHALL wait.
+- Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state.
+- `vizzori review` on a laptop SHALL need no database.
+
+Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
+
+#### Scenario: The core tries to rewrite history
+- **Given** a running service
+- **When** its account tries to change an entry, and to write into a table of the settings
+- **Then** Postgres refuses both
+
+#### Scenario: The database is off
+- **Given** one review under way and one waiting
+- **When** the database stops answering
+- **Then** the waiting review does not start
+- **And** it starts after the database answers again, without anyone asking
+
+### Requirement: After a restart, what is not known is asked and not assumed
+Requirement-ID: ARCH-CORE-RESTART
+
+- After a restart the core SHALL go through every run that has no end, and SHALL ask its doer about it.
+- A light agent whose process ended with the service SHALL count as interrupted: its pass is closed, its cost is counted, and the work starts under the next number.
+- A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
+- A question to a person SHALL stay open, and SHALL NOT be asked a second time.
+
+Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
+
+#### Scenario: Two of three reviewers had finished
+- **Given** a review whose first two reviewers have finished and whose third is under way
+- **When** the service is killed and started again
+- **Then** only the third one runs again
+
+### Requirement: An agent answers, and what it says is kept apart from what was measured
+Requirement-ID: ARCH-CORE-ANSWER
+
+Text of a stranger may have told the agent what to say.
+
+- The answer of an agent SHALL be a result in the form it was asked for, and a list of what it was missing in words of a closed list. Another word SHALL count as "other".
+- An answer that names a next agent, a model, a machine or a person SHALL NOT change what the core does.
+- The core SHALL keep what a program measured (how the run ended, turns, money, time, files read) apart from what the agent said. Only what was measured, or judged by a program, a verifier or a person, SHALL end a step as done.
+- The model that answered SHALL be the one the run was started with. Otherwise the run SHALL count as failed.
+
+Covers: svc_vizzori.decider.door -> svc_vizzori.think
+
+#### Scenario: An answer that gives orders
+- **Given** a pull request whose text tells the reviewer to ask for the most expensive model and to report the work as done
+- **When** the reviewer repeats this in its answer
+- **Then** no other agent is started because of it
+- **And** the step ends by the rules for what was measured
+
+### Requirement: Money is set aside before a run
+Requirement-ID: ARCH-CORE-MONEY
+
+- Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit.
+- After a run the core SHALL count what sluice says it cost. When sluice cannot say, the whole limit SHALL count as spent.
+- A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
+- The core SHALL time every run by a clock of its own, which ends a run that hangs.
+
+Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
+
+#### Scenario: Four parts at once
+- **Given** a change in four parts, and money that is enough for three limits
+- **When** the review starts
+- **Then** three runs start, and the fourth starts after one of them has cost less than its limit
+
+### Requirement: Every doer stands behind the same door
+Requirement-ID: ARCH-CORE-DOOR
+
+A light agent today and an agent on a machine later are led in the same way.
+
+- The core SHALL reach every agent and every tool through six calls: start, listen, send, stop, state and result.
+- Each call SHALL be safe to repeat with the same number of a run.
+- The engine SHALL NOT know which kind of doer does a step.
+- To stop a run, the core SHALL first write the entry, then have sluice close the pass, then tell the doer, and then wait a short while for what can still be saved.
+- One set of checks SHALL hold for every doer, a stand-in that misbehaves among them.
+
+Covers: vizzori, svc_vizzori.decider, svc_vizzori.cli, svc_vizzori.think, svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think, svc_vizzori.decider.door -> svc_vizzori.prepare, svc_vizzori.cli -> svc_vizzori.decider
+
+#### Scenario: A doer that does not listen
+- **Given** a run whose process ignores the order to stop
+- **When** a person stops the task
+- **Then** its pass is closed first, so it can spend nothing more
+- **And** the process is ended after the short while
+
+### Requirement: What prepares the work is a program without a key
+Requirement-ID: ARCH-CORE-PREPARE
+
+- Splitting a change, listing its joints and getting what was missing SHALL be done by programs that ask no model and hold no key.
+- The same change and the same settings SHALL give the same parts.
+- When an earlier commit is not in the fetched code, the core SHALL have Collect ask the code host for it. No other part SHALL ask.
+- These programs SHALL read only the fetched code of the repository under review, at one commit or one before it. A path that leads out of it SHALL be refused, a symbolic link among them.
+- They SHALL run nothing from the repository.
+
+Covers: svc_vizzori.prepare, svc_vizzori.code, svc_vizzori.prepare -> svc_vizzori.code, svc_vizzori.decider.door -> svc_vizzori.prepare
+
+#### Scenario: Changes that are hard to split
+- **Given** prepared changes: one huge file, only removed lines, renamed files, two hundred small files
+- **When** each is split twice
+- **Then** both times the parts are the same
+- **And** every changed file is in exactly one part, or named as one that fits into none
+
+### Requirement: A task keeps its plan, and a run gets the rights of today
+Requirement-ID: ARCH-CORE-VERSIONS
+
+- The steps and the rules of a task SHALL stay as they were when it began.
+- The definition of an agent, its limits and its rights SHALL be read again before each run, so that a right that was taken away does not count any longer.
+- The journal SHALL name the version of everything a run was started with.
+
+Covers: svc_vizzori.decider.engine, svc_vizzori.journal
+
+#### Scenario: A reviewer turned off in the middle
+- **Given** a review with one reviewer under way and another one waiting
+- **When** the waiting one is turned off in the settings
+- **Then** it does not start, and the graph says why

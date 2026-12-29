@@ -1,0 +1,127 @@
+// FEAT-6: architecture delta: the core that leads work through its steps.
+//
+// Everything tagged #FEAT-6 is exactly what `loam archive` folds into
+// architecture/landscape.likec4. Everything else here is context for the diagram.
+//
+// The shape: the Decider, which FEAT-1 draws as one box, gets an inside. The
+// engine decides and touches nothing. The door does what was decided, and it is
+// the same for every doer. The journal is written before anything is done. A
+// second box holds the programs that prepare work: they have no key and ask no
+// model.
+//
+// FEAT-1 draws the Decider, the command line, Think and the fetched code. They
+// are placed here again with the same words, as FEAT-1's adrs/0001 does with the
+// elements it shares with FEAT-0. This feature is archived after FEAT-1.
+
+specification {
+  // Declared so this file parses, and previews, alone. The styles copy the fleet
+  // map's; the archive copies elements and edges, never this block.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element softwareSystem
+  element container
+  element component
+  element database {
+    style {
+      shape storage
+    }
+  }
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship reads {
+    color green
+    head none
+    tail normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+  tag FEAT-6
+}
+
+model {
+  // Placed by FEAT-0, FEAT-1 and FEAT-5 too, with this description word for word
+  // (FEAT-1's adrs/0001). Only the parts inside are new here.
+  svc_vizzori = softwareSystem 'vizzori' {
+    #FEAT-6
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
+    metadata { service 'vizzori' }
+
+    // Placed by FEAT-1 too, with these descriptions word for word.
+    cli = container 'Command line' {
+      #FEAT-6
+      description 'The `vizzori review` command: reviews a branch on a laptop or one pull request by its number, replays old pull requests to measure the reviewer, and explains where each setting came from'
+    }
+    think = container 'Think' {
+      #FEAT-6
+      description 'Finds and verifies defects. Asks the model and reads the code; runs nothing from the repository. Holds only the pass for its run'
+    }
+    code = database 'Fetched code' {
+      #FEAT-6
+      description 'Bare git repositories with the commits under review. Written by Collect, read by the tools at one commit, never checked out'
+    }
+
+    // Placed by FEAT-1 too, with this description word for word. New is what is inside.
+    decider = container 'Decider' {
+      #FEAT-6
+      description 'Every couple of minutes asks which open pull requests have no result for their last commit, and starts a review of each. Opens a pass in sluice for each run and closes it afterwards. Limits how many runs a repository gets. Holds the key that manages passes, and no other'
+
+      engine = component 'Engine' {
+        #FEAT-6
+        description 'Takes the journal and what just happened, and says what to write down and what to do next: which step, which run, which reaction of a rule, how much money is set aside. Has no clock, no network and no files, and knows nothing about review'
+      }
+      door = component 'Door' {
+        #FEAT-6
+        description 'Does what the engine decided, with the same six calls for every doer: start, listen, send, stop, state, result. Behind it are the processes of light agents and tools, and later agents on machines'
+      }
+    }
+
+    prepare = container 'Preparing tools' {
+      #FEAT-6
+      description 'Programs that ask no model and hold no key. They measure a change and split it into parts, list the joints between the parts, and get a missing file or an earlier version of one'
+    }
+
+    journal = database 'Journal' {
+      #FEAT-6
+      description "The core's tables in the one Postgres database of the closed part: every task, every run with the reason it was started, every answer of a person. Entries are added and read, never changed. No code, no text of an agent, no key"
+    }
+  }
+
+  svc_vizzori.cli -[calls]-> svc_vizzori.decider 'Shows the graph of a task and what waits for whom, passes on an answer, stops one task or all' {
+    #FEAT-6
+  }
+  svc_vizzori.decider.door -[calls]-> svc_vizzori.decider.engine 'Reports what happened, and gets the next entries and actions' {
+    #FEAT-6
+  }
+  svc_vizzori.decider.door -[readsWrites]-> svc_vizzori.journal 'Writes an entry before the action it is about, and reads all of them after a restart' {
+    #FEAT-6
+  }
+  svc_vizzori.decider.door -[calls]-> svc_vizzori.prepare 'Asks for the parts of a change, or for what an agent was missing' {
+    #FEAT-6
+  }
+  svc_vizzori.decider.door -[calls]-> svc_vizzori.think 'Starts one run of one agent: a reviewer on a part or on the joints, or a verifier with one finding' {
+    #FEAT-6
+  }
+  svc_vizzori.prepare -[reads]-> svc_vizzori.code 'Reads the change and single files at one commit' {
+    #FEAT-6
+  }
+}
+
+views {
+  view feat_6 of svc_vizzori {
+    title 'Architecture / The core and what it leads'
+    include *
+  }
+  view feat_6_decider of svc_vizzori.decider {
+    title 'Architecture / Inside the Decider'
+    include *
+  }
+}

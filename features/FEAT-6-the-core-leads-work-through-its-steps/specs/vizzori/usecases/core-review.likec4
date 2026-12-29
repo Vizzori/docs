@@ -1,0 +1,25 @@
+// vizzori: a review as the core leads it: a big change, one reviewer, one
+// finding the verifier is unsure about.
+
+specification {
+  tag req-CORE-GRAPH
+}
+
+views {
+  dynamic view uc_core_review {
+    #req-CORE-GRAPH
+    title 'Flows / A big change, led by the core'
+
+    svc_vizzori.decider.door -> svc_vizzori.decider.engine 'a pull request without a result: what is to be done?'
+    svc_vizzori.decider.door -> svc_vizzori.journal 'the entry, always before the action'
+    svc_vizzori.decider.door -> svc_vizzori.prepare 'measure this change'
+    svc_vizzori.prepare -> svc_vizzori.code 'the change; answers: three parts, and the names used across them'
+    svc_vizzori.decider.door -> svc_vizzori.think 'four runs at once: `bugs` on each part and on the joints'
+    svc_vizzori.decider.door -> svc_vizzori.decider.engine 'part 2 reached the limit of its session, four files not read'
+    svc_vizzori.decider.door -> svc_vizzori.think 'a fifth run: `bugs` on these four files. From: part 2'
+    svc_vizzori.decider.door -> svc_vizzori.think 'a verifier for each finding that is left'
+    svc_vizzori.decider.door -> svc_vizzori.decider.engine 'one finding: unsure'
+    svc_vizzori.decider.door -> svc_vizzori.think 'one more verifier, not told about the first. From: the unsure one'
+    svc_vizzori.decider.door -> svc_vizzori.journal 'how each run ended, and what it cost'
+  }
+}

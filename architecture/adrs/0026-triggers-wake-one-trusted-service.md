@@ -65,7 +65,9 @@ to profiles, sends each to the light service or to a machine by its harness, run
 ladder, and asks a person. A run started for another run is paid from the first run's budget. The
 ladder gets a step between a stronger model and a person: a heavier harness. For example, a light
 reviewer's finding can be checked by a heavy run that executes the test which would show the bug.
-The cause still comes first ([roadmap](../../research/roadmap.md), section 3.2).
+The cause still comes first ([roadmap](../../research/roadmap.md), section 3.2). Since
+[0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md) the ladder is a rule of the core, and this
+sentence about agents covers the runs of the core, not what a harness starts inside its machine.
 
 **The sweep is a schedule trigger.** It finds PRs where a reviewer that is on has no result and
 starts them again. It is also how the service recovers: a queue that a restart lost is found by the
@@ -100,7 +102,8 @@ or cloud.
   writes. The queue lives in memory, and the sweep finds what a restart lost. Postgres comes with
   the heavy machine, as before. Since [0029](0029-every-model-call-goes-through-sluice.md) the
   Postgres in which sluice counts money comes at stage 1; review's own records still lie in the PR
-  and in run files.
+  and in run files. Replaced by [0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md): the queue
+  and the journal are in the closed part's database from the start.
 - `bugs` becomes a light agent: our own harness with read-only tools, on `strong`. Before the
   service is built it is replayed on the trial's PRs with the bar of
   [0024](0024-review-is-a-set-of-configurable-reviewers.md): at least 6 of the 7 known bugs, and at

@@ -92,7 +92,8 @@ records the commit it read.
 - A team's settings repository and its template are no longer needed, on GitLab as well: since
   [0026](0026-triggers-wake-one-trusted-service.md) the CI file only wakes the service.
 - A piece of the closed part moves to stage 2: the store and its commands. At stage 2 the service
-  owns a database for the first time. At stage 1 it still has none.
+  owns a database for the first time. At stage 1 it still has none. Replaced by
+  [0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md): the database comes at stage 1.
 - We write ourselves what git gave for free: versions, comparison, restore, who changed what, and
   approval. Losing the database loses the settings, so it is backed up together with sluice's, and
   export to files is a second copy.

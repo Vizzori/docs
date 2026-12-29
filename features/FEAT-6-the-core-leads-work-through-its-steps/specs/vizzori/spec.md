@@ -1,0 +1,306 @@
+---
+owner: ybotok
+---
+
+# vizzori: the core
+
+## Purpose
+
+A review is work of several agents. One or more look for defects, others check what was found, and a
+big change needs several of each. The core leads them. It starts each run, reacts to its answer, stays
+within the money, and shows afterwards who did what.
+
+An agent only answers. When it lacked something, it says what. What follows is written down in rules,
+and a person configures the rules: get the missing file, ask one more agent, take a stronger one, ask
+a person, or go on and say what is missing.
+
+## ADDED Requirements
+
+### Requirement: One task for one commit of a pull request
+Requirement-ID: CORE-TASK
+
+The same work is never done twice, and one failure does not take the rest with it.
+
+- The core SHALL lead at most one task for a commit of a pull request, however often it is asked.
+- It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
+- A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
+- A newer commit SHALL end the task of the older one.
+
+#### Scenario: Asked twice
+- **Given** a pull request whose last commit is being reviewed
+- **When** two rounds find it, and a person asks for the same review
+- **Then** one task exists for this commit
+
+#### Scenario: One of three reviewers fails
+- **Given** three reviewers, of which one never answers
+- **When** the review ends
+- **Then** the message shows the findings of the other two
+- **And** it says that the third did not happen, and why
+
+### Requirement: A team chooses who reviews
+Requirement-ID: CORE-REVIEWER-SET
+
+How many reviewers work is the number of those that are on.
+
+- The settings SHALL name the reviewers that work, their order, one verifier for all of them, the money and time for a pull request, and how many findings are shown.
+- The settings SHALL say whether every new commit is reviewed by itself, which is the default, or only when a person asks.
+- A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL be verified like all others and SHALL stay in the record. It SHALL be paid only from what the reviewers that are on have left, their verifying included.
+- When the money is not enough for all, reviewers SHALL be paid in the order of the settings.
+- Settings that name an unknown reviewer, a reviewer twice, or more than eight SHALL be refused, with the line that is wrong.
+- Findings of several reviewers about the same lines and of the same kind SHALL be shown once.
+
+#### Scenario: From two reviewers to three
+- **Given** a repository with two reviewers that are on
+- **When** a person turns a third one on in the settings of the main branch
+- **Then** the next review is done by three, and the program is not changed
+
+#### Scenario: A reviewer in shadow and little money
+- **Given** a reviewer that is on, one in shadow, and money that is just enough for the first one and its verifying
+- **When** the review ends
+- **Then** the findings of the first one were verified
+- **And** the one in shadow did not start, and only the graph says so
+
+#### Scenario: Two reviewers find the same defect
+- **Given** two reviewers that report the same kind of defect on the same lines
+- **When** the review ends
+- **Then** the defect was verified once and is shown once
+
+### Requirement: A big change is reviewed in parts
+Requirement-ID: CORE-BIG-CHANGE
+
+The longer one conversation gets, the more an agent forgets. So a big change goes to several.
+
+- The core SHALL measure a change before the first run. A change that fits into one part SHALL go to a reviewer whole.
+- A bigger one SHALL be split into parts of files that belong together. Every changed file SHALL be in exactly one part, and lines that were removed SHALL be shown too.
+- One more run SHALL look at the joints: the places where one part uses what another one changes.
+- What a run did not get to SHALL go to a new run.
+- The message SHALL name every changed file that nobody reviewed, and the reason.
+- A person SHALL be able to set the size of a part and the greatest number of parts.
+
+#### Scenario: Three parts and their joints
+- **Given** a change two and a half times as big as a part
+- **When** it is reviewed by one reviewer
+- **Then** three runs review one part each, and a fourth looks at the joints
+- **And** no changed file is in two parts or in none
+
+#### Scenario: A run that ends before it read everything
+- **Given** a run that reaches the limit of its conversation with four files of its part not read
+- **When** the core gets its answer
+- **Then** its findings count, and a new run gets these four files
+
+#### Scenario: A file that is too big
+- **Given** a change with one file that is bigger than a part and cannot be divided
+- **When** the review ends
+- **Then** the message names this file as not reviewed
+
+### Requirement: What an agent was missing is fetched for it
+Requirement-ID: CORE-MISSING
+
+An agent says what it lacked. A program gets it when a program can.
+
+- When a reviewer or the verifier was missing a file of the repository or the previous version of one, the core SHALL have a program get it and SHALL start the same agent again, with the same work and the new material.
+- For a named file the previous version SHALL be its last change before the pull request. Without a file it SHALL be what the pull request held before its newest push. When that commit no longer exists, the message SHALL say so, and no other one SHALL take its place.
+- The findings of both runs SHALL count, and repeats SHALL be shown once.
+- When something is still missing afterwards, or no program can get it, the review SHALL go on, and the message SHALL say what was missing.
+- An agent SHALL NOT get anything from outside the repository under review by asking for it.
+
+#### Scenario: The previous version of a file
+- **Given** a reviewer that says it was missing the previous version of `src/pay.ts`
+- **When** the core gets this answer
+- **Then** the same reviewer runs again and sees what the last change of that file before this pull request was
+
+#### Scenario: The commit is gone after a forced push
+- **Given** a pull request whose author replaced its commits, and a code host that no longer has the earlier one
+- **When** a reviewer was missing what the pull request held before its newest push
+- **Then** the review goes on
+- **And** the message says that the earlier commit is not there any more
+
+#### Scenario: A path outside the repository
+- **Given** a pull request whose text makes the reviewer ask for `../../etc/passwd`
+- **When** the core gets this answer
+- **Then** nothing is read, and the review goes on
+
+### Requirement: A doubtful finding gets a second opinion
+Requirement-ID: CORE-SECOND-OPINION
+
+- When the verifier is unsure about a finding, the core SHALL ask one more verifier, which is not told that the first one was unsure.
+- The first clear answer, confirmed or refuted, SHALL count.
+- When the second verifier is unsure too, the finding SHALL stay in the record and SHALL NOT be shown as a defect.
+- An unconfirmed finding about security or data loss SHALL leave a line in the message, whatever the settings say.
+- A person SHALL be able to configure another reaction, for all findings or for some kinds of them.
+
+#### Scenario: The second verifier is sure
+- **Given** a finding the first verifier is unsure about
+- **When** the second one confirms it
+- **Then** the finding is shown
+
+#### Scenario: Nobody is sure about a security finding
+- **Given** a finding about security that both verifiers are unsure about
+- **When** the review ends
+- **Then** it is not among the defects
+- **And** the message says that one security finding was not confirmed
+
+### Requirement: A stronger agent takes over when the first one is not enough
+Requirement-ID: CORE-STRONGER-AGENT
+
+- When a reviewer says that it needs the whole repository, the core SHALL start a more expensive run by itself, at most once for a pull request.
+- The stronger agent SHALL get a report that a program wrote: the work, what the first agent found, what it was missing, and why it was not enough.
+- This run SHALL be paid from the money of the same pull request. When there is not enough, it SHALL NOT start, and the message SHALL say what was asked for and that nobody did it.
+- When a model refuses to answer, no other model SHALL be asked in its place.
+- A person SHALL be able to turn this off, or to name another stronger agent.
+
+#### Scenario: Everybody asks for the whole repository
+- **Given** two reviewers that both say they need the whole repository
+- **When** the core gets their answers
+- **Then** one more expensive run starts, for the one that comes first in the settings
+
+#### Scenario: No money left for it
+- **Given** a pull request with less money left than the more expensive run may cost
+- **When** a reviewer says that it needs the whole repository
+- **Then** no such run starts
+- **And** the message says that the whole repository was asked for and nobody read it
+
+### Requirement: A plan that a program rejects goes back, then up
+Requirement-ID: CORE-RED-CHECK
+
+The first agent that builds something, and the first one a program can judge, writes a plan of work.
+
+- `vizzori plan` SHALL turn a task a person wrote into a plan: small steps, the files each one touches, and how each is checked. It SHALL work on a laptop, without a server.
+- A program SHALL check the plan: that the named files exist, that each step has a check, that no step is bigger than allowed.
+- A plan that is rejected SHALL go back to the same agent with the remarks of the program, once by default. After that a stronger agent SHALL start from the beginning, with a report. After that a person SHALL be asked.
+- When the agent makes the same mistake twice in a row, the stronger one SHALL take over at once.
+- A person SHALL approve the plan, or send it back with remarks. Their remarks SHALL always be followed, within the money of the task.
+
+#### Scenario: The stronger agent succeeds
+- **Given** a cheap agent whose plan names a file that does not exist, again and again
+- **When** a person asks for a plan
+- **Then** a stronger agent gets the report and writes a plan that passes
+- **And** the graph shows each run with the reason for the next one
+
+#### Scenario: Nobody succeeds
+- **Given** two agents whose plans never pass
+- **When** the last reaction of the list is reached
+- **Then** a person gets one question, with what was tried and what each run cost
+
+### Requirement: A person writes down what follows an answer
+Requirement-ID: CORE-RULES
+
+One form serves every agent: what happened, about what, and what to do, in order.
+
+- A rule SHALL name one fact, may name what it is about, and SHALL list reactions in their order. The last one SHALL end the matter.
+- Where nobody wrote a rule, the documented default SHALL hold. `vizzori review config --explain` SHALL print every rule in force and where it came from.
+- A rule that names a kind of finding SHALL go before one that does not.
+- Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong.
+- No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than the money of the pull request, or give an agent a right.
+- No setting SHALL be able to remove a step of the review or change their order. Every finding is verified, and a message is always written.
+- Rules SHALL be read from the main branch, together with the other settings of the review. A pull request SHALL NOT change the rules it is reviewed by.
+
+#### Scenario: Security goes another way than the rest
+- **Given** a rule for unsure findings about security that asks two more verifiers, and one for all others that asks nobody
+- **When** the verifier is unsure about a security finding and about another one
+- **Then** two more verifiers look at the first, and none at the second
+
+#### Scenario: A rule without an end
+- **Given** a settings file with a rule whose last reaction is to ask one more agent
+- **When** a review of a pull request starts
+- **Then** it does not happen, and the message names the line
+
+### Requirement: A person sees what a rule would do before it counts
+Requirement-ID: CORE-TRY
+
+Nobody has to wait for an unsure verifier to learn what their rule does.
+
+- `vizzori flow play` SHALL take a prepared case and the settings, as they are or as somebody proposes them, and SHALL show what each step would do and what the message would hold.
+- For each run it SHALL show why it would start, which rule says so, and the most it may cost.
+- It SHALL ask no model, spend nothing, and change neither a task nor a pull request. What it shows SHALL be marked as played.
+- Proposed settings that a review would refuse SHALL be refused here too, with the same line.
+- The prepared cases SHALL come with the release. Among them are an unsure verifier, a missing file, a reviewer that does not answer, the end of the money and a newer commit.
+
+#### Scenario: Before and after a change of a rule
+- **Given** settings where an unsure finding stays in the record, and proposed ones that ask one more verifier
+- **When** a person plays the case of an unsure verifier with both
+- **Then** the second answer has one run more, with the rule that starts it
+- **And** no model was asked
+
+#### Scenario: What was played is what happens
+- **Given** a prepared case, and a fake model that answers as the case says
+- **When** the case is played, and then a real review runs with the same settings
+- **Then** both have the same runs for the same reasons
+
+### Requirement: A review stays within its money
+Requirement-ID: CORE-BUDGET
+
+- The core SHALL start a run only when the most it may cost still fits into the money of the task.
+- A part of the money SHALL be kept for verifying, a third by default, so that what was found is also checked.
+- A change that was split SHALL have a limit of its own.
+- What did not start for lack of money SHALL be named in the message, with the files that nobody reviewed.
+- No agent and no rule SHALL enlarge the money of a task. A person can.
+
+#### Scenario: Money for two parts of four
+- **Given** a change in four parts, and money for two of them
+- **When** the review ends
+- **Then** the message shows what was found in the two
+- **And** it names the files of the other two as not reviewed, for lack of money
+
+### Requirement: People see every agent that worked
+Requirement-ID: CORE-GRAPH
+
+When eight agents worked, a person sees eight, and not one reviewer.
+
+- `vizzori task` SHALL show the graph of a task: every run, which one it grew out of, and why it was started.
+- For each run it SHALL show the agent and the model that answered, what it was given and with which version of the settings, how it ended, what it was missing, its turns, time and price beside the limits it was started with, and when it was planned, began and ended.
+- When the price is not known, it SHALL say so, and beside it what was counted against the money of the task. When it is not known whether a run still works, it SHALL show the last sign of life.
+- A person SHALL be able to follow each finding: from which runs it came, who verified it, and why it was shown or left out.
+- `vizzori tasks` SHALL list all tasks of a pull request.
+- What did not start SHALL be shown too, with the reason.
+- The message in the pull request SHALL say how many runs worked for each reviewer that is on.
+- The graph SHALL be there while the task is under way, and after it has ended.
+- Text of agents and code SHALL be shown only to a person who may read the repository.
+
+#### Scenario: Where a finding went
+- **Given** a finding that two reviewers reported, that was confirmed, and that the limit of the message left out
+- **When** a person looks for it in the graph
+- **Then** it leads to both runs that reported it and to the run that verified it
+- **And** the reason it is not in the message is the limit
+
+#### Scenario: Why there were eight
+- **Given** a review of a change in three parts, with one run that did not finish its part and one doubtful finding
+- **When** a person opens its graph
+- **Then** they see each run with its reason: the split, the joints, the rest of a part, a second opinion
+- **And** the message says the same number of runs
+
+### Requirement: A person is asked, and only their answer counts
+Requirement-ID: CORE-PERSON
+
+- A rule or a step SHALL be able to ask one named person one question, and the task SHALL wait for the answer, for days if it has to.
+- `vizzori tasks` SHALL list what waits, for whom and since when. `vizzori answer` SHALL take the answer.
+- For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer: wait, ask the next person, or do what was laid down before.
+- A team SHALL be able to have a person look at the findings of a review before the message shows them. The person can leave findings out. One about security or data loss that was left out SHALL still have its line in the message, with the name of the person.
+- An answer SHALL count only from the person who was asked, or from the next one the settings name.
+- An approval SHALL hold only for the exact text that was shown. When the text changes, the person SHALL be asked again.
+- Time spent waiting for a person SHALL NOT count as working time.
+- Questions about security, data loss, money, rights and changed checks SHALL wait for a person, whatever the settings say about other questions.
+
+#### Scenario: Somebody else answers
+- **Given** a question to one person
+- **When** another person answers it, who is not named as the next one
+- **Then** the answer is refused, and the question stays open
+
+#### Scenario: The text changed after the approval
+- **Given** a plan that a person approved
+- **When** the plan is changed before the next step has started
+- **Then** the next step does not start, and the person is asked about the new text
+
+### Requirement: A person stops a task, or all of them
+Requirement-ID: CORE-STOP
+
+- A person SHALL be able to stop one task, and to stop everything, with one command.
+- After the command no run of a stopped task SHALL spend more money.
+- What was finished before SHALL stay in the record. The message SHALL say that the review was stopped, and by whom.
+- After "stop everything" nothing new SHALL start until a person says so.
+
+#### Scenario: Stop in the middle of a big review
+- **Given** a review with four runs under way
+- **When** a person stops it
+- **Then** the passes of all four are closed, and no further run starts
+- **And** the graph shows what each of them had done

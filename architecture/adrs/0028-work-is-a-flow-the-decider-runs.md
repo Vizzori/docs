@@ -67,7 +67,8 @@ files arrive.
 | Orchestrator and workers, hierarchical delegation | An agent | The agent only asks for subtasks. The decider checks each against the step's limits (which profiles, how many, how deep, money no more than the parent has left) and starts them itself | After the replay stand measures it |
 | Handoff, group chat, shared workspace | Each agent | Not planned: the most expensive, and the hardest to prove finished | |
 
-Agents still do not start agents ([0026](0026-triggers-wake-one-trusted-service.md)).
+Agents still do not start agents ([0026](0026-triggers-wake-one-trusted-service.md)). This is about the
+runs of the core ([0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md)).
 
 **A scheduled penetration test, as an example.** The field names are proposals:
 
@@ -118,7 +119,9 @@ the model's context, in Postgres. The plan is written down before the first acti
 takes its idempotency key from that written plan, so a restart repeats nothing. A step is leased with
 a number, and only the latest lease may write its result. Retries happen in one layer, the decider.
 So flows from files arrive with stage 3, when Postgres does; stage 1 keeps no database
-([0026](0026-triggers-wake-one-trusted-service.md)). The engine is ours, inside the decider.
+([0026](0026-triggers-wake-one-trusted-service.md)). The engine is ours, inside the decider. Since
+[0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md) the engine and Postgres come at stage 1,
+with review as the first flow in code; flows that people write still arrive with stage 3.
 
 **A custom agent may bring its own program.** This extends [0027](0027-heavy-agents-plug-in.md):
 
@@ -162,7 +165,8 @@ public pull request.
 **Defaults, chosen without asking the owner.** The owner can change each one:
 
 - A flow is a file; the builder only writes it, through a pull request.
-- The engine is ours, inside the decider, with its state in Postgres. It arrives with stage 3.
+- The engine is ours, inside the decider, with its state in Postgres. It arrives with stage 3. Replaced by
+  [0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md): it arrives at stage 1.
 - Patterns where code decides, and the router, come first. The orchestrator and hierarchy wait for
   the replay stand. Handoff, group chat and the shared workspace are not planned.
 - `harness: own` and tool steps are allowed from the first heavy flow.
