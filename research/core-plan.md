@@ -144,7 +144,12 @@ What a person can answer follows from the kind, and is no field:
 | `plan` | Approve, or send back with remarks |
 | `decision` | Answer in words. The answer goes into a new run |
 | `findings` | Let the findings go out as they are, or leave some of them out. A finding about security or data loss that a person left out still has its line in the message, with the name of the person. Nobody can turn an unconfirmed finding into a confirmed one here |
-| `stuck`: the end of a list of reactions | Give a hint, add money, take the work over, drop it |
+| `unsure`: a rule for `unsure` ends with a person | Say "a defect", "no defect" or "I do not know". The person sees the finding and what each verifier answered. The answer goes into the record with their name. It does not yet make the finding a shown one, see below |
+| `stuck`: any other list of reactions that ends with a person | Give a hint, add money, take the work over, drop it |
+
+When a list of reactions ends with `person`, the fact gives the kind: `unsure` for `unsure`, `decision` for a missing decision, `stuck` for all others. Nobody writes it.
+
+**A person who says "a defect" about an unsure finding.** FEAT-1 shows only what a verifier confirmed (REVIEW-VERIFIED), and only the owner can change that. Until then such a finding stays out of the list of defects, and one about security or data loss has its line, now with the answer and the name. Our proposal: show it as a defect, "confirmed by" that person, because a person is asked for exactly this. Leaving it in the message with the mark "not confirmed" is the end `show`, which waits for the same decision.
 
 `rules`, `limits` and `fanout` mean nothing for a person and are refused.
 
@@ -420,6 +425,41 @@ The engine is a function without a model, a network or a clock. So it can be ask
 - **The cases are:** all goes well; the verifier is not sure; the verifier and the second one are not sure; the same for a security finding; the previous version is missing; the whole repository is needed; a reviewer does not answer; no reviewer answers; the money ends; a big change; a session that got too long; a newer commit. They are the same ones that the tests of the core use, so the page cannot show something else than what the core does.
 - `vizzori flow play review --case verifier-unsure` prints it. The page uses the same call.
 
+### 3.11. One description of a flow
+
+The page draws a flow and the core leads it. Both read one description, so the page has no list of its own. The core makes it from the flow and the settings; nobody writes it.
+
+```yaml
+flow: review
+version: 3
+steps:
+  - id: verify
+    by: agent                       # agent | tool | person | publish
+    who: verify
+    gets: [sort]                    # whose result is passed on to it
+    each: sort.findings             # a run for each of these
+    fixed: true                     # cannot be removed or moved
+    settings: [verifier, verifyShadow]   # what can be chosen here, by the names of section 3.5
+    answers:
+      - when: confirmed
+        goes: { step: select }
+        fixed: true
+      - when: unsure
+        about: [security, data-loss]
+        goes: [ { ask: verify-second }, { end: person, works: false } ]   # "later" on the page
+        from: { level: team, version: 12, locked: false }
+      - when: unsure
+        goes: [ { ask: verify-second }, { end: record } ]
+        from: default
+```
+
+- **Every answer a step can give is in it,** also those nobody wrote a rule for. Then `from` says `default`, or `code` for what no setting changes.
+- **`goes` holds the reactions of section 3.4 in their order.** A reaction that starts an agent names it, and an end is an end. What goes on by itself names the next step.
+- **The names are those of the journal.** So the graph of a flow and the graph of what happened (section 3.8) can be laid over each other.
+- It holds no words for people. How a step or an answer is called on the screen is the page's.
+- The form is one type in the code, and its JSON schema is made from it. `vizzori flow show review` prints it as JSON.
+- When people draw flows of their own, the page sends back a flow in the form of section 3.2, and gets this description as the answer, or the places that are wrong. A card nobody reaches, an answer that leads nowhere, and findings that go out without being verified are refused by the core, whatever the page has checked.
+
 ## 4. Four examples
 
 ### 4.1. Review with 2 to 4 light reviewers
@@ -630,6 +670,24 @@ The core is built and tested on a fake shepherd. The contract is agreed before b
 
 **A heavy run may be a group of agents.** A team may set up a harness in which one agent starts others inside the machine. For the core this stays one run: one pass, one limit, one closed network, one result. The core does not lead the inner ones and has no rules for them. But they are shown. The harness adapter reports each inner run: its name, who started it, the model, when it began and ended, and how. This comes from inside the machine, so it is told and not measured. When a harness does not report it, the graph says "not reported", and not "one agent". What sluice counted for the pass stands beside it as a check. Which harnesses report their inner runs, OpenCode among them, has to be tried.
 
+**How such a group is described.** Whether an agent works in a session of its own or inside another one's is a choice of whoever sets up the work. In a session of its own it is a step or a branch, and the core leads it. Inside, it belongs to the description of the harness:
+
+```yaml
+harness: plan-and-build
+program: opencode
+image: vizzori/agent@sha256:...
+group:
+  inside: [ coder, tester ]         # profiles: the model, task text and skills of each
+  most: 4                           # at once, where the program has such a cap
+```
+
+- **Who leads is no field:** it is the profile that names this harness. Its answer is the answer of the run.
+- From a profile inside, only model, effort, task text and skills count. Limit, pass, machine and network are those of the run.
+- An adapter that cannot set up a group refuses it by name. Our light harness is one of them.
+- A group does not stand inside another group.
+- **Whoever verifies is never inside** the session whose work it judges. A reviewer inside the session that wrote the code may help there, but its findings do not count as a review.
+- This comes with step 9.
+
 "Agents do not start agents" ([ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md), [ADR 28](../architecture/adrs/0028-work-is-a-flow-the-decider-runs.md)) is then a rule about the runs of the core, and not about what happens inside a machine.
 
 **What we agree with whoever writes shepherd,** with our proposal:
@@ -666,6 +724,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - The review flow as a value in the code; branches, also one for each finding; money set aside and kept; stop; numbers of runs.
 - Rules in the form of section 3.4, as values in the code too. Of the reactions only `repeat`, `go-on`, `record` and `fail`. With these a review does what it does today.
 - The door with its six calls, and a stand-in behind it.
+- The description of section 3.11, made from the flow in the code.
 - The prepared cases of section 3.10 and the function that plays them, with the rules that stand in the code.
 - `from` and `because` in every entry about a run, and the graph as a tree of text (section 3.8). Added later, they would be missing in every journal written before.
 - **Where.** New parts of the `review/` package: `flow` for the engine, which imports nothing of review, and `decider` for the program around it. The lint, the import table and the gate are there already. A folder of its own comes with the second program that needs it.
@@ -775,7 +834,8 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 4. Its table of versions does not know what it stores. Profiles, the question policy and flows go there later, without a second store.
 5. The core asks for the settings before each run, and does not read the tables of the store by itself.
 6. "What happens if" is the call of section 3.10. It works with proposed settings from step 6 on. What is fixed and what can be chosen is in the table of section 3.5, and the fields of a step of a person are in 3.2.
-7. The database is set up in step 2 here. The store and the page add their tables to it, in the same way.
+7. The page draws from the description of section 3.11. For a group of agents inside one session it uses the fields in section 5.
+8. The database is set up in step 2 here. The store and the page add their tables to it, in the same way.
 
 **sluice.**
 

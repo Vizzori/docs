@@ -195,6 +195,7 @@ One form serves every agent: what happened, about what, and what to do, in order
 
 - A rule SHALL name one fact, may name what it is about, and SHALL list reactions in their order. The last one SHALL end the matter.
 - Where nobody wrote a rule, the documented default SHALL hold. `vizzori review config --explain` SHALL print every rule in force and where it came from.
+- `vizzori flow show` SHALL print one description of the steps: who does each, every answer it can give, where each answer leads, where that comes from, and what is fixed. The core SHALL lead the work by the same description.
 - A rule that names a kind of finding SHALL go before one that does not.
 - Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong.
 - No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than the money of the pull request, or give an agent a right.
@@ -282,6 +283,7 @@ Requirement-ID: CORE-PERSON
 - `vizzori tasks` SHALL list what waits, for whom and since when. `vizzori answer` SHALL take the answer.
 - For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer: wait, ask the next person, or do what was laid down before.
 - A team SHALL be able to have a person look at the findings of a review before the message shows them. The person can leave findings out. One about security or data loss that was left out SHALL still have its line in the message, with the name of the person.
+- A person who is asked about an unsure finding SHALL be able to say that it is a defect, that it is none, or that they do not know. The answer SHALL be in the record with their name.
 - An answer SHALL count only from the person who was asked, or from the next one the settings name.
 - An approval SHALL hold only for the exact text that was shown. When the text changes, the person SHALL be asked again.
 - Time spent waiting for a person SHALL NOT count as working time.
