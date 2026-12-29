@@ -12,6 +12,8 @@ Date: 2026-12-30. **The main points were accepted by the owner on 2026-12-30** (
 
 **Decided 2026-12-30: Postgres from the start.** The core keeps its journal in the database of the closed part from its first step. The data of the page, the settings of every person and the descriptions of harnesses live in the same database.
 
+**Decided 2026-12-30: the core does not know what a review is.** It leads agents and programs by a flow. A trigger has a name, such as `review`, and says which flow or which agent it starts. The review is the flow that comes with the release, and a team can have a review of its own. What this changes, and how a pipeline and a person's review fit in, is in section 12.
+
 ## 1. Answer
 
 **The core starts as step 5 of the [review plan](review-plan.md), not beside it.** The review service needs a queue, a limit on money, a pass for each run, "stop", pauses and a restart that loses nothing. With 2 to 4 reviewers it also needs several runs at once and one budget over them. All of this is the core. What belongs to review alone is the round that looks for pull requests. Written as a part of review, it would be written a second time for the first other agent.
@@ -29,8 +31,10 @@ Date: 2026-12-30. **The main points were accepted by the owner on 2026-12-30** (
 | **4. Many at once** | Passes, a newer push, pauses, limits per repository, one image. **Step 5 of the review plan is done** | The whole check of that step, on a fake gateway |
 | **5. A big change** | A program splits it into parts, each part gets an agent of its own, and one more looks at the joints. What a session did not get to goes to a new one | Every changed file is in exactly one part. What nobody read is named in the message. The graph shows every agent |
 | **6. What follows an answer** | The core gets what a reviewer was missing, asks a second verifier, and hands over to a stronger agent. A person configures it in the settings | The example of section 4.2, and each row of the tables in 3.4. A pull request that asks for everything stays within its budget |
+| **6a. Flows of one's own** | A flow of light agents that somebody drew, and a trigger that starts it (section 12) | A drawn flow gives the same graph when it is played and when it runs. One that lets an unchecked answer out is refused |
 | **7. A check that is red** | `vizzori plan "..."`: a light agent writes a plan, and a stronger one takes over when a program rejects it twice | The example of section 4.3. A run on a cheap model cannot reach the strong one |
 | **8. A person** | A question to a named person as a reaction, and "approve this plan": a task waits for days | Only that person's answer counts, and only for the text they were shown |
+| **8a. The team's pipeline and a person's review** | A flow waits for the pipeline of the commit, and asks a person to review the pull request (section 12) | A fake code host: green, red, never finished, approved, sent back, silent |
 | **9. A heavy step on a fake shepherd** | From a task to a change as a file: plan, approval, code, checks | Our set of contract checks, with a machine that dies, goes silent, or comes back to life |
 | **10. The real shepherd** | The same, on a real machine | The same set of checks passes on the real one |
 
@@ -46,15 +50,18 @@ flowchart LR
   s3 --> s5["5. A big change"]
   part["A reviewer takes a part<br/>and ends in time<br/>(the reviewer's work)"] --> s5
   s3 --> s6["6. What follows<br/>an answer"]
+  s6 --> s6a["6a. Flows of<br/>one's own"]
   miss["A reviewer names<br/>what was missing<br/>(the reviewer's work)"] --> s6
   s1 --> s7["7. Red check"]
   s2 --> s8["8. A person"]
   s7 --> s8
+  s8 --> s8a["8a. Pipeline,<br/>a person's review"]
   s8 --> s9["9. Heavy step,<br/>fake shepherd"]
   con["Contract agreed<br/>with shepherd"] --> s9
   s9 --> s10["10. Real shepherd"]
   she["shepherd passed gate 3a"] --> s10
   s2 --> page["The settings store<br/>and the page<br/>(the page's work)"]
+  page --> s6a
 ```
 
 Step 7 needs only step 1. If the reviewer's work is late, it goes before steps 3 to 6. The page's work can add its tables as soon as step 2 is there.
@@ -313,7 +320,7 @@ rules:
 | `split` | Value by value; the nearer one wins. `part` is the most tokens of the change in one part: what fits into one part is not split. `most` is the most parts, `joints` names the reviewers that also look at the joints | It stays |
 | A rule | The nearer one with the same `when` and `about` replaces it whole. A rule that names the kind goes before one that does not, on whatever level it stands | Nobody below replaces it, or writes a narrower one for the same `when`. So a company can forbid showing what is not confirmed |
 
-**What a person can choose in a review, and what is fixed.** The steps of the flow `review` come with the release. No setting removes one, adds one or changes their order.
+**What a person can choose in a review, and what is fixed.** This holds for the flow `review` that comes with the release. No setting removes one of its steps, adds one or changes their order. A flow of one's own has the steps its author gave it (section 12).
 
 | Step | Fixed | Can be chosen |
 |---|---|---|
@@ -327,7 +334,7 @@ rules:
 | `message` | Always written, also when nothing else worked | |
 | The whole task | Money is set aside before a run. `busy` waits | `usdPerPr`, `usdPerBigPr`, `minutesPerPr` |
 
-A step of a person between `select` and `message`, with the question `findings`, can be turned on once step 8 is done. It is the only step that can be added to a review before flows come from the store. A step that a team adds with an agent or a program of its own waits for that.
+A step of a person between `select` and `message`, with the question `findings`, can be turned on once step 8 is done. Before flows come from the store, only this step and the two of sections 12.4 and 12.5 can be added to a review. A step that a team adds with an agent or a program of its own waits for that.
 
 **Settings are checked when they are read, not in the middle of a task:** every list ends with an end, every agent it names exists, every reaction works already, and no kind is named twice on one level. `config --explain` also says when the limits of the reviewers that are on do not fit into `usdPerPr`, and when a part does not fit into the session of a reviewer.
 
@@ -458,7 +465,7 @@ steps:
 - **The names are those of the journal.** So the graph of a flow and the graph of what happened (section 3.8) can be laid over each other.
 - It holds no words for people. How a step or an answer is called on the screen is the page's.
 - The form is one type in the code, and its JSON schema is made from it. `vizzori flow show review` prints it as JSON.
-- When people draw flows of their own, the page sends back a flow in the form of section 3.2, and gets this description as the answer, or the places that are wrong. A card nobody reaches, an answer that leads nowhere, and findings that go out without being verified are refused by the core, whatever the page has checked.
+- When people draw flows of their own, the page sends back a flow in the form of section 3.2, and gets this description as the answer, or the places that are wrong. A card nobody reaches, an answer that leads nowhere, and an answer of an agent that goes out unchecked (section 12.2) are refused by the core, whatever the page has checked.
 
 ## 4. Four examples
 
@@ -857,7 +864,8 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 | A Postgres database of ours | Stage 2, with the settings store | Now, in step 2. One for the core, the settings and the page |
 | A question to a person | 1d in the pull request, then stage 2 | The mechanism in step 8, answered by a command. Asking in the pull request stays 1d and uses it |
 | The contract with shepherd | Wave 0 | Now, on paper; in code in step 9 |
-| Flows from the store, the builder, schedules | Stages 3, 4 and 5 | Not moved |
+| Flows from the store, drawn from light agents | Stage 4 | Step 6a, once the settings store keeps flows and triggers |
+| Flows with machines, schedules | Stages 3 to 5 | Not moved |
 | Step 6 of the review plan, the real model | When sluice passes its gate | Not moved, and does not wait for steps 5 to 10 |
 
 **The price.** The review service comes later by steps 1 and 2, and it needs a database from its first day. And the core exists before we know whether the reviewer finds bugs. If it does not, `bugs` moves to a heavy harness: then the flow stays and one profile changes.
@@ -908,11 +916,15 @@ All on 2026-12-30.
 7. Findings that are not in the pull request are shown on the page, each with its mark: refuted, unsure, not verified, over the limit. So `select` keeps the reason for each one (section 3.8).
 8. When the verifiers are unsure and the person who was asked says "a defect", the finding is shown in the pull request with the name of that person.
 
-Nothing is left open for now. The numbers in section 9 can be changed at any time.
+9. The core does not know what a review is. A trigger has a name and says which flow or which agent it starts (section 12).
+10. An answer of an agent that nobody checked never goes into a pull request, and no setting changes that.
+11. A person can be asked to review a pull request in two ways: by the flow, and by hand with a button.
+
+What is open is in section 12.6. The numbers in section 9 can be changed at any time.
 
 ## 11. What to trust with caution
 
-- No line of the core is written, and the four examples were checked on paper only.
+- Of the core only step 1 is written, on a branch that is not merged. Of the four examples only the first one was played, without splitting and without a second verifier. The others were checked on paper.
 - **With the sums of today several strong reviewers do not fit.** One review with its verification may cost up to 3 dollars and a pull request 4. Three on a strong model need up to 9, or two of the three a cheaper model. On a big change each of them works on several parts. All these sums are placeholders until the first real measurement.
 - Whether a split change is reviewed better than a whole one is not measured. Which files belong together is guessed from folders and names, and a defect between two parts is the weak place.
 - That 40,000 tokens are the right size of a part is our guess. How big changes are was counted in one repository.
@@ -924,3 +936,82 @@ Nothing is left open for now. The numbers in section 9 can be changed at any tim
 - How the page's plan stores and serves settings is a proposal as well, on a branch that is not merged. We read its draft of 2026-12-30.
 - That a cheap model with a strong one behind it is worth it is not measured. The planner's check sees a file that does not exist, and not a plan that is plainly bad. That is left to the person.
 - 30 seconds, 2, 10 and 15 minutes, "twice", "300 lines" and the sums of money in the examples are our numbers. There are no dates.
+
+## 12. Flows of one's own, the team's pipeline, a person's review
+
+Added on 2026-12-30, after the plan was accepted. Sections 12.1 and 12.2 follow from decisions of the owner (section 10, 9 to 11). The rest is a proposal.
+
+### 12.1. Who knows what
+
+| Who | What belongs to it |
+|---|---|
+| **The trigger** | Its name. When it starts, where, and for whose money. Which flow or which agent. What makes two starts the same work, and what a newer start does to an older one. For a review: a pull request at one commit is one task, and a newer commit ends the older task. `start` of section 3.5 moves here |
+| **The flow `review`,** which comes with the release | `reviewers`, `order`, `verifier`, `verifyShadow`, `split`, `findingsPerPr`, its fixed steps, and what the message says |
+| **The core,** for every flow | Money and time, numbers of runs, the journal and the graph, the form of rules and their ceilings, "stop", restart, and the rule of section 12.2 |
+
+- An agent that a trigger starts without a flow is a flow with one step. Its answer goes into the record and onto the page, and nowhere else, because nobody checked it.
+- **One word.** Here and in the code the whole graph is a flow, and a harness is the program that drives one agent, as in [ADR 26](../architecture/adrs/0026-triggers-wake-one-trusted-service.md) and in the contract with shepherd. The page calls the whole graph a harness. The description of section 3.11 holds no words for people, so both can stay.
+
+### 12.2. Nothing goes out unchecked
+
+This is about words of an agent that go into a pull request: a finding, a remark, a reply. No setting changes it. The core holds it twice, also for a flow that was stored without the page, and never asks what the answer is about:
+
+1. **When a flow is saved, and again before it starts.** On every way from an agent to `publish: { to: pull-request }` there is a step that judges: an agent in a run of its own, or a person. Tests, a pipeline and other programs pass an answer on and do not judge it. An agent inside the session whose work it checks does not count either.
+2. **While it runs.** `publish` gets only what the judge passed. When the judge was unsure, failed, was not paid or did not answer, the answer stays in the record. After "unsure" a person can still let it pass.
+
+Two things are no answer of an agent in this sense. That is our default, and not decided:
+
+- **What our own programs say:** that something did not happen, that the pipeline did not finish, how many findings were left out and of which kind.
+- **Code that an agent wrote and that goes out as a branch or a pull request of its own,** as in section 4.4. There the checks judge it, and people review it before it is merged. The title and the description of such a pull request are words again: our program writes them, or somebody checks them.
+
+### 12.3. What a drawn flow needs from the engine
+
+The engine of step 1 imports nothing of a review, but it leads the steps one after another. Four things are missing:
+
+| What | Why | When |
+|---|---|---|
+| No word of a review in the entries. "A newer commit" becomes "a newer task" | Entries are never changed once they are stored | Before step 2 |
+| `input` with several steps. A step starts when all of them are over | Two different agents side by side, whose results meet in a third | Step 6a |
+| Answers that the profile names, from a closed list of its own, in place of the three verdicts. The profile also says which of them lets something pass | An author has agents that say something else than "confirmed" | Step 6a |
+| `if`: a step runs only after a certain answer of an earlier one. Otherwise the graph says why it did not | "Ask a person only when the tests are green" | Step 8a |
+
+A word of an agent chooses only among the ways its author drew. It gives no right and no money, and a way back is taken twice at most.
+
+**Step 6a comes right after step 6.** It needs no machine. It needs a settings store that keeps flows and triggers. A flow with a step for a machine or a person is refused by the name of that step until the core has it.
+
+### 12.4. The team's pipeline
+
+A step with a tool of our own, `vizzori/pipeline`. It reads at the code host what became of the pipelines of this commit, and starts none. It runs with the key that only reads, like Collect.
+
+- **It gives one of four answers:** green, red, not finished in time, or none there. None of them stops the review. The agents of the next step are told which one it is, and get the output of what failed.
+- **Waiting costs nothing.** It takes none of the places for runs at the same time and is no working time. After a restart the host is asked again. A newer commit ends it.
+- **The output is text of a stranger.** Whoever opens a pull request decides what their tests print. So it is cut to a length, cleaned of keys, handed over as untrusted, and kept out of the journal.
+- **Green proves little when the same change touches the tests or the pipeline.** The mark "changed the check" of FEAT-1 is handed over with it.
+- **Two must not wait for each other.** When a pipeline is what wakes vizzori, that job must not wait for the review, and the step must not wait for that job. So the setting names the pipelines to wait for, and our own is never one of them.
+- **It makes a review later,** by as long as the pipeline takes. For a team that wants the message at once, the wait is zero and the step reads what is there.
+
+### 12.5. A person's review
+
+A step of a person with a new `question`, `review`. The person can approve or send back, and does it at the code host under their own account. vizzori reads the answer and never gives one, so FEAT-1 holds.
+
+- **It stands after `message`,** so the author has the findings at once. The task stays open until the answer, for days, without money. A newer commit ends it.
+- **The answer counts for one commit and from one person.** So the core has to know which account at the host belongs to whom. The author of the pull request cannot be asked.
+- **Asking is writing.** Publish does it, with the function of the host that requests a review. A mention in the message is not possible: FEAT-1 forbids it.
+- **By hand, after the task has ended:** a closed journal takes no more entries. The button starts a task of its own with this one step. Its first entry names the run it grew out of, `T42/message/1`, and who pressed the button. The page follows `from` and draws both as one graph. The same holds while the task is still under way. Asking the same person twice about the same commit gives one task.
+- **Without an answer** the question policy holds: a reminder, then waiting. Nobody approves by staying silent.
+
+It also becomes a step that can be added to the flow `review`, beside the question `findings` of section 3.5.
+
+### 12.6. What is open
+
+| Question | Default |
+|---|---|
+| May vizzori start a pipeline itself? | No. It needs a right to write at the host, and the pipeline runs a stranger's code. A run of tests of our own waits for shepherd |
+| Does the flow that comes with the release wait for the pipeline? | Not by itself. A team turns it on |
+| Does it ask a person to review? | Not by itself. A team turns it on. When the flow also waits for the pipeline, the person is asked only when it is green. After any other answer nobody is asked, and the graph says why. An author can take this condition away |
+| May an agent's code go out as a pull request when only the checks have judged it? | Yes. Its words may not |
+| How long | 30 minutes for a pipeline, a reminder to a person after a day. Both are numbers of the page's plan |
+
+**Not checked:** which rights a key needs at GitHub and at GitLab to read pipelines and their output, to request a review and to read the answer; and whether the host says for which commit a person approved.
+
+**What changes elsewhere, once this is accepted.** In FEAT-6: CORE-TASK and CORE-REVIEWER-SET become promises of the flow `review`, and there are new requirements for triggers, for section 12.2, for the pipeline and for the review by a person. ADR 26 and ADR 28 get the trigger with a name. Whether a request for a review fits FEAT-1 is for the reviewer's side to say.
