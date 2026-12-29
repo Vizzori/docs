@@ -133,6 +133,7 @@ Requirement-ID: CORE-SECOND-OPINION
 - The first clear answer, confirmed or refuted, SHALL count.
 - When the second verifier is unsure too, the finding SHALL stay in the record and SHALL NOT be shown as a defect.
 - An unconfirmed finding about security or data loss, of a reviewer that is on, SHALL leave a line in the message, whatever the settings say.
+- A finding about security or data loss, of a reviewer that is on, SHALL NOT leave the message without a line that names its kind: not when it was confirmed and the limit of the message left it out, not when a program dropped it before it was verified, and not when the review ended before it was verified.
 - A person SHALL be able to configure another reaction, for all findings or for some kinds of them.
 
 #### Scenario: The second verifier is sure
@@ -145,6 +146,11 @@ Requirement-ID: CORE-SECOND-OPINION
 - **When** the review ends
 - **Then** it is not among the defects
 - **And** the message says that one security finding was not confirmed
+
+#### Scenario: A confirmed security finding over the limit
+- **Given** more confirmed findings than the message shows, and one about security among those that were left out
+- **When** the review ends
+- **Then** the message says that one confirmed security finding is not shown, and where a person finds it
 
 ### Requirement: A stronger agent takes over when the first one is not enough
 Requirement-ID: CORE-STRONGER-AGENT
@@ -242,12 +248,20 @@ Requirement-ID: CORE-BUDGET
 - A change that was split SHALL have a limit of its own.
 - What did not start for lack of money SHALL be named in the message, with the files that nobody reviewed.
 - No agent and no rule SHALL enlarge the money of a task. A person can.
+- When a reviewer that is on can never start with the settings, the message SHALL name both sums, and the reviewers that fit SHALL still work. `vizzori review config --explain` SHALL say so before any review.
+- The limits of the reviewers a release turns on, added up, SHALL fit into the money of a pull request less the part kept for verifying.
 
 #### Scenario: Money for two parts of four
 - **Given** a change in four parts, and money for two of them
 - **When** the review ends
 - **Then** the message shows what was found in the two
 - **And** it names the files of the other two as not reviewed, for lack of money
+
+#### Scenario: A limit of one run that does not fit
+- **Given** two reviewers that are on, and settings where the limit of one run of the first is bigger than the money of a pull request less the part kept for verifying
+- **When** a review of a pull request ends
+- **Then** the second reviewer worked
+- **And** the message says that the first could not start, with both sums
 
 ### Requirement: People see every agent that worked
 Requirement-ID: CORE-GRAPH
@@ -289,6 +303,8 @@ Requirement-ID: CORE-PERSON
 - An approval SHALL hold only for the exact text that was shown. When the text changes, the person SHALL be asked again.
 - Time spent waiting for a person SHALL NOT count as working time.
 - Questions about security, data loss, money, rights and changed checks SHALL wait for a person, whatever the settings say about other questions.
+- Until people can sign in, `vizzori answer` SHALL also keep the account of the server it was run from, and the message SHALL say that the name was not proved.
+- The name of a person SHALL be cleaned like text of a model before a pull request shows it.
 
 #### Scenario: A person confirms what no verifier could
 - **Given** a finding that both verifiers are unsure about, and a rule that asks a person then
@@ -306,6 +322,12 @@ Requirement-ID: CORE-PERSON
 - **When** the plan is changed before the next step has started
 - **Then** the next step does not start, and the person is asked about the new text
 
+#### Scenario: An answer before people can sign in
+- **Given** a service where nobody can sign in yet
+- **When** a person confirms an unsure finding with `vizzori answer`
+- **Then** the record holds the account of the server the answer came from
+- **And** the message shows the finding as confirmed by a person whose name was not proved
+
 ### Requirement: A person stops a task, or all of them
 Requirement-ID: CORE-STOP
 
@@ -313,9 +335,18 @@ Requirement-ID: CORE-STOP
 - After the command no run of a stopped task SHALL spend more money.
 - What was finished before SHALL stay in the record. The message SHALL say that the review was stopped, and by whom.
 - After "stop everything" nothing new SHALL start until a person says so.
+- A stop SHALL hold over a restart. The record SHALL say who stopped what, and when.
+- A person SHALL be able to stop one task, everything of one repository, or everything. A person SHALL also be able to let the work run out: nothing new starts, and the runs under way end by themselves.
+- After "stop everything" the core SHALL write nothing to a code host until a person says so. The messages about the stopped reviews SHALL be written then.
 
 #### Scenario: Stop in the middle of a big review
 - **Given** a review with four runs under way
 - **When** a person stops it
 - **Then** the passes of all four are closed, and no further run starts
 - **And** the graph shows what each of them had done
+
+#### Scenario: Stop everything, then a restart
+- **Given** a person who stopped everything
+- **When** the service is started again
+- **Then** nothing starts, and no pull request gets a message
+- **And** `vizzori tasks` says who stopped everything, and when

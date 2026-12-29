@@ -43,6 +43,9 @@ Requirement-ID: ARCH-CORE-JOURNAL
 - A step SHALL take a result only from its newest run. The pass of an older run SHALL be closed before the next one starts.
 - Entries SHALL be added and read. Nothing SHALL change or delete one while its task is kept.
 - An entry about a run SHALL name the runs it grew out of, the reason, and the rule with its place in the list. An entry SHALL also say what was not started, and why.
+- The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, what the task is about, and what started it.
+- An entry SHALL name a person only by an identifier that says nothing about the person. The name, and the account an answer came from, SHALL be kept outside the journal, where they can be changed and deleted.
+- The time of every entry SHALL be read back from the journal, so that a limit of time and a wait for a person go on after a restart and do not begin anew. Time while the service did not run SHALL NOT count against a limit of working time.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 
@@ -57,6 +60,11 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **When** the old one delivers its result
 - **Then** the result is refused, and the journal says so
 
+#### Scenario: A wait that is longer than the life of the service
+- **Given** a question to a person that has waited twenty hours of its one day
+- **When** the service is started again
+- **Then** the next person is asked four hours later, and not a day later
+
 ### Requirement: The journal lives in the closed part's one database
 Requirement-ID: ARCH-CORE-DATABASE
 
@@ -68,6 +76,9 @@ One Postgres database serves the core, the settings and the page, and none of th
 - When the database does not answer, nothing new SHALL start. A run under way may end.
 - One core SHALL work at a time. A second one that is started SHALL wait.
 - Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state.
+- A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know.
+- A task whose journal cannot be read SHALL be set aside and shown, and SHALL NOT keep the others from going on.
+- The core SHALL NOT give a run a name that sluice already knows, also after the database was restored from a copy.
 - `vizzori review` on a laptop SHALL need no database.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
@@ -83,6 +94,12 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **Then** the waiting review does not start
 - **And** it starts after the database answers again, without anyone asking
 
+#### Scenario: An entry nobody can read
+- **Given** three tasks under way, one of them with an entry this release cannot read
+- **When** the service starts
+- **Then** the other two go on
+- **And** `vizzori tasks` shows the third as set aside, with the reason
+
 ### Requirement: After a restart, what is not known is asked and not assumed
 Requirement-ID: ARCH-CORE-RESTART
 
@@ -90,6 +107,8 @@ Requirement-ID: ARCH-CORE-RESTART
 - A light agent whose process ended with the service SHALL count as interrupted: its pass is closed, its cost is counted, and the work starts under the next number.
 - A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
 - A question to a person SHALL stay open, and SHALL NOT be asked a second time.
+- When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time. Only then SHALL it end them.
+- A run that restarts of the service interrupted a configured number of times in a row, three by default, SHALL count as failed and SHALL NOT start again by itself. The message SHALL say why.
 
 Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 
@@ -97,6 +116,12 @@ Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 - **Given** a review whose first two reviewers have finished and whose third is under way
 - **When** the service is killed and started again
 - **Then** only the third one runs again
+
+#### Scenario: A new release while reviews are under way
+- **Given** three runs under way
+- **When** the service is told to end, and a new release is started
+- **Then** a run that ended within the configured time is not started again
+- **And** each one that did not is started once more, and the graph says why
 
 ### Requirement: An agent answers, and what it says is kept apart from what was measured
 Requirement-ID: ARCH-CORE-ANSWER
@@ -141,6 +166,7 @@ A light agent today and an agent on a machine later are led in the same way.
 - The engine SHALL NOT know which kind of doer does a step.
 - To stop a run, the core SHALL first write the entry, then have sluice close the pass, then tell the doer, and then wait a short while for what can still be saved.
 - One set of checks SHALL hold for every doer, a stand-in that misbehaves among them.
+- While the database does not answer, a person SHALL still be able to stop runs. Only then an action comes before its entry: the core SHALL keep the order where a restart does not lose it, have sluice close the passes at once, and write the entries, with the time of the order, when the database answers again. After a restart it SHALL read that order before it starts anything.
 
 Covers: vizzori, svc_vizzori.decider, svc_vizzori.cli, svc_vizzori.think, svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think, svc_vizzori.decider.door -> svc_vizzori.prepare, svc_vizzori.cli -> svc_vizzori.decider
 
@@ -149,6 +175,12 @@ Covers: vizzori, svc_vizzori.decider, svc_vizzori.cli, svc_vizzori.think, svc_vi
 - **When** a person stops the task
 - **Then** its pass is closed first, so it can spend nothing more
 - **And** the process is ended after the short while
+
+#### Scenario: Stop while the database is off
+- **Given** two runs under way, and a database that stopped answering
+- **When** a person stops everything
+- **Then** the passes of both are closed at once
+- **And** the entries about it are written after the database answers again
 
 ### Requirement: What prepares the work is a program without a key
 Requirement-ID: ARCH-CORE-PREPARE
@@ -173,6 +205,7 @@ Requirement-ID: ARCH-CORE-VERSIONS
 - The steps and the rules of a task SHALL stay as they were when it began.
 - The definition of an agent, its limits and its rights SHALL be read again before each run, so that a right that was taken away does not count any longer.
 - The journal SHALL name the version of everything a run was started with.
+- The journal SHALL name the flow of a task and its version. Before the core leads a task further, it SHALL compare them with the flow it has, and SHALL NOT lead the task by other steps or rules than it began with.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.journal
 
@@ -180,3 +213,28 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.journal
 - **Given** a review with one reviewer under way and another one waiting
 - **When** the waiting one is turned off in the settings
 - **Then** it does not start, and the graph says why
+
+#### Scenario: A release with another flow
+- **Given** a task that began with one version of the flow
+- **When** a release with another version of it takes the task up
+- **Then** the task is not led by the new steps
+- **And** `vizzori tasks` shows it as set aside, with the reason
+
+### Requirement: Whoever runs the service sees how it is doing
+Requirement-ID: ARCH-CORE-WATCHED
+
+Whoever runs the service for a whole company learns that reviews stopped before the teams do.
+
+- The service SHALL answer two questions of whatever runs it: whether it lives, and whether it can work. The first answer SHALL NOT depend on the database, sluice or a code host. The second SHALL name what is missing among them.
+- It SHALL give out numbers a monitoring system can read: tasks that wait, are under way, ended and failed, the age of the oldest one that waits, runs by how they ended, money set aside and spent, pauses with the side that asked for them, and the time since the service last looked for work.
+- It SHALL write one line for each thing that happens, with fixed fields, the task and the run among them. A line SHALL NOT hold text of an agent, code under review, the name of a file or of a person, or a key.
+- A core that waits because another one works SHALL say so, in its answer and in its numbers.
+- The runbook SHALL say what each number means, when to worry, and what to do then.
+
+Covers: svc_vizzori.decider
+
+#### Scenario: Reviews stopped appearing
+- **Given** a service whose database stopped answering an hour ago
+- **When** whoever runs it looks at its answer and its numbers
+- **Then** the answer says that the database is missing
+- **And** the numbers show since when the service has not looked for work

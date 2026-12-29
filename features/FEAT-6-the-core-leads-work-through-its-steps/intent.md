@@ -41,7 +41,7 @@ see what happened:** when eight agents worked, they see eight, and why each was 
   contract with shepherd. The proposal for that contract is section 5 of the plan;
 - what a reviewer is and how it answers. That is FEAT-1, and what follows it;
 - the settings store and the page. They use the same database, and their tables are described with them;
-- flows that people write or build on a page, and schedules;
+- flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet;
 - asking and answering inside a pull request.
 
 **Never:** approving, blocking or merging a pull request.
@@ -65,7 +65,7 @@ the plan.
 | 1. The engine | CORE-TASK, CORE-GRAPH as text, CORE-TRY with the default rules | ARCH-CORE-ENGINE, ARCH-CORE-DOOR, ARCH-CORE-MONEY |
 | 2. The database | | ARCH-CORE-JOURNAL, ARCH-CORE-DATABASE |
 | 3. Review by itself | CORE-TASK, CORE-REVIEWER-SET | ARCH-CORE-RESTART, ARCH-CORE-VERSIONS |
-| 4. Many at once | CORE-STOP, CORE-BUDGET | ARCH-CORE-DOOR, ARCH-CORE-MONEY |
+| 4. Many at once | CORE-STOP, CORE-BUDGET | ARCH-CORE-DOOR, ARCH-CORE-MONEY, ARCH-CORE-WATCHED |
 | 5. A big change | CORE-BIG-CHANGE | ARCH-CORE-PREPARE |
 | 6. What follows an answer | CORE-MISSING, CORE-SECOND-OPINION, CORE-STRONGER-AGENT, CORE-RULES, CORE-TRY | ARCH-CORE-ANSWER, ARCH-CORE-PREPARE |
 | 7. A check that is red | CORE-RED-CHECK | ARCH-CORE-ENGINE |
@@ -82,8 +82,9 @@ the plan.
 | People see how many agents worked, and why | CORE-GRAPH, ARCH-CORE-JOURNAL | spec.md, arch.spec.md |
 | Doubt leads to a second look, and not to noise | CORE-SECOND-OPINION, CORE-MISSING | spec.md |
 | Money stays bounded, whatever agents ask for | CORE-BUDGET, ARCH-CORE-MONEY, ARCH-CORE-ENGINE | spec.md, arch.spec.md |
-| A restart loses no work and pays for nothing twice | CORE-TASK, ARCH-CORE-JOURNAL, ARCH-CORE-RESTART | spec.md, arch.spec.md |
+| A restart loses no task and pays for no finished run twice | CORE-TASK, ARCH-CORE-JOURNAL, ARCH-CORE-RESTART | spec.md, arch.spec.md |
 | A person can stop it | CORE-STOP, ARCH-CORE-DOOR | spec.md, arch.spec.md |
+| Whoever runs the service learns of trouble before the teams do | ARCH-CORE-WATCHED | arch.spec.md |
 | Agents on machines can be added without a second core | ARCH-CORE-DOOR | arch.spec.md |
 
 ## Decisions
@@ -119,6 +120,11 @@ these places say two different things, and this feature is the newer one.
 | REVIEW-VERIFIED: only what a verifier confirmed is shown | A person who was asked about an unsure finding can confirm it, too (CORE-PERSON) |
 | REVIEW-ROUND: every open pull request is reviewed by itself | That is the default. A team can choose to be asked by hand only (CORE-REVIEWER-SET) |
 | REVIEW-BUDGET: three new findings per review | One limit for all reviewers of a pull request (CORE-REVIEWER-SET). See C14 |
+| ARCH-PUBLISH-CHECKS: Publish checks again that the verdict is confirmed | A finding that a person confirmed passes too, with the name of that person (CORE-PERSON, C18) |
+| ARCH-NO-EXECUTION: the tools read at the exact commit under review | The programs that prepare the work also read one commit before it (ARCH-CORE-PREPARE) |
+| REVIEW-VERIFIED: every finding goes to a verifier | Findings of a reviewer in shadow stay unverified when a setting says so, and are recorded as not verified (CORE-REVIEWER-SET, C8) |
+| ARCH-RUN-RECORD, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES: a run is the whole review, its verifying included | A [run](glossary/run.md) is one start of one agent, and each has a record and limits of its own |
+| REVIEW-ROUND: a review that did not happen for a reason that can pass is tried again on a later round | Not kept yet: a task is made once for a commit (CORE-TASK). See RV1 |
 
 FEAT-1 is archived first. If it still says the old thing then, this feature marks these requirements
 as changed before it is archived itself.
@@ -132,8 +138,37 @@ Work can begin without the answers. The last column is what is built until someb
 | C10 | How big is a part, and how much may a pull request cost? | CORE-BIG-CHANGE, CORE-BUDGET | vizzori owner, after the first measurement on a real model | A part has at most 40,000 tokens of the change, a change at most 8 parts. 4 dollars for a pull request, 10 when it was split |
 | C11 | Does a code host still give out a commit that a forced push replaced? | CORE-MISSING | Whoever builds the core, by trying it on GitHub and GitLab | It is asked for by its hash. When it is not there, the review goes on and the message says so |
 | C12 | Can a pass open one model only? | CORE-STRONGER-AGENT, CORE-RED-CHECK | Whoever builds sluice | A fake gateway does. sluice does not yet, so on a real model the limit of money is what holds an agent back |
-| C13 | How long is the journal of a finished task kept? | ARCH-CORE-JOURNAL, CORE-GRAPH | vizzori owner | The journal is not deleted. How long the records with texts and names of files are kept is a question of the page of a run |
+| C13 | How long is the journal of a finished task kept? | ARCH-CORE-JOURNAL, CORE-GRAPH | vizzori owner | The journal is not deleted. The records with texts and names of files are kept 90 days after the pull request is closed, and this is a setting (answered on 2026-12-30, [the page of a run](../../research/run-page.md), question 21) |
 | C14 | How many findings does a message show when several reviewers work? | CORE-REVIEWER-SET | vizzori owner | Five for a pull request, over all reviewers. One reviewer alone shows three, as in FEAT-1 |
 | C15 | Who may stop a task or answer a question before people can sign in? | CORE-STOP, CORE-PERSON | vizzori owner | Whoever may run commands on the server. The answer names the person, and nothing proves it |
 | C16 | How long does a question wait? | CORE-PERSON | vizzori owner | One day, then the next person is asked. When there is none, it waits. A question about findings waits four hours, and then the message shows what was confirmed. Questions about security, data loss, money, rights and changed checks wait for as long as it takes. A newer commit ends a question. Reminders come with stage 2 |
 | C17 | What does the pull request say while a person looks at the findings? | CORE-PERSON | vizzori owner | That the review is done and who is being asked, without the findings |
+
+## Added by a review on 2026-12-30
+
+A review of this feature, of the plan and of the code of steps 1 and 2 added what follows. The owner
+has not read it yet. What was found is in the [note of the review](../../research/review-2026-12-30.md).
+
+| Added to | What |
+|---|---|
+| CORE-SECOND-OPINION | A finding about security or data loss keeps its line when the limit left it out, when a program dropped it, and when the review ended early |
+| CORE-BUDGET | A reviewer that can never start is named with both sums, and the others still work. The limits of a release fit |
+| CORE-STOP | A stop holds over a restart. It has three reaches and a way to let the work run out, and "stop everything" also stops writing to code hosts |
+| CORE-PERSON | Until people sign in, an answer records the account of the server, and the message says that the name was not proved |
+| ARCH-CORE-JOURNAL | The repository and what started a task are fields of their own. A person is named by an identifier that says nothing about them. Times are read back, and time while the service did not run does not count as working time |
+| ARCH-CORE-DATABASE | Entries of earlier and of later releases are read. A task that cannot be read is set aside. No name of a run is used twice after a restore |
+| ARCH-CORE-RESTART | An orderly end. A run that restarts interrupted three times in a row counts as failed |
+| ARCH-CORE-DOOR | A stop works while the database does not answer, and still holds over a restart |
+| ARCH-CORE-VERSIONS | The flow and its version are compared before a task is led further |
+| ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
+
+It also leaves questions. Work can begin without the answers.
+
+| ID | Question | Blocks | Owner | Current default |
+|---|---|---|---|---|
+| RV1 | When a review failed for a reason that can pass, such as a model that failed or a code host that did not answer, is the same commit reviewed again? | CORE-TASK | vizzori owner, together with what names a task | Today never: a task is made once for a commit, and its end is final. Proposed: a later round tries again, at most three times and at most once in ten minutes, and the message says which try it was |
+| RV2 | What happens to the tasks under way when a release brings another version of the flow? | ARCH-CORE-VERSIONS | vizzori owner | Until then such a task is set aside and shown. Proposed: it ends, its message says that vizzori was updated, and the commit is reviewed anew |
+| RV3 | Which sums come with a release? | CORE-BUDGET | vizzori owner, with C10 | The limit of a reviewer is 3 dollars with its verifying ([core plan](../../research/core-plan.md), section 7). Once the verifier is a run of its own and a third of the 4 dollars is kept for it, 2.67 is left, and the reviewer cannot start. Proposed until the first measurement: 2 dollars for a run of a reviewer, a limit of its own for a run of the verifier, and money for a pull request that is counted from the reviewers that are on |
+| RV4 | Is the money for a pull request, or for each push to it? | CORE-BUDGET | vizzori owner | Today each commit has money of its own. Proposed: one more limit over all commits of a pull request, and a quiet time after a push before its review starts |
+| RV5 | What does silence mean, for each kind of question? | CORE-PERSON, CORE-RED-CHECK | vizzori owner | The notes say different things about a plan nobody answered. Here a plan waits for its approval. A question about findings ends after four hours with what was confirmed, and a finding about security or data loss that still waits keeps its line |
+| RV6 | Can the same definition of a reviewer work twice, on two models? | CORE-REVIEWER-SET | vizzori owner | Not today: a reviewer is named once. Proposed: an entry of the settings names the definition it uses |
