@@ -284,10 +284,17 @@ Requirement-ID: CORE-PERSON
 - For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer: wait, ask the next person, or do what was laid down before.
 - A team SHALL be able to have a person look at the findings of a review before the message shows them. The person can leave findings out. One about security or data loss that was left out SHALL still have its line in the message, with the name of the person.
 - A person who is asked about an unsure finding SHALL be able to say that it is a defect, that it is none, or that they do not know. The answer SHALL be in the record with their name.
+- When they say that it is a defect, the message SHALL show it as one, with their name. After any other answer it SHALL NOT be shown as a defect.
 - An answer SHALL count only from the person who was asked, or from the next one the settings name.
 - An approval SHALL hold only for the exact text that was shown. When the text changes, the person SHALL be asked again.
 - Time spent waiting for a person SHALL NOT count as working time.
 - Questions about security, data loss, money, rights and changed checks SHALL wait for a person, whatever the settings say about other questions.
+
+#### Scenario: A person confirms what no verifier could
+- **Given** a finding that both verifiers are unsure about, and a rule that asks a person then
+- **When** the person who was asked says that it is a defect
+- **Then** the message shows it among the defects, as confirmed by this person
+- **And** the graph shows both unsure answers and the answer of the person
 
 #### Scenario: Somebody else answers
 - **Given** a question to one person

@@ -144,12 +144,12 @@ What a person can answer follows from the kind, and is no field:
 | `plan` | Approve, or send back with remarks |
 | `decision` | Answer in words. The answer goes into a new run |
 | `findings` | Let the findings go out as they are, or leave some of them out. A finding about security or data loss that a person left out still has its line in the message, with the name of the person. Nobody can turn an unconfirmed finding into a confirmed one here |
-| `unsure`: a rule for `unsure` ends with a person | Say "a defect", "no defect" or "I do not know". The person sees the finding and what each verifier answered. The answer goes into the record with their name. It does not yet make the finding a shown one, see below |
+| `unsure`: a rule for `unsure` ends with a person | Say "a defect", "no defect" or "I do not know". The person sees the finding and what each verifier answered. The answer goes into the record with their name, and "a defect" makes the finding a shown one, see below |
 | `stuck`: any other list of reactions that ends with a person | Give a hint, add money, take the work over, drop it |
 
 When a list of reactions ends with `person`, the fact gives the kind: `unsure` for `unsure`, `decision` for a missing decision, `stuck` for all others. Nobody writes it.
 
-**A person who says "a defect" about an unsure finding.** FEAT-1 shows only what a verifier confirmed (REVIEW-VERIFIED), and only the owner can change that. Until then such a finding stays out of the list of defects, and one about security or data loss has its line, now with the answer and the name. Our proposal: show it as a defect, "confirmed by" that person, because a person is asked for exactly this. Leaving it in the message with the mark "not confirmed" is the end `show`, which waits for the same decision.
+**A person who says "a defect" about an unsure finding** confirms it. Decided on 2026-12-30: the message shows it as a defect, with the name of that person. After "no defect" or "I do not know" it stays in the record, and one about security or data loss has its line, with the answer. FEAT-1 still says that only a verifier can confirm (REVIEW-VERIFIED); its text follows. Leaving an unsure finding in the message with the mark "not confirmed" is something else, the end `show`, and is not decided.
 
 `rules`, `limits` and `fanout` mean nothing for a person and are refused.
 
@@ -323,7 +323,7 @@ rules:
 | `look` | One failed reviewer does not stop the others | `reviewers`, `order`; rules for `broke`, `refused`, `limit`, `too-big`, `missing` |
 | `sort` | All of it: the place is in the change, repeats are merged | |
 | `verify` | Every finding of a reviewer that is on is verified by an agent that does not know the reasoning. A third of the money is kept for it | `verifier`, `verifyShadow`; rules for `unsure` and `missing`, also by kind of finding |
-| `select` | Only confirmed findings are defects. One about security or data loss that is not confirmed leaves its line | `findingsPerPr` |
+| `select` | Only findings that a verifier confirmed, or a person who was asked about them, are defects. One about security or data loss that is not confirmed leaves its line | `findingsPerPr` |
 | `message` | Always written, also when nothing else worked | |
 | The whole task | Money is set aside before a run. `busy` waits | `usdPerPr`, `usdPerBigPr`, `minutesPerPr` |
 
@@ -906,6 +906,7 @@ All on 2026-12-30.
 5. The contract with shepherd is agreed now, by section 5, before its code is written.
 6. Findings of a reviewer in shadow are verified, and a setting turns this off.
 7. Findings that are not in the pull request are shown on the page, each with its mark: refuted, unsure, not verified, over the limit. So `select` keeps the reason for each one (section 3.8).
+8. When the verifiers are unsure and the person who was asked says "a defect", the finding is shown in the pull request with the name of that person.
 
 Nothing is left open for now. The numbers in section 9 can be changed at any time.
 

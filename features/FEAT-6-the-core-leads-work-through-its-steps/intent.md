@@ -102,6 +102,7 @@ All made on 2026-12-30. The family's decision is
 | C7 | Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses | ARCH-CORE-DATABASE |
 | C8 | Findings of a reviewer in shadow are verified by default, and a setting turns this off | CORE-REVIEWER-SET |
 | C9 | Findings that are not in the pull request are kept with the reason, so that the page can show them | CORE-GRAPH |
+| C18 | When the verifiers are unsure and the person who was asked says "a defect", the finding is shown with the name of that person | CORE-PERSON |
 
 ## What this changes in FEAT-1
 
@@ -115,6 +116,7 @@ these places say two different things, and this feature is the newer one.
 | ARCH-PIPELINE-ORDER: the runner takes a finding through its path | The path is the same. The core leads it |
 | RULES-REVIEWERS: a definition has a place for `ladder` | The ladder is a rule of the core, and the place goes (CORE-RULES) |
 | REVIEW-MISSING, written on the branch of the reviewer: the message says what a reviewer was missing | The message says what was still missing at the end. What the core got for the reviewer is only in the graph (CORE-MISSING) |
+| REVIEW-VERIFIED: only what a verifier confirmed is shown | A person who was asked about an unsure finding can confirm it, too (CORE-PERSON) |
 | REVIEW-ROUND: every open pull request is reviewed by itself | That is the default. A team can choose to be asked by hand only (CORE-REVIEWER-SET) |
 | REVIEW-BUDGET: three new findings per review | One limit for all reviewers of a pull request (CORE-REVIEWER-SET). See C14 |
 
@@ -135,4 +137,3 @@ Work can begin without the answers. The last column is what is built until someb
 | C15 | Who may stop a task or answer a question before people can sign in? | CORE-STOP, CORE-PERSON | vizzori owner | Whoever may run commands on the server. The answer names the person, and nothing proves it |
 | C16 | How long does a question wait? | CORE-PERSON | vizzori owner | One day, then the next person is asked. When there is none, it waits. A question about findings waits four hours, and then the message shows what was confirmed. Questions about security, data loss, money, rights and changed checks wait for as long as it takes. A newer commit ends a question. Reminders come with stage 2 |
 | C17 | What does the pull request say while a person looks at the findings? | CORE-PERSON | vizzori owner | That the review is done and who is being asked, without the findings |
-| C18 | A person says "a defect" about a finding the verifiers were unsure about. Is it shown as one? | CORE-PERSON; REVIEW-VERIFIED in FEAT-1 | vizzori owner | No. It stays in the record with the answer, and one about security or data loss has its line in the message. Proposed: show it, as confirmed by that person |
