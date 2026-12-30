@@ -111,7 +111,7 @@ Requirement-ID: COMPANY-MODELS
 
 Models differ in how long their provider keeps what it was sent. So the choice is made once for all, by whoever answers for it.
 
-- The settings of the installation SHALL name every model that is allowed, by its provider and its exact name. The list SHALL be empty until a person fills it.
+- The settings of the installation SHALL name every model that is allowed, by its provider and its exact name, with its prices. The list SHALL be empty until a person fills it.
 - A repository SHALL be able to choose any of them for its agents, and no other.
 - Settings that name another model, directly or through an alias, SHALL be refused, with the line that is wrong and the models that are allowed. Work SHALL then go on with the last settings that could be read (RULES-REVIEWERS of FEAT-1).
 - No run SHALL start on a model that is not on the list, also when the settings of the repository were accepted before the list was changed.
