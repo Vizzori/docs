@@ -17,7 +17,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 | [Plan for building the core: the decider, its flows and its rules](core-plan.md) | The program that leads work through its steps: boundaries, the shape of a flow, the rules for what follows an answer, splitting a big change, the graph of all runs, four examples, the contract with shepherd, ten steps. It begins as step 5 of the review plan | 2026-12-30 | Accepted by the owner on 2026-12-30, with Postgres from the start. The requirements are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md); no code yet |
 | [Which projects we need and what to call them](projects-and-names.md) | Which repositories stay live, what goes into vizzori as folders, where the name Vizzori comes from | 2026-12-21 | Current |
 | [Roadmap for several developers](team-roadmap.md) | Roles, parallel streams, waves with gates, what must not run in parallel, the page as a folder in vizzori or a repository of its own, questions for the owner | 2026-12-22 | Current. A proposal; the owner decides |
-| [Review of 2026-12-30](review-2026-12-30.md) | What eleven reviews by agents found in the documents, in the code of the review and of the core, and in the mock-up of the page: what was changed at once, and what was decided afterwards | 2026-12-30 | Current. The open questions are decided. The wording is not accepted yet |
+| [Review of 2026-12-30](review-2026-12-30.md) | What eleven reviews by agents found in the documents, in the code of the review and of the core, and in the mock-up of the page: what was changed at once, what was decided afterwards, what is fixed on branches and what is left | 2026-12-30 | Current. The open questions are decided. The wording is not accepted yet |
 | [Where to start: review, then escalation, piece by piece](start-with-review.md) | A plan by pieces: review first, then a question to a person | 2026-12-20 | Partly outdated. What changed is in section 9 of [Services we need](services-we-need.md) |
 | [Two architectures: what to take from each](two-architectures-compared.md) | A comparison of our plan and the clean-sheet architecture. 5 changes from it went into the current notes | 2026-12-21 | Background |
 | [Architecture: code review, questions to people and an agent in the cloud](clean-sheet-architecture.md) | Written by a separate AI session that saw only the requirements | 2026-12-21 | Background |
@@ -93,7 +93,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - everything that waits has an end, and silence approves nothing;
   - one definition of a reviewer can work twice, on two models;
   - names of people are kept outside the journal, and a core that was replaced stops no run.
-- In [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), R27 to R35:
+- In [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), R27 to R37:
   - a new comment only for a new finding of the highest severity or for a result after a message without one, and a first line that says an AI wrote the message;
   - the answer "not a defect", from accounts that may write to the repository, and a label that skips a review;
   - a mistake in the settings does not stop the review;
