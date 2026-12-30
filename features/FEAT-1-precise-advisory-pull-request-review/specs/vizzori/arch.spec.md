@@ -50,10 +50,11 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 
 - vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
-- The reviewer and the verifier SHALL have three tools: read a file, search, and list files. Each SHALL be bound to one repository and one commit before the model sees it.
-- One list of paths that are never sent SHALL hold for the diff, for all three tools and for everything the core hands to an agent. The tool that lists files SHALL NOT name a closed file. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
+- The reviewer and the verifier SHALL have four tools: read a file, read a part of the diff, search, and list files. The second one is for a diff that is too long to be shown at once. Each SHALL be bound to one repository and one commit before the model sees it.
+- One list of paths that are never sent SHALL hold for the diff, for all four tools and for everything the core hands to an agent. The tool that lists files SHALL NOT name a closed file, and the one that reads the diff SHALL NOT show the change of one. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
+- The oldest git the review works with is 2.45. With an older one no review SHALL take place, and vizzori SHALL say at its start which version it needs and which one it found.
 
 Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vizzori.code, svc_vizzori.think.tools -> svc_vizzori.code, svc_vizzori.think.finder -> svc_vizzori.think.tools, svc_vizzori.think.verifier -> svc_vizzori.think.tools
 
@@ -74,6 +75,17 @@ Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vi
 - **And** a list of the files of the repository does not name it
 - **And** no model request holds text of this file
 
+#### Scenario: The change of a closed file
+- **Given** a pull request that changes `secrets/prod.env`, and a list of closed paths with `secrets/**` on it
+- **When** the reviewer asks for the diff of this file in parts
+- **Then** the tool answers that the path is closed
+
+#### Scenario: A git that is too old
+- **Given** a computer with git 2.39
+- **When** a person reviews a branch there
+- **Then** no model request is sent
+- **And** the command says that the review did not happen, that it needs git 2.45 or newer, and that this is 2.39
+
 ### Requirement: One way to a model, and it leads to sluice
 Requirement-ID: ARCH-SINGLE-EGRESS
 
@@ -85,6 +97,7 @@ There is one place to look when somebody asks where the code under review was se
 - A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
 - Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold how many were masked, and not their text.
 - The model client SHALL NOT switch to another model or another address.
+- An address with plain `http://` that leads to another machine SHALL be refused before anything is sent there. This holds for the code host, too.
 
 Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_sluice, svc_vizzori.think.finder -> svc_vizzori.think.modelClient, svc_vizzori.think.verifier -> svc_vizzori.think.modelClient
 
@@ -104,6 +117,11 @@ Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_slui
 - **When** the reviewer reads this file
 - **Then** the fake gateway receives the file with a mark in place of the token
 - **And** the run record counts one masked key
+
+#### Scenario: An address without encryption
+- **Given** the address of sluice on another machine, written with `http://`
+- **When** a review starts
+- **Then** it stops with an error that names the setting, and nothing is sent
 
 ### Requirement: Only what can pass is tried again
 Requirement-ID: ARCH-GATEWAY-RETRIES
@@ -134,7 +152,7 @@ One agent that waits is not enough. If the next ones start in the meantime, they
 
 - When a code host or the gateway says that it gets too many requests, the process that hears it SHALL tell the one that started it at once, before it waits: who needs a pause, and until when. Each process in between SHALL pass this on.
 - That process SHALL send nothing to this side before the pause is over. A pause that is too long for it SHALL end its work, with the reason and the length of the pause.
-- Until the pause is over, the Decider SHALL start no run and no step that needs this side, for any pull request. What waits stays in the queue, and starts after the pause without anyone asking.
+- Until the pause is over, the Decider SHALL start no run and no step that needs this side, for any pull request. When it was a model provider that asked, these are the runs on the key that got the pause (ARCH-COMPANY-PAUSE of FEAT-9). What waits stays in the queue, and starts after the pause without anyone asking.
 - When a pause ended the work of one agent, the runner SHALL start no further agent in the same run, and the replay SHALL start no further run.
 - When a review is done and only its message could not be written, the Decider SHALL publish it from its record after the pause. It SHALL NOT pay for the review again.
 - A process that reads a stranger's text may have been taken over. The one that started it SHALL believe a pause for an hour at most.
@@ -159,7 +177,7 @@ Requirement-ID: ARCH-RUN-LIMITS
 vizzori counts for itself and does not wait for sluice to refuse.
 
 - The runner SHALL count the turns, the time and the money of a run, and SHALL check them before every model request.
-- The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and a price table of the release.
+- The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and from the prices that whoever runs the service names for the allowed models. An answer that broke off SHALL count with the most it can cost.
 - The verifier SHALL spend from the same limits as the reviewer.
 - The Decider SHALL open each pass with the limit on money of its run, so that sluice stops a run the runner did not.
 
@@ -311,6 +329,22 @@ Covers: svc_vizzori.runs, svc_vizzori.think.runner -> svc_vizzori.runs
 - **Given** a disk with no room left
 - **When** a run ends with one confirmed finding
 - **Then** the message says that the review did not happen, because its record could not be stored
+
+### Requirement: What is kept is deleted after a time
+Requirement-ID: ARCH-RETENTION
+
+Records hold words of models and names of files, and fetched code is a copy of somebody's repository. Neither is needed for ever.
+
+- One command SHALL delete the records of runs that are older than 90 days and the fetched code of repositories that nobody fetched for 90 days. The number of days SHALL be a setting of the command.
+- A scheduler SHALL run this command. The page on how to start the service SHALL say so, because nothing is deleted without it.
+- The command SHALL NOT delete code that a review under way reads.
+
+Covers: svc_vizzori.runs, svc_vizzori.code, svc_vizzori.cli
+
+#### Scenario: Old and new
+- **Given** one record that is 91 days old and one that is 5 days old, and the code of a repository that was fetched yesterday
+- **When** the scheduler runs the command
+- **Then** only the record that is 91 days old is deleted
 
 ### Requirement: The command and the service run the same review
 Requirement-ID: ARCH-SAME-REVIEW

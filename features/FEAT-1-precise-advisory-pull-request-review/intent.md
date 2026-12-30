@@ -83,7 +83,7 @@ A step is done when its requirements hold. The steps are in the
 | 2. Replay and comparing | REVIEW-REPLAY | ARCH-SAME-REVIEW |
 | 3. Verification | REVIEW-VERIFIED, REVIEW-BUDGET | ARCH-PIPELINE-ORDER |
 | 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PAUSE-PASSED-ON without the queue |
-| 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-PAUSE-PASSED-ON for the queue, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION |
+| 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-PAUSE-PASSED-ON for the queue, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION, ARCH-RETENTION |
 | 6. Harmful pull requests | all of them, on a test repository | all of them |
 
 ## Business requirements and what keeps them
@@ -100,6 +100,7 @@ A step is done when its requirements hold. The steps are in the
 | Cost and time stay bounded | REVIEW-LIMITS, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES, ARCH-PAUSE-PASSED-ON | spec.md, arch.spec.md |
 | Text written by an attacker gets nothing | REVIEW-UNTRUSTED, ARCH-NO-EXECUTION, ARCH-KEYS-SPLIT, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PROJECT-ISOLATION | spec.md, arch.spec.md |
 | The model is the team's choice, and no key of its provider leaves sluice | MODEL-CHOICE, ARCH-SINGLE-EGRESS | spec.md, arch.spec.md |
+| Code and records are not kept for ever | ARCH-RETENTION | arch.spec.md |
 
 ## Decisions
 
@@ -107,7 +108,7 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice). R27 to R35 are from 2026-12-30 and have a
+model call through sluice). R27 to R37 are from 2026-12-30 and have a
 [section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
@@ -194,6 +195,8 @@ Every number is a default that a person can change.
 | R33 | Files that say who must review, hooks, and the settings of linters and scanners belong to the check, too | REVIEW-CHECK-CHANGED |
 | R34 | Closed paths hold for the diff, for every tool and for everything the core hands to an agent. Keys are masked before a request leaves. The message names the changed files that were closed and the places of the masked keys in the change. Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and take none away | RULES-REVIEWERS, ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
 | R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only. A release without the numbers is marked so, and an installation with it takes at most 20 repositories | REVIEW-REPLAY |
+| R36 | Records and fetched code are deleted after 90 days, by a command that a scheduler runs | ARCH-RETENTION |
+| R37 | The oldest git the review works with is 2.45, and it says so at its start. An address with plain `http://` to another machine is refused | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS |
 
 ## Open questions
 

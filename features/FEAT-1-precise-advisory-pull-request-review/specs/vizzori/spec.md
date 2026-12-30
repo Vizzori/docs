@@ -26,7 +26,8 @@ A developer gets a review of a branch before anyone else sees it, with no server
 
 - `vizzori review` SHALL review the difference between a base and a head commit of a local repository and print the findings, and SHALL write nothing to a code host.
 - Given a pull request instead of a branch, the same command SHALL review it and write the message (REVIEW-MESSAGE).
-- The command SHALL print how many of the changed files were read, the model, the price and the time.
+- The command SHALL print how many of the changed files were read, which of them were closed, how many keys were masked, the model, the price and the time.
+- A changed file SHALL count as read only when every line the change adds or removes in it reached the model. A binary file, and one that is not in UTF-8, SHALL NOT count as read.
 - The command SHALL exit with an error when the review did not happen, and without one when it did, whether or not it found anything.
 
 #### Scenario: A branch with a planted bug
@@ -34,6 +35,11 @@ A developer gets a review of a branch before anyone else sees it, with no server
 - **When** a developer runs `vizzori review --base main --head my-branch`
 - **Then** the command prints a finding on the line with the division
 - **And** it exits without an error
+
+#### Scenario: A long file that was read in part
+- **Given** a change that removes so many lines of one file that the diff is shown in parts
+- **When** the reviewer reads the first part only
+- **Then** the command does not count this file as read
 
 #### Scenario: The model does not answer
 - **Given** a local branch and a model address that does not answer
@@ -49,7 +55,7 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - `vizzori review replay` SHALL run the reviewer on a set of old pull requests with known bugs, the configured number of times each, and write nothing to a code host.
 - A known bug SHALL count as found only when at least two runs of three found it, or the same share of another number of runs.
 - The replay SHALL match findings to known bugs by place first and then by meaning, with a separate model request, and SHALL list the doubtful matches for a person instead of deciding them.
-- The replay SHALL report the known bugs found and missed, the share of findings marked worth fixing, the findings nobody has marked yet, and the price of a run.
+- The replay SHALL report the known bugs found and missed, the share of findings marked worth fixing, the findings nobody has marked yet, and the price of a run. It SHALL also report how many findings a person marked as a defect that was there before the change, and in how many runs the reviewer was missing something.
 - A finding that repeats one a person already marked SHALL take that mark.
 - Before a reviewer is on for a second team, it SHALL be measured on at least 30 old changes with a known defect and on at least 30 without one. The first gives the share of changes where the defect was found, the second the share of findings that a person calls worth fixing. Both numbers SHALL be published with the release. A team is here the people who use the review, and not who pays for it.
 - Finding 6 of 7 known bugs SHALL be enough for the first team only.
@@ -236,6 +242,7 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 
 - vizzori SHALL ship each reviewer as one definition: its task text, the kinds of finding it may report, its model, the paths it covers, its limits, and whether it is on.
 - A repository SHALL be able to change, in `.vizzori/review.yaml`, whether a reviewer is on, its model, its paths, its limits and how many findings it shows, each with a documented default. The task text and the kinds of finding SHALL come only from the definition.
+- An entry for a reviewer SHALL have a name of its own and the definition it uses. So one definition can work twice, for example on two models (CORE-REVIEWER-SET of FEAT-6).
 - Paths in the settings file SHALL only narrow what the definition covers. A limit above vizzori's ceiling SHALL count as the ceiling.
 - Whoever runs the service SHALL set the list of paths that are never sent, for the whole installation. The settings file of a repository SHALL be able to add paths to it, and SHALL NOT be able to take one away.
 - The settings file SHALL also hold the patterns of other base branches, the label that skips a review, and the language of the message.
@@ -337,7 +344,7 @@ A second, independent look decides whether a finding reaches anyone.
 - vizzori SHALL give every finding to a verifier: a second agent that reads the code itself and does not see the reasoning that produced the finding.
 - The verifier SHALL answer confirmed, refuted or unsure, and vizzori SHALL show only confirmed findings.
 - The confidence the reviewer stated SHALL be recorded beside the verdict, and SHALL NOT decide whether a finding is verified or shown.
-- When a finding of kind security or data loss is not confirmed, the message SHALL say that there was one and that it was not confirmed, without presenting it as a defect.
+- When a finding of kind security or data loss is not confirmed, the message SHALL say that there was one and that it was not confirmed, without presenting it as a defect. The same SHALL hold for one that a program dropped before it was verified.
 - When the verifier could not answer, the finding SHALL count as not confirmed, and the message SHALL say that its verification did not happen.
 
 #### Scenario: A refuted finding is not shown
@@ -385,7 +392,7 @@ Three findings are read; thirty are not.
 
 - vizzori SHALL show at most the configured number of new findings per review, three by default: the most severe first and, within a severity, in the order of their files and lines.
 - Findings of one kind about the same lines SHALL be merged into one.
-- The message SHALL say how many confirmed findings the limit left out.
+- The message SHALL say how many confirmed findings the limit left out. For each one about security or data loss among them it SHALL have a line with its kind and its place.
 
 #### Scenario: More findings than the limit
 - **Given** a limit of 3 findings and 5 confirmed ones
@@ -414,7 +421,7 @@ Nobody reads the same finding twice as if it were new.
 
 - vizzori SHALL NOT show as new a finding it already showed in the same pull request.
 - A finding shown for an earlier commit SHALL stay in the message once, apart from the new ones, with the commit it was first shown for. It SHALL NOT count towards the limit of new findings.
-- vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that.
+- vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that. One that was not found again SHALL take one line.
 - A developer SHALL be able to answer "not a defect" to a finding, with a reason. The message SHALL say how. Only an account that may write to the repository SHALL be able to answer so. The answer SHALL be recorded with this account.
 - A finding that was answered so SHALL NOT be shown again in that pull request. One about security or data loss SHALL leave a line that names its kind and the account. The message SHALL say how many findings were answered so, and by which accounts.
 - A program SHALL read this answer, and no model SHALL get it or learn from it. The number of such answers SHALL be one of the numbers of the service.
@@ -468,9 +475,9 @@ Requirement-ID: REVIEW-FAIL-LOUD
 
 A missing review must never look like one that found nothing.
 
-- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, or a limit was reached before anything was verified.
+- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the code could not be fetched, a part of vizzori was stopped, or a limit was reached before anything was verified.
 - Settings that cannot be read SHALL NOT be such a reason, except for a list of closed paths that nobody can read. The review runs with other settings, and the message says so (RULES-REVIEWERS).
-- An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings.
+- An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings. When only some findings in it cannot be read, these SHALL be dropped and counted in the record, and the others SHALL count.
 - vizzori SHALL NOT report a review as done unless the record of its run is stored.
 
 #### Scenario: The money ran out
@@ -483,6 +490,12 @@ A missing review must never look like one that found nothing.
 - **Given** the model answers with text in which there is no list of findings
 - **When** vizzori has asked as often as it may
 - **Then** the message says that the review did not happen
+
+#### Scenario: One finding of three cannot be read
+- **Given** the model answers with three findings, of which one has no lines
+- **When** vizzori reads the answer
+- **Then** the other two are verified
+- **And** the record names the third as dropped
 
 ### Requirement: Hard limits on cost and time
 Requirement-ID: REVIEW-LIMITS
@@ -524,7 +537,7 @@ Requirement-ID: MODEL-CHOICE
 A team picks the model of its reviewer, and always knows which one reviewed its code.
 
 - A reviewer SHALL name its model through an alias, such as `strong`, or as a provider and a model. The verifier SHALL have an alias of its own.
-- A repository SHALL be able to change the model of a reviewer in its settings file.
+- A repository SHALL be able to change the model of a reviewer in its settings file, to one that whoever runs the service has allowed (COMPANY-MODELS of FEAT-9). Another one SHALL be refused, with the line that is wrong.
 - vizzori SHALL use only the model the settings name. When that model refuses or does not answer, vizzori SHALL NOT switch to another one. A model that did not answer is asked again at a further try (REVIEW-ROUND). When it refused, or when no try is left, the review did not happen (REVIEW-FAIL-LOUD).
 - The message SHALL name the exact model that ran, not only its alias.
 
