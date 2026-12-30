@@ -342,7 +342,7 @@ A step of a person between `select` and `message`, with the question `findings`,
 
 ### 3.6. Money and time
 
-1. When a task begins, the core sets its whole budget aside from the limit of the pull request for a day. A task that does not fit does not begin, and the round asks again later. This limit stops no task that has begun. Before a run the core sets the limit of the run aside from the task's budget. It opens the pass with exactly this limit. A run whose limit does not fit waits as long as other runs of the task are going, because most cost less than was set aside for them. When none is left and it still does not fit, it does not start.
+1. When a task begins, the core sets its whole budget aside from the limit for a day, which holds over all tasks of one trigger for one pull request (C44 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). A task that does not fit does not begin, and the round asks again later. This limit stops no task that has begun. Before a run the core sets the limit of the run aside from the task's budget. It opens the pass with exactly this limit. A run whose limit does not fit waits as long as other runs of the task are going, because most cost less than was set aside for them. When none is left and it still does not fit, it does not start.
 2. Branches are paid in the order of the settings: the parts of the first reviewer, its pass over the joints, then the next reviewer. Reviewers in shadow come after everything else, the verifying of the others included. What did not start is shown as "skipped: budget", with the files nobody read.
 3. A step may `keep` a part of the budget for itself. In a review it is a third for verifying, as in the code today: a finding that nobody verifies is not shown, and a review that spent everything on finding is paid for in vain.
 4. After a run, sluice says what it cost. If sluice answers and cannot say, the whole limit counts as spent. If sluice does not answer, or the run failed or was cancelled without a price, the core asks again for a day at most, also after the task has ended. Then the whole limit counts (ARCH-CORE-MONEY).
@@ -762,6 +762,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - It needs the verifier as a run of its own, from the reviewer's side. If that comes later, `look` verifies inside for so long, and the step `verify` is added to the flow afterwards.
 - Added on 2026-12-30: the tries, the quiet time and the command after an outage (CORE-TASK), the versions of a flow (ARCH-CORE-VERSIONS), the list of repositories with the note of what was open (COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON), the allowed models and the closed paths (COMPANY-MODELS, COMPANY-CLOSED-PATHS). These are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md) and [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md).
 - Whoever connects the review to the core has to do this, too:
+  - see that the trigger is a field of the first entry and a part of what makes two tasks the same work (section 11);
   - apply the new tables, every file from 0003 on, before the core starts. It does not start with older ones;
   - lead the tasks in `open().unpriced` as well as those in `open().tasks`. They are over, and only ask what their runs cost. Otherwise nobody asks after a restart;
   - write the identity of a finding as `f-` and 32 digits, and a repository as its number or its UUID. The journal refuses any other form;
@@ -936,7 +937,7 @@ All on 2026-12-30.
 10. An answer of an agent that nobody checked never goes into a pull request, and no setting changes that.
 11. A person can be asked to review a pull request in two ways: by the flow, and by hand with a button.
 12. At first vizzori only reads what became of a pipeline. Starting one is added later (section 12.4).
-13. A commit has one task for each trigger, and exactly one trigger may write into the pull request. Every other task writes into its own record, spends its own money and is replaced by its own next start (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C40).
+13. A commit has one task for each trigger, and exactly one trigger may write into the pull request. Every other task writes into its own record, spends its own money and is replaced by its own next start for a newer commit (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C40).
 14. A skill that lies as a file in a repository is read before every start, from the commit of the main branch that the settings are read from.
 
 What is open is in section 12.6. The numbers in section 9 can be changed at any time.
@@ -944,6 +945,7 @@ What is open is in section 12.6. The numbers in section 9 can be changed at any 
 ## 11. What to trust with caution
 
 - Of the core only steps 1 and 2 are written, on a branch that is not merged. No service uses them yet, and the database has only held played reviews. Of the four examples only the first one was played, without splitting and without a second verifier. The others were checked on paper.
+- **Not built yet in these two steps: the trigger in the journal.** The first entry of a task has no field for the name of its trigger, and the table takes one task for a repository, a pull request, a commit and the number of its attempt. So an agent of a person's own would collide with the review of the same commit. ARCH-CORE-JOURNAL asks for the trigger in both (C41 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). It goes in before the first release, because entries are never changed later.
 - **The money grows with the reviewers.** It is counted from those that are on: 6 dollars for a task with two, 9 with three, and a change that was split may cost up to 30 (C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). Whether one run of a strong model manages with 2 dollars is not measured. All these sums are placeholders until the first real measurement.
 - Whether a split change is reviewed better than a whole one is not measured. Which files belong together is guessed from folders and names, and a defect between two parts is the weak place.
 - That 40,000 tokens are the right size of a part is our guess. How big changes are was counted in one repository.
@@ -1017,7 +1019,7 @@ A step of a person with a new `question`, `review`. The person can approve or se
 - **It stands after `message`,** so the author has the findings at once. The task stays open until the answer, for seven days at most, without money. A newer commit ends it.
 - **The answer counts for one commit and from one person.** So the core has to know which account at the host belongs to whom. The author of the pull request cannot be asked.
 - **Asking is writing.** Publish does it, with the function of the host that requests a review. A mention in the message is not possible: FEAT-1 forbids it.
-- **By hand, after the task has ended:** a closed journal takes no more entries. The button starts a task of its own with this one step. Its first entry names the run it grew out of, `T42/message/1`, and who pressed the button. The page follows `from` and draws both as one graph. The same holds while the task is still under way. Asking the same person twice about the same commit gives one task.
+- **By hand, after the task has ended:** a closed journal takes no more entries. The button starts a task of its own with this one step. **Whether it may is open** (section 12.6): it would be a second task of the review for one commit, or a second trigger that writes into the pull request, and CORE-TASK allows neither. Its first entry names the run it grew out of, `T42/message/1`, and who pressed the button. The page follows `from` and draws both as one graph. The same holds while the task is still under way. Asking the same person twice about the same commit gives one task.
 - **Without an answer** the question policy holds: a reminder, then waiting. After seven days the question ends with "nobody answered" (CORE-PERSON). Nobody approves by staying silent.
 - **Taking it back.** Whoever asked by hand can take the request back as long as there is no answer. That is a "stop" of this one task: first the entry with their name, then Publish withdraws the request at the host. A request that was there before ours, for example from the rules of the repository, is left alone.
 
@@ -1028,6 +1030,7 @@ It also becomes a step that can be added to the flow `review`, beside the questi
 | Question | Default |
 |---|---|
 | Does the flow that comes with the release wait for the pipeline? | Not by itself. A team turns it on |
+| Is a request to a person made with a button a part of the task of the review, or a trigger of its own that may write (C45 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md))? | None. The button is not built before this is answered |
 | Does it ask a person to review? | Not by itself. A team turns it on. When the flow also waits for the pipeline, the person is asked only when it is green. After any other answer nobody is asked, and the graph says why. An author can take this condition away |
 | May an agent's code go out as a pull request when only the checks have judged it? | Yes. Its words may not |
 | How long | 30 minutes for a pipeline, a reminder to a person after a day. Both are numbers of ours |

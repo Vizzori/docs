@@ -22,8 +22,8 @@ Requirement-ID: CORE-TASK
 The same work is never done twice, and one failure does not take the rest with it.
 
 - However often rounds and people ask for a commit of a pull request, it SHALL get one task for each trigger. The review is one trigger, and an agent of a person's own that looks at the same commit is another one.
-- Exactly one trigger SHALL be able to write into a pull request. Settings that leave open which one SHALL be refused. In this requirement "the message" is what the task of this trigger writes. Every other task says the same in its own record.
-- Every other task SHALL write only into its own record. It SHALL be paid from money of its own and SHALL take nothing from the money of the task that answers. It SHALL work at the same time as that one, and neither SHALL hold up or end the other. The next start of its own trigger for this pull request SHALL replace it.
+- Exactly one trigger SHALL be able to write into a pull request. Until triggers have settings, the review is the one trigger that writes into the pull request. In this requirement "the message" is what the task of this trigger writes. Every other task says the same in its own record.
+- Every other task SHALL write only into its own record. It SHALL be paid from money of its own and SHALL take nothing from the money of the task that answers. It SHALL work at the same time as that one, and neither SHALL hold up or end the other. The next start of its own trigger for a newer commit of this pull request SHALL replace it. A start for the same commit SHALL find the task that is under way.
 - A second task for the same trigger and commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a trigger and commit SHALL be under way.
 - A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of this trigger and commit SHALL be led. When a newer commit came in the meantime, the task that was set aside SHALL end and SHALL NOT be led on. An older commit that a person asked for again SHALL NOT count as a newer one.
 - A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. The time SHALL be counted from the moment a round first saw the commit. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
@@ -35,7 +35,7 @@ The same work is never done twice, and one failure does not take the rest with i
 - Work that finished in an earlier try SHALL NOT be done or paid again.
 - What cannot pass SHALL end the task at once: refused settings that stop a review (RULES-REVIEWERS of FEAT-1), no reviewer that is on, the money of the task used up, or a person who stopped it. When something was confirmed by then, the message SHALL show it.
 - A task whose money ran out only because failed runs were counted with their whole limit SHALL count as failed for a reason that can pass.
-- A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
+- A task a person asked for again SHALL be paid from what is left of the limit for the day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
 - Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
 - A newer commit SHALL end the task that answers for the older one. A task that writes only into its own record SHALL end when its trigger starts for the newer commit. One that no newer start replaces SHALL go on, and its record SHALL say that its commit is no longer the newest one. Closing or merging the pull request SHALL end every task that is under way for it.
 
@@ -56,6 +56,12 @@ The same work is never done twice, and one failure does not take the rest with i
 - **When** a newer commit is pushed
 - **Then** the first one ends, and its trigger gets a task for the newer commit
 - **And** the second one goes on, and its record says that its commit is no longer the newest one
+
+#### Scenario: A person starts their agent again
+- **Given** a task that writes only into its record, which a person started by hand and which is under way
+- **When** the person starts the same trigger again for the same commit, and later for a newer one
+- **Then** the first of these starts finds the task that is under way
+- **And** the second one ends that task and gets a task for the newer commit
 
 #### Scenario: Five pushes in a row
 - **Given** a quiet time of three minutes
@@ -269,7 +275,7 @@ Requirement-ID: CORE-STRONGER-AGENT
 
 - When a reviewer says that it needs the whole repository, the core SHALL start a more expensive run by itself, at most once for a pull request.
 - The stronger agent SHALL get a report that a program wrote: the work, what the first agent found, what it was missing, and why it was not enough.
-- By default this run SHALL cost at most 5 dollars. It SHALL NOT be paid from the money of the task, and SHALL count against the limit of the pull request for the day. When too little of that is left, it SHALL NOT start, and the message SHALL say what was asked for and that nobody did it.
+- By default this run SHALL cost at most 5 dollars. It SHALL NOT be paid from the money of the task, and SHALL count against the limit for the day (CORE-BUDGET). When too little of that is left, it SHALL NOT start, and the message SHALL say what was asked for and that nobody did it.
 - When a model refuses to answer, no other model SHALL be asked in its place.
 - A person SHALL be able to turn this off, or to name another stronger agent.
 
@@ -356,7 +362,7 @@ Nobody has to wait for an unsure verifier to learn what their rule does.
 ### Requirement: A review stays within its money
 Requirement-ID: CORE-BUDGET
 
-Two limits hold. Each task has money of its own. Over all tasks of one trigger for one pull request there is one more limit, for a day. What answers in the pull request and what writes only into a record of its own never share one.
+Two limits hold. Each task has money of its own. Over all tasks of one trigger for one pull request there is one more limit, for a day. What answers in the pull request and what writes only into a record of its own never share one. So a person's own agent cannot take from the money of the review for a day.
 
 - The core SHALL start a run only when the most it may cost still fits into the money of the task. The more expensive run of CORE-STRONGER-AGENT is not paid from that money, and SHALL start only when it fits into what is left of the limit for the day.
 - By default a run of a reviewer SHALL cost at most 2 dollars, a run of a verifier 0.50 dollars, and a run of an agent on one part of a split change 1 dollar.
@@ -366,6 +372,7 @@ Two limits hold. Each task has money of its own. Over all tasks of one trigger f
 - The limit for a day SHALL be three times the money of a task by default, and for a change that was split three times its own sum. A day SHALL begin at midnight UTC until the settings of the installation name a time zone, and from then on at midnight there.
 - The limit for a day SHALL be checked when a task begins, with the whole money of the task. A task that does not fit into what is left SHALL NOT begin. The message SHALL say that the money of the day is used up, and the round SHALL ask again later. So the review starts on the next day, or after a person raised the limit.
 - The limit for a day SHALL NOT stop a task that has begun.
+- Every task SHALL count in the month of its team and of the installation, whichever trigger started it (COMPANY-MONTH of FEAT-9). So a team that lets people start agents of their own sets a limit for them.
 - What did not start for lack of money SHALL be named in the message, with the files that nobody reviewed.
 - No agent and no rule SHALL enlarge the money of a task. A person can.
 - When a reviewer that is on can never start with a sum a person typed, the message SHALL name both sums, and the reviewers that fit SHALL still work. `vizzori review config --explain` SHALL say so before any review, and also when the more expensive run of CORE-STRONGER-AGENT can never start.
@@ -396,6 +403,12 @@ Two limits hold. Each task has money of its own. Over all tasks of one trigger f
 - **When** a person asks for a review of its last commit
 - **Then** they are refused, with the reason
 - **And** when they raise the limit, the review starts
+
+#### Scenario: A person's own agent has a day of its own
+- **Given** a pull request whose review may still spend 6 dollars today, and an agent of a person's own that has cost 5 dollars there today
+- **When** a newer commit is pushed, and its review may cost 6 dollars
+- **Then** the review starts
+- **And** the 5 dollars count in the month of the team, and not in the day of the review
 
 #### Scenario: Money for two parts of four
 - **Given** a change in four parts, and money for two of them
@@ -443,7 +456,7 @@ Requirement-ID: CORE-PERSON
 - A question about findings SHALL end after four hours by default. The message SHALL then show what was confirmed.
 - Every other question, the approval of a plan among them, SHALL end after seven days by default. The task SHALL then end with "nobody answered".
 - Silence SHALL never approve anything.
-- A newer commit, and closing or merging the pull request, SHALL end the questions of the task together with it.
+- A newer commit, and closing or merging the pull request, SHALL end the questions of every task that it ends (CORE-TASK). A task that goes on SHALL keep its question.
 - `vizzori tasks` SHALL list what waits, for whom and since when. `vizzori answer` SHALL take the answer.
 - For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer until the question ends: wait, ask the next person, or do what was laid down before, which SHALL NOT be an approval.
 - A team SHALL be able to have a person look at the findings of a review before the message shows them. The person can leave findings out. One about security or data loss that was left out SHALL still have its line in the message, with the name of the person.
@@ -474,9 +487,16 @@ Requirement-ID: CORE-PERSON
 - **Then** the task ends with "nobody answered", and the next step does not start
 
 #### Scenario: A push while a question waits
-- **Given** a question about findings of a commit
+- **Given** a question about the findings of a review
 - **When** a newer commit is pushed
-- **Then** the question ends, and `vizzori tasks` does not list it as waiting any more
+- **Then** the task of the older commit ends, and its question with it
+- **And** `vizzori tasks` does not list it as waiting any more
+
+#### Scenario: A question of a person's own agent after a push
+- **Given** a task that a person started by hand, that writes only into its record and that waits for an answer
+- **When** a newer commit is pushed, and nobody starts its trigger for it
+- **Then** the task goes on, and its question stays open
+- **And** when the pull request is merged, both end
 
 #### Scenario: Somebody else answers
 - **Given** a question to one person

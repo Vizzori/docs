@@ -43,7 +43,8 @@ Requirement-ID: ARCH-CORE-JOURNAL
 - A step SHALL take a result only from its newest run. The pass of an older run SHALL be closed before the next one starts.
 - Entries SHALL be added and read. Nothing SHALL change or delete one while its task is kept.
 - An entry about a run SHALL name the runs it grew out of, the reason, and the rule with its place in the list. An entry SHALL also say what was not started, and why.
-- The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, what the task is about, what started it, and the team. The field of the team SHALL stay empty until there are teams.
+- The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, the trigger by its name, what the task is about, its commit when it has one, in which way it was started, and the team. The field of the team SHALL stay empty until there are teams.
+- Two tasks SHALL be the same work only when the trigger, what the task is about and its commit are the same.
 - An entry SHALL name a person only by an identifier that says nothing about the person. The name, and the account an answer came from, SHALL be kept in a table of their own, where they can be changed and emptied.
 - The time of every entry SHALL be read back from the journal, so that a limit of time and a wait for a person go on after a restart and do not begin anew. Time while the service did not run SHALL NOT count against a limit of working time.
 - Time in which a core led SHALL count up to its last sign of life. A core SHALL leave one with every entry and at least every five seconds, also when nothing happens.
@@ -56,6 +57,12 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **When** the service is killed after each kind of entry in turn, and started again
 - **Then** each time the review ends with the same message
 - **And** no run that had finished is started again
+
+#### Scenario: Two triggers for one commit
+- **Given** a review of a commit that is under way
+- **When** an agent of a person's own is started by another trigger for the same commit
+- **Then** the journal takes the first entry of the second task, and both name their trigger
+- **And** a second start of the review for this commit makes no new task
 
 #### Scenario: A late answer
 - **Given** a run that was silent and was replaced by a new one

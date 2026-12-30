@@ -41,7 +41,7 @@ see what happened:** when eight agents worked, they see eight, and why each was 
   contract with shepherd. The proposal for that contract is section 5 of the plan;
 - what a reviewer is and how it answers. That is FEAT-1, and what follows it;
 - the settings store ([FEAT-8](../FEAT-8-the-settings-store/intent.md)) and the page ([FEAT-7](../FEAT-7-the-start-page/intent.md)). They use the same database, and their tables are described with them;
-- flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet. The rule that each trigger gets a task of its own is here already, because entries of the journal cannot be changed later;
+- flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet. The rule that each trigger gets a task of its own is here already, because entries of the journal cannot be changed later. Until triggers have settings, the review is the one trigger that writes into the pull request;
 - asking and answering inside a pull request.
 
 **Never:** approving, blocking or merging a pull request.
@@ -96,7 +96,7 @@ the plan.
 
 The family's decision is
 [0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md). C1 to C9 and C18
-were made on 2026-12-30. C19 to C40: Decided on 2026-12-30. The wording is not accepted yet. Every
+were made on 2026-12-30. C19 to C44: Decided on 2026-12-30. The wording is not accepted yet. Every
 number is a default that a person can change.
 
 | ID | Decision | Applied in |
@@ -115,7 +115,7 @@ number is a default that a person can change.
 | C20 | A person can ask for a commit again after its task ended. That is a new task, and its message names who asked. After a longer outage whoever runs the service asks with one command for every commit whose task failed for a reason that can pass in a span of time | CORE-TASK |
 | C21 | A release carries at least the flow before its own while tasks of it are under way. A task whose flow is not carried ends with "vizzori was updated", and the commit gets a new task. At an orderly end the runs under way have ten minutes | ARCH-CORE-VERSIONS, ARCH-CORE-RESTART |
 | C22 | A run of a reviewer costs at most 2 dollars, one of a verifier 0.50, one on a part of a split change 1. The money of a task is counted from the reviewers that are on, with a third of the whole for verifying: 6 dollars with two reviewers. A person can type a sum instead. A split change has at least 10 dollars and, when its parts need more, up to 30. A plan has 2. The more expensive run costs at most 5, outside the money of the task | CORE-BUDGET, CORE-STRONGER-AGENT |
-| C23 | One more limit holds over all tasks of a pull request for a day: three times the money of a task. It is checked when a task begins, with the whole money of the task. A task that does not fit does not begin, and the round asks again later. So this limit stops no task in the middle. A day begins at midnight UTC until the settings of the installation name a time zone. A commit waits for a quiet time of three minutes before its review starts | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
+| C23 | One more limit holds over all tasks of a pull request for a day (since C44: over those of one trigger): three times the money of a task. It is checked when a task begins, with the whole money of the task. A task that does not fit does not begin, and the round asks again later. So this limit stops no task in the middle. A day begins at midnight UTC until the settings of the installation name a time zone. A commit waits for a quiet time of three minutes before its review starts | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
 | C24 | Everything that waits has an end: four hours for a question about findings, seven days for every other one. Silence approves nothing. A newer commit, and closing or merging the pull request, end the task and its questions. The core holds the limit on the time of a task | CORE-PERSON, CORE-RED-CHECK, CORE-TASK, ARCH-CORE-MONEY |
 | C25 | An entry of the settings has a name of its own and names the definition it uses, so one definition can work twice, for example on two models | CORE-REVIEWER-SET |
 | C26 | After three losses in a row no rule starts a run a fourth time. The count begins anew with each try of the task. Three restarts of the service in a row inside one try are final for the run | ARCH-CORE-RESTART |
@@ -132,7 +132,11 @@ number is a default that a person can change.
 | C37 | The check for a pooler ends in a bounded time. One with too few connections is refused like one that cannot hold a lock | ARCH-CORE-DATABASE |
 | C38 | A task that was set aside ends when a newer commit came, as soon as a release can read it | CORE-TASK |
 | C39 | A cancelled run without a price is asked for like a failed one | ARCH-CORE-MONEY |
-| C40 | A commit has one task for each trigger, and exactly one trigger may write into the pull request. So a person's own agent may look at a commit at the same time as the review. It writes into its own record, spends its own money and is replaced by its own next start | CORE-TASK, CORE-BUDGET |
+| C40 | A commit has one task for each trigger, and exactly one trigger may write into the pull request. So a person's own agent may look at a commit at the same time as the review. It writes into its own record, spends its own money and is replaced by its own next start for a newer commit | CORE-TASK, CORE-BUDGET |
+| C41 | The first entry of a task names its trigger by the name, as a field of its own. Two tasks are the same work only when the trigger, what the task is about and its commit are the same | ARCH-CORE-JOURNAL |
+| C42 | Only a start for a newer commit replaces a task. A start for the same commit finds the task under way. Until triggers have settings, the review is the one trigger that writes into the pull request | CORE-TASK |
+| C43 | A newer commit, and closing or merging the pull request, end the questions of every task that they end. A task that goes on keeps its question. This makes C24 more exact, which spoke of the review | CORE-PERSON |
+| C44 | The limit for a day holds over all tasks of one trigger for one pull request, so a person's own agent cannot take from the money of the review for a day. This changes C23, by which it held over all tasks of a pull request. Such an agent counts in the month of its team like all other work, so a team that lets people start agents of their own sets a limit for them | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
 
 ## What this changes in FEAT-1
 
@@ -153,7 +157,7 @@ these places say two different things, and this feature is the newer one.
 | REVIEW-VERIFIED: every finding goes to a verifier | Findings of a reviewer in shadow stay unverified when a setting says so, and are recorded as not verified (CORE-REVIEWER-SET, C8) |
 | ARCH-RUN-RECORD, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES: a run is the whole review, its verifying included | A [run](glossary/run.md) is one start of one agent, and each has a record and limits of its own |
 | REVIEW-ROUND: a review that did not happen for a reason that can pass is tried again on a later round | Kept, but not by a round: the task of the commit stays open and tries again by itself, three times in all, after ten minutes and after one hour more (CORE-TASK, C19) |
-| REVIEW-ROUND: a round starts a review of each commit without a result | It does so after the quiet time, and while the limit of the pull request for the day is not used up (CORE-TASK, CORE-BUDGET, C23) |
+| REVIEW-ROUND: a round starts a review of each commit without a result | It does so after the quiet time, and while the limit of the review of this pull request for the day is not used up (CORE-TASK, CORE-BUDGET, C23, C44) |
 | ARCH-ROUND: several triggers for one commit start one review | Kept for everything that asks for the review: a round, a press, a comment. Another [trigger](glossary/trigger.md), such as a person's own agent, gets a task of its own and writes nothing into the pull request (CORE-TASK, C40) |
 
 FEAT-1 is archived first. If it still says the old thing then, this feature marks these requirements
@@ -173,6 +177,7 @@ Work can begin without the answers. The last column is what is built until someb
 | C15 | Who may stop a task or answer a question before people can sign in? | CORE-STOP, CORE-PERSON | vizzori owner | Whoever may run commands on the server. The answer names the person, and nothing proves it |
 | C16 | How long does a question wait? | CORE-PERSON | vizzori owner | As C24 says: a question about findings four hours, every other one seven days. After one day the next person is asked, when the settings name one. Questions about security, data loss, money, rights and changed checks get no answer but that of a person. Reminders come with stage 2 |
 | C17 | What does the pull request say while a person looks at the findings? | CORE-PERSON | vizzori owner | That the review is done and who is being asked, without the findings |
+| C45 | A person is asked with a button to review a pull request. Is that a part of the task of the review, or a trigger of its own that may write into the pull request? As a second task of the review for the same commit, and as a second trigger that writes, CORE-TASK does not allow it | CORE-TASK, CORE-PERSON; step 8a of the plan | vizzori owner | Such a button is not in this feature, and nothing is built for it |
 
 ## Added by a review on 2026-12-30
 
@@ -192,7 +197,7 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
 
 The review also left six questions, RV1 to RV6. The
-decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code, and C40 from the [note about agents and triggers](../../research/agents-and-triggers.md). Decided on 2026-12-30. The wording is not
+decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code, C40 from the [note about agents and triggers](../../research/agents-and-triggers.md), and C41 to C44 from a review of the documents. Decided on 2026-12-30. The wording is not
 accepted yet. Every number is a default that a person can change. All of them stay provisional until
 the first measurement on a real model.
 
