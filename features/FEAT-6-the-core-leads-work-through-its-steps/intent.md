@@ -96,7 +96,7 @@ the plan.
 
 The family's decision is
 [0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md). C1 to C9 and C18
-were made on 2026-12-30. C19 to C44: Decided on 2026-12-30. The wording is not accepted yet. Every
+were made on 2026-12-30. C19 to C44 and C46: Decided on 2026-12-30. The wording is not accepted yet. Every
 number is a default that a person can change.
 
 | ID | Decision | Applied in |
@@ -137,6 +137,7 @@ number is a default that a person can change.
 | C42 | Only a start for a newer commit replaces a task. A start for the same commit finds the task under way. Until triggers have settings, the review is the one trigger that writes into the pull request | CORE-TASK |
 | C43 | A newer commit, and closing or merging the pull request, end the questions of every task that they end. A task that goes on keeps its question. This makes C24 more exact, which spoke of the review | CORE-PERSON |
 | C44 | The limit for a day holds over all tasks of one trigger for one pull request, so a person's own agent cannot take from the money of the review for a day. This changes C23, by which it held over all tasks of a pull request. Such an agent counts in the month of its team like all other work, so a team that lets people start agents of their own sets a limit for them | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
+| C46 | A settings store that does not answer is a reason that can pass, like a database that was away. The task tries again as after any other such reason | CORE-TASK |
 
 ## What this changes in FEAT-1
 
@@ -197,7 +198,7 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
 
 The review also left six questions, RV1 to RV6. The
-decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code, C40 from the [note about agents and triggers](../../research/agents-and-triggers.md), and C41 to C44 from a review of the documents. Decided on 2026-12-30. The wording is not
+decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code, C40 from the [note about agents and triggers](../../research/agents-and-triggers.md), and C41 to C44 and C46 from a review of the documents. Decided on 2026-12-30. The wording is not
 accepted yet. Every number is a default that a person can change. All of them stay provisional until
 the first measurement on a real model.
 

@@ -133,7 +133,7 @@ The tables go into the database of the closed part. It is described in section 3
 
 - Whatever starts a review asks the closed part for the settings of this repository: today the command, later the decider of the service. Only the closed part opens the tables of the settings.
 - The run record and the message name the version of each level, where they now name a commit.
-- **If the closed part does not answer, the review did not happen,** and the message says so. It never goes on with defaults: a lock would silently stop working.
+- **If the closed part does not answer, the review did not happen,** and the message says so. The task tries again, three tries in all (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). It never goes on with defaults: a lock would silently stop working.
 - Without a server nothing changes. If no address of a closed part is set, the command reads the file, as it does now. So vizzori still works for a team that runs only the command.
 
 **Check.** A model changed by the command is the model of the next review. A pull request that edits `.vizzori/review.yaml` changes nothing. A review that has begun keeps its steps and its rules. A skill that lies as a file in a repository is read once at the start of a task from the main branch, never from the branch of the pull request. The definition, the limits and the rights of an agent are read again before each of its runs, as FEAT-6 has it, so that a reviewer turned off in the middle does not start.

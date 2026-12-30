@@ -112,6 +112,8 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T17 | A version that waits ends as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or after seven days. An administrator is told how many wait and at which level | SETTINGS-CONFIRM, PAGE-HISTORY, PAGE-SETTINGS-NOTICE |
 | T18 | Of two changes made from the same version at most one comes into force. A version that waits does not count until it is confirmed | SETTINGS-VERSIONS, ARCH-SETTINGS-ONE-GUARD |
 | T19 | Such a skill is read once at the start of a task, and every run of the task gets this text. With the store it comes from the newest commit of the main branch at that moment. A file that is missing or cannot be used, and a pull request that changes it, are treated as in R62 of FEAT-1 | SETTINGS-FILE-OR-STORE, SETTINGS-IN-FORCE |
+| T20 | Settings that cannot be read are a reason that can pass. The task tries again as CORE-TASK of FEAT-6 says, and no other way starts it again by itself | SETTINGS-NOT-READ |
+| T21 | Until there are more roles, a person who administers a team in FEAT-9 is any administrator. Both limits for a month, that of the installation and that of a team, are set and raised by whoever runs the service (CO37 in FEAT-9) | SETTINGS-WHO |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9
 
@@ -122,7 +124,7 @@ column holds.
 | There | Here, once an installation has the store |
 |---|---|
 | FEAT-1, RULES-REVIEWERS: a repository changes its reviewer in `.vizzori/review.yaml` | In the store, at three levels. What can be changed is the same, also the other base branches, the label that skips a review, the language and the closed paths that a repository adds (RULES-LAYERS) |
-| FEAT-1, RULES-REVIEWERS: after a wrong value the last accepted settings hold | A wrong value is not saved, so the last version simply stays in force. Settings that cannot be read stop the review (SETTINGS-REFUSED, SETTINGS-NOT-READ) |
+| FEAT-1, RULES-REVIEWERS: after a wrong value the last accepted settings hold | A wrong value is not saved, so the last version simply stays in force. Settings that cannot be read stop the review, and its task tries again (SETTINGS-REFUSED, SETTINGS-NOT-READ) |
 | FEAT-1, RULES-REVIEWERS: a limit above the ceiling counts as the ceiling | It is refused when somebody saves it. It counts as the ceiling only when the ceiling came later (SETTINGS-REFUSED, RULES-LAYERS) |
 | FEAT-1, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE: the settings file is read at the newest commit of the main branch | No settings file is read. A skill that lies as a file is still read from the main branch, at its newest commit when a task starts. A pull request cannot change what judges it (SETTINGS-FILE-OR-STORE) |
 | FEAT-1, REVIEW-MESSAGE and ARCH-RUN-RECORD: the message and the record name the commit the settings came from | They name the version of each level (SETTINGS-IN-FORCE) |
@@ -149,5 +151,6 @@ Work can begin without the answers. The last column is what is built until someb
 |---|---|---|---|---|
 | T8 | Which settings does a person see who is not an administrator? | SETTINGS-WHO | vizzori owner | Those of the company. Who may read which repository is not known before the roles are decided, and the name of a private repository is not shown to everybody |
 | T10 | Does a command on the server need a fresh sign-in, too? | SETTINGS-COMMANDS | vizzori owner | No. Whoever may run it can already reach the database. For the same reason a weaker setting made there needs no second person (T16) |
-| T12 | How long may a review that waits go on with settings that cannot be read? | SETTINGS-NOT-READ | vizzori owner | Not at all. What has not started does not start, and the message says so |
+| T12 | How long may a review that waits go on with settings that cannot be read? | SETTINGS-NOT-READ | vizzori owner | Not at all. What has not started does not start, the message says so, and the task tries again (T20) |
 | T15 | Does the person who confirms a weaker setting on the page need a fresh sign-in, too? | SETTINGS-CONFIRM | vizzori owner | Yes, like the person who made it |
+| T22 | May an administrator later raise the limit of a team for a month on the page? | SETTINGS-WHO | vizzori owner | No. Whoever runs the service raises it by the command, and the page shows it |

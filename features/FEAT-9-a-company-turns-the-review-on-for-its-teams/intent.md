@@ -139,6 +139,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO34 | The settings of the installation are values of the company level of the settings store that no level below can set. What they fix for a definition is a lock of the company | ARCH-COMPANY-SETTINGS |
 | CO35 | Removing a lock is a weaker setting | COMPANY-WEAKER |
 | CO36 | The settings of the installation, and whatever else is changed by a command on the server, take effect at once and need no second person, because whoever has the server can change everything there anyway. Each such change is recorded and marked as made on the server | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-SETTINGS |
+| CO37 | Both limits for a month, that of the installation and that of a team, are settings of the installation. Whoever runs the service sets and raises them, and the message in the pull request says so | COMPANY-MONTH, COMPANY-WARNED |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 

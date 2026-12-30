@@ -147,6 +147,7 @@ Operations: listPlaces, getSettings, saveSettings
 
 - On the page only an administrator SHALL be able to change settings, at every level, and to see who changed them and why. Whoever runs the service SHALL be able to do the same by the commands on the server.
 - The settings of the installation SHALL be an exception: only whoever runs the service SHALL be able to change them, by a command on the server. Such a change SHALL take effect at once and SHALL need no second person. An administrator SHALL see these settings.
+- Until there are more roles, a person who administers a team in FEAT-9 is any administrator.
 - Every other person SHALL see the settings of the company, and SHALL NOT learn the names of repositories or teams from them.
 - An agent SHALL never see or change a setting of another level than what its run was given.
 
@@ -254,13 +255,19 @@ A review by default values would look like a real one, while a lock had stopped 
 
 - When the settings cannot be read, vizzori SHALL NOT review with defaults or with what it read before. The message SHALL say that the review did not happen, and why.
 - When that happens in the middle of a review, no further run SHALL start. What was finished and verified SHALL be shown, and the message SHALL name what was not reviewed.
-- When the settings can be read again, vizzori SHALL review by itself what it could not before.
+- Settings that cannot be read are a reason that can pass (CORE-TASK of FEAT-6): the task SHALL try again as it says there. After the last try it ends as failed, and the message says why.
 
 #### Scenario: The store does not answer
 - **Given** a company that has locked `bugs` as on
 - **When** the store does not answer, and a pull request is opened
 - **Then** no model is asked, and the message says that the review did not happen
-- **And** once the store answers, the pull request is reviewed
+- **And** when the store answers again before the next try of the task, that try reviews the pull request
+
+#### Scenario: The store is away for longer than three tries
+- **Given** a store that does not answer for two hours, and a pull request whose task failed at its third try
+- **When** the store answers again
+- **Then** no round starts another task for this commit
+- **And** the review happens when a person asks for it, or when whoever runs the service asks again for all commits that failed in this time
 
 ### Requirement: Everything can be done by commands
 Requirement-ID: SETTINGS-COMMANDS

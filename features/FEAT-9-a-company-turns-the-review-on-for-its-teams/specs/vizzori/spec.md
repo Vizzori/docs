@@ -179,8 +179,8 @@ Requirement-ID: COMPANY-MONTH
 - A new task SHALL start only when its whole money fits into what is left of both limits, after what was spent and what tasks under way can still cost. When it would fit after they have ended, it SHALL wait for them. A task that has waited for money longer than an hour SHALL say so where its result would be.
 - When it does not fit even then, the limit is used up. No new task of that team SHALL start, by itself or by hand. When it is the limit of the installation, this holds for every team.
 - A task under way SHALL go on to its end within its own money, and the tasks of other teams SHALL NOT be held up by the limit of one.
-- A task that does not start SHALL say so where its result would have been, for a pull request in its message: whose limit is used up, and that a person who administers can raise it.
-- Only a person who may administer the team or the installation SHALL be able to raise a limit. No agent, no rule and no setting of a repository can.
+- A task that does not start SHALL say so where its result would have been, for a pull request in its message: whose limit is used up, and that whoever runs the service can raise it.
+- Both limits are settings of the installation. Only whoever runs the service SHALL be able to set and to raise them. No administrator, no agent, no rule and no setting of a repository can.
 - After a limit was raised or a new month has begun, what did not start SHALL start without anyone asking, but only for the newest commit of a pull request that is still open and got a push in the last seven days. The others SHALL wait for a push or a person.
 - The limit of the installation SHALL NOT be higher than the limit sluice holds for the provider key of the work for the month. `vizzori settings import` SHALL refuse a higher one and name both sums. When sluice does not say its limit, the command SHALL say that the two were not compared.
 - When sluice refuses a run because its month is used up, vizzori SHALL treat that as the limit of the installation.
@@ -190,11 +190,11 @@ Requirement-ID: COMPANY-MONTH
 - **Given** team A with a limit that is used up, team B with money left, and an installation with money left
 - **When** a pull request of each team gets a push
 - **Then** the one of team B gets a task
-- **And** the one of team A gets a message that the limit of team A for this month is used up
+- **And** the one of team A gets a message that the limit of team A for this month is used up, and that whoever runs the service can raise it
 
 #### Scenario: The limit is raised
 - **Given** four open pull requests of team A that got no task because its limit was used up. Three had a push in the last seven days, and the last push of the fourth was ten days ago
-- **When** a person who administers team A raises the limit far enough
+- **When** whoever runs the service raises the limit of team A far enough
 - **Then** three tasks start, each for the newest commit of its pull request
 - **And** the fourth waits for a push or a person
 
@@ -219,7 +219,7 @@ Requirement-ID: COMPANY-WARNED
 
 - When what was spent in a month reaches 80 percent of the limit of a team, vizzori SHALL tell the people who administer that team. For the limit of the installation it SHALL tell whoever runs the service. The share SHALL be a setting.
 - It SHALL tell them again when the limit is used up.
-- What it tells SHALL name the limit, what was spent, and what happens when the limit is used up.
+- What it tells SHALL name the limit, what was spent, what happens when the limit is used up, and that whoever runs the service can raise it.
 - Each of the two SHALL be told once for a limit in a month, and once more only after the limit was changed and is reached again.
 - When a team names nobody, whoever runs the service SHALL be told in their place.
 - Until vizzori can send a message to a person, it SHALL tell by writing one line of a fixed form and raising a number a monitoring system can read, and SHALL show the warning in `vizzori spend` and in its answer to whether it can work.
