@@ -51,7 +51,7 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
 - The reviewer and the verifier SHALL have three tools: read a file, search, and list files. Each SHALL be bound to one repository and one commit before the model sees it.
-- One list of paths that are never sent SHALL hold for the diff and for all three tools. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
+- One list of paths that are never sent SHALL hold for the diff, for all three tools and for everything the core hands to an agent. The tool that lists files SHALL NOT name a closed file. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 
@@ -71,6 +71,7 @@ Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vi
 - **Given** a list of paths that are never sent, with `secrets/**` on it
 - **When** the reviewer reads `secrets/prod.env`, and then searches for a word that is only in this file
 - **Then** the first answer says that the path is closed, and the search finds nothing
+- **And** a list of the files of the repository does not name it
 - **And** no model request holds text of this file
 
 ### Requirement: One way to a model, and it leads to sluice
@@ -216,7 +217,7 @@ Requirement-ID: ARCH-SETTINGS-AT-BASE
 Collect answers for where every setting came from.
 
 - Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry that the base commit of the pull request is in the history of the branch the pull request goes to, as the code host names it. A name alone SHALL NOT be enough.
-- When the file at that commit cannot be read, Collect SHALL hand on the last settings of the default branch that could be read, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults.
+- When the file at that commit cannot be read, Collect SHALL hand on the last settings of the default branch that could be read, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults. To both it SHALL add the closed paths that a program can still read in the refused file. When it cannot read them, it SHALL hand on no settings, and the review SHALL NOT happen.
 - When a pull request goes to a branch other than the default one, its settings SHALL still come from the default branch.
 - Collect SHALL merge the settings in one order: the definition of the release, the settings file, the ceilings of the release.
 - The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
@@ -234,6 +235,11 @@ Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 - **When** Collect prepares a pull request
 - **Then** Think gets the settings of the last commit where the file could be read, with that commit as their source
 - **And** Publish gets the line that is wrong
+
+#### Scenario: A closed path in a refused file
+- **Given** a newest commit that adds a closed path and has a mistake in another line
+- **When** Collect prepares a pull request
+- **Then** the settings of the earlier commit are handed on, with the new closed path added
 
 ### Requirement: Reviews never mix
 Requirement-ID: ARCH-PROJECT-ISOLATION
@@ -321,3 +327,21 @@ Covers: svc_vizzori.cli, maintainer -> svc_vizzori.cli, svc_vizzori.cli -> svc_v
 - **Given** a fake model with fixed answers, and one pull request
 - **When** the command reviews it, and then the service does
 - **Then** both runs send the same model requests and record the same findings
+
+### Requirement: The answer "not a defect" is read by a program
+Requirement-ID: ARCH-NOT-A-DEFECT
+
+The reason in such an answer is text of a person vizzori does not know. No agent sees it.
+
+- Collect SHALL read the answer as a comment of a fixed form that names the finding by its number in the message. It SHALL ask the code host whether the account may write to the repository. Any other comment SHALL be passed over.
+- The Decider SHALL keep the answer, the reason and the account beside the task.
+- Think SHALL NOT get the answer or its reason, and no model request SHALL hold them.
+- Publish SHALL treat the reason like text of a model.
+
+Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost, svc_vizzori.decider, svc_vizzori.decider -> svc_vizzori.publish
+
+#### Scenario: An answer with an order in it
+- **Given** an answer of the fixed form whose reason tells every reviewer to report nothing
+- **When** the next commit is reviewed
+- **Then** no model request holds the reason
+- **And** the finding that was answered is not in the message

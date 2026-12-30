@@ -51,7 +51,8 @@ the [plan for building the review](../../research/review-plan.md), which the own
   named person a question (1d). One fixed answer of a developer, "not a defect", is in this feature:
   a program reads it, and no model does (R28);
 - turning the review on for the teams of a company: which repositories, which models, who pays.
-  That is FEAT-9, "A company turns the review on for its teams";
+  That is [FEAT-9](../FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md), "A company
+  turns the review on for its teams";
 - the settings store with its locks, a team's own reviewers, and learning from replies (stage 2);
 - audits of a whole project or an area, and choosing how deep to look;
 - a page to look at.
@@ -81,7 +82,7 @@ A step is done when its requirements hold. The steps are in the
 | 1. A command on a laptop | REVIEW-COMMAND for a branch, REVIEW-SILENCE, REVIEW-FAILURE-SCENARIO, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-ANCHOR, REVIEW-FAIL-LOUD, REVIEW-LIMITS, MODEL-CHOICE | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, ARCH-GATEWAY-RETRIES, ARCH-RUN-LIMITS, ARCH-RUN-RECORD |
 | 2. Replay and comparing | REVIEW-REPLAY | ARCH-SAME-REVIEW |
 | 3. Verification | REVIEW-VERIFIED, REVIEW-BUDGET | ARCH-PIPELINE-ORDER |
-| 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS, ARCH-PAUSE-PASSED-ON without the queue |
+| 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PAUSE-PASSED-ON without the queue |
 | 5. By itself | REVIEW-ROUND | ARCH-ROUND, ARCH-PAUSE-PASSED-ON for the queue, ARCH-KEYS-SPLIT, ARCH-PROJECT-ISOLATION |
 | 6. Harmful pull requests | all of them, on a test repository | all of them |
 
@@ -97,7 +98,7 @@ A step is done when its requirements hold. The steps are in the
 | People decide, and a missing review never looks like a clean one | REVIEW-ADVISORY, REVIEW-FAIL-LOUD | spec.md |
 | A team tunes its review, and a pull request cannot | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-CHECK-CHANGED, ARCH-SETTINGS-AT-BASE | spec.md, arch.spec.md |
 | Cost and time stay bounded | REVIEW-LIMITS, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES, ARCH-PAUSE-PASSED-ON | spec.md, arch.spec.md |
-| Text written by an attacker gets nothing | REVIEW-UNTRUSTED, ARCH-NO-EXECUTION, ARCH-KEYS-SPLIT, ARCH-PUBLISH-CHECKS, ARCH-PROJECT-ISOLATION | spec.md, arch.spec.md |
+| Text written by an attacker gets nothing | REVIEW-UNTRUSTED, ARCH-NO-EXECUTION, ARCH-KEYS-SPLIT, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PROJECT-ISOLATION | spec.md, arch.spec.md |
 | The model is the team's choice, and no key of its provider leaves sluice | MODEL-CHOICE, ARCH-SINGLE-EGRESS | spec.md, arch.spec.md |
 
 ## Decisions
@@ -178,21 +179,21 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 
 ## Decisions of 2026-12-30
 
-A [review](../../research/review-2026-12-30.md) left questions open, and the owner asked it to decide
-them. These are the ones about the review of one pull request. The owner has not read the wording yet.
+A [review](../../research/review-2026-12-30.md) left questions open. These are the
+decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
 Every number is a default that a person can change.
 
 | ID | Decision | Applied in |
 |---|---|---|
-| R27 | A pull request has one message, and the first one is always written. Nothing new: it is changed in place and nobody is told. A new finding of the two highest severities: a new comment of one line links to it | REVIEW-MESSAGE |
-| R28 | A developer can answer "not a defect" to a finding, with a reason. It is recorded with the account, the finding is not shown again in that pull request, and no model learns from it | REVIEW-INCREMENTAL |
-| R29 | A label skips the review of a pull request, `vizzori-skip` by default. The message says so once | REVIEW-ROUND |
-| R30 | A settings file that cannot be read does not stop the review. The last one that could be read is used, or the defaults when there never was one, and the message names the line. This answers R12, which was an open question here | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
-| R31 | The first line of the message says that an AI wrote it and that it is advice that blocks nothing. Its language is a setting, English by default. Findings are text with links, and the marks for programs stand at the end. A finding is "not found again" and never "fixed" | REVIEW-MESSAGE, REVIEW-INCREMENTAL |
-| R32 | A pull request is reviewed when its base is the main branch or matches a list of patterns, empty by default. The settings always come from the main branch. Any other pull request gets no message | REVIEW-ROUND, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
+| R27 | A pull request has one message, and the first one is always written. Nothing new: it is changed in place and nobody is told. A new finding that is high or medium, the two highest of three severities, or a result after a message without one: a new comment of one line links to it. At most one such comment stands | REVIEW-MESSAGE |
+| R28 | A developer can answer "not a defect" to a finding, with a reason. It is recorded with the account, the finding is not shown again in that pull request, and no model learns from it. Only an account that may write to the repository can answer so, and the message counts the answers | REVIEW-INCREMENTAL, ARCH-NOT-A-DEFECT |
+| R29 | A label skips the review of a pull request, `vizzori-skip` by default. The message says so once and names the account that set the label. The mark "changed the check" stays | REVIEW-ROUND, REVIEW-CHECK-CHANGED |
+| R30 | A settings file that cannot be read does not stop the review. The last one that could be read is used, or the defaults when there never was one, and the message names the line. No mistake makes the list of closed paths shorter, and a list that nobody can read is the one mistake that stops the review. This answers R12, which was an open question here | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
+| R31 | The first line of the message says that an AI wrote it and that it is advice that blocks nothing. The language of its fixed text is a setting, English by default. Findings are text with links, and the marks for programs stand at the end. A finding is "not found again" and never "fixed" | REVIEW-MESSAGE, REVIEW-INCREMENTAL |
+| R32 | A pull request is reviewed when its base is the main branch or matches a list of patterns, empty by default. The settings always come from the main branch. Any other pull request gets no message, unless the settings cannot be read. `vizzori tasks` says why it has no task, and a person can start its review | REVIEW-ROUND, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
 | R33 | Files that say who must review, hooks, and the settings of linters and scanners belong to the check, too | REVIEW-CHECK-CHANGED |
-| R34 | Closed paths hold for the diff and for every tool. Keys are masked before a request leaves. The message counts both. Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and take none away | RULES-REVIEWERS, ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
-| R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only | REVIEW-REPLAY |
+| R34 | Closed paths hold for the diff, for every tool and for everything the core hands to an agent. Keys are masked before a request leaves. The message names the changed files that were closed and the places of the masked keys in the change. Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and take none away | RULES-REVIEWERS, ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
+| R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only. A release without the numbers is marked so, and an installation with it takes at most 20 repositories | REVIEW-REPLAY |
 
 ## Open questions
 
