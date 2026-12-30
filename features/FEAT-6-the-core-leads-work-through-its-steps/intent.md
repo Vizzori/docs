@@ -93,33 +93,37 @@ the plan.
 
 ## Decisions
 
-All made on 2026-12-30. The family's decision is
-[0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md).
+The family's decision is
+[0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md). C1 to C9 and C18
+were made on 2026-12-30. C19 to C32: Decided on 2026-12-30. The wording is not accepted yet. Every
+number is a default that a person can change.
 
 | ID | Decision | Applied in |
 |---|---|---|
 | C1 | Step 5 of the [review plan](../../research/review-plan.md) is built as the first piece of the core | Scope |
 | C2 | An agent answers and names what it was missing. The core reacts, by rules a person configures | CORE-RULES, ARCH-CORE-ANSWER |
 | C3 | An unsure verifier leads to one more verifier. When that one is unsure too, the finding stays in the record. This is the default | CORE-SECOND-OPINION |
-| C4 | When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within the money of the task | CORE-STRONGER-AGENT |
+| C4 | When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what the pull request may still spend that day | CORE-STRONGER-AGENT |
 | C5 | A big change is split into parts of related files, with one light agent for each and one more look at the joints. The sizes can be set | CORE-BIG-CHANGE |
 | C6 | The work of every agent is shown in a graph | CORE-GRAPH |
-| C7 | Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses | ARCH-CORE-DATABASE |
+| C7 | Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of flows | ARCH-CORE-DATABASE |
 | C8 | Findings of a reviewer in shadow are verified by default, and a setting turns this off | CORE-REVIEWER-SET |
 | C9 | Findings that are not in the pull request are kept with the reason, so that the page can show them | CORE-GRAPH |
 | C18 | When the verifiers are unsure and the person who was asked says "a defect", the finding is shown with the name of that person | CORE-PERSON |
-| C19 | A failure that can pass is tried again inside the same task: three tries in all, the second ten minutes after the first failed, the third one hour after the second failed. The pauses are a setting. A failure that cannot pass ends the task at once | CORE-TASK |
+| C19 | A failure that can pass is tried again inside the same task: three tries in all, the second ten minutes after the first failed, the third one hour after the second failed. The pauses are a setting. No try begins during a pause, and tasks that failed together begin theirs spread over ten minutes. A failed run counts with what sluice says it cost. What cannot pass ends the task at once | CORE-TASK, ARCH-CORE-MONEY |
 | C20 | A person can ask for a commit again after its task ended. That is a new task, and its message names who asked. After a longer outage whoever runs the service asks with one command for every commit whose task failed for a reason that can pass in a span of time | CORE-TASK |
 | C21 | A release carries at least the flow before its own while tasks of it are under way. A task whose flow is not carried ends with "vizzori was updated", and the commit gets a new task. At an orderly end the runs under way have ten minutes | ARCH-CORE-VERSIONS, ARCH-CORE-RESTART |
-| C22 | A run of a reviewer costs at most 2 dollars, one of a verifier 0.50, one on a part of a split change 1. The money of a task is counted from the reviewers that are on, plus half of that for verifying: 6 dollars with two reviewers. A person can type a sum instead. A split change has 10 dollars | CORE-BUDGET |
-| C23 | One more limit holds over all tasks of a pull request for a day: three times the money of a task. A commit waits for a quiet time of three minutes before its review starts | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
+| C22 | A run of a reviewer costs at most 2 dollars, one of a verifier 0.50, one on a part of a split change 1. The money of a task is counted from the reviewers that are on, with a third of the whole for verifying: 6 dollars with two reviewers. A person can type a sum instead. A split change has at least 10 dollars and, when its parts need more, up to 30. A plan has 2. The more expensive run costs at most 5, outside the money of the task | CORE-BUDGET, CORE-STRONGER-AGENT |
+| C23 | One more limit holds over all tasks of a pull request for a day: three times the money of a task. A day begins at midnight in the time zone of the installation. A task that did not begin waits for the next day, and one that was stopped in the middle ends. A commit waits for a quiet time of three minutes before its review starts | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
 | C24 | Everything that waits has an end: four hours for a question about findings, seven days for every other one. Silence approves nothing. A newer commit, and closing or merging the pull request, end the task and its questions. The core holds the limit on the time of a task | CORE-PERSON, CORE-RED-CHECK, CORE-TASK, ARCH-CORE-MONEY |
 | C25 | An entry of the settings has a name of its own and names the definition it uses, so one definition can work twice, for example on two models | CORE-REVIEWER-SET |
-| C26 | After three losses in a row a run is not started a fourth time | ARCH-CORE-RESTART |
-| C27 | An entry of the journal carries the version of its form. What a release does not know sets one task aside and stops no other | ARCH-CORE-DATABASE |
+| C26 | After three losses in a row no rule starts a run a fourth time. The count begins anew with each try of the task | ARCH-CORE-RESTART |
+| C27 | An entry of the journal carries the version of its form. What a release does not know sets one task aside and stops no other. Such a task is counted, its message says that the review did not happen, and a newer commit gets a new one | ARCH-CORE-DATABASE, ARCH-CORE-WATCHED, CORE-TASK |
 | C28 | Every write checks the number of the shift. A core that was replaced stops leading and stops no run. The service does not start behind a pooler that cannot hold a lock for a session | ARCH-CORE-DATABASE |
 | C29 | The journal has fields of their own for the repository, for what started the task and for the team. Names of people are in a table of their own that can be emptied | ARCH-CORE-JOURNAL |
 | C30 | Until the first release the tables and the form of an entry may change without a way for old data | ARCH-CORE-DATABASE |
+| C31 | A task may work for 60 minutes. Waiting for a person, a pause, a free place, the next day or the next try does not count | CORE-REVIEWER-SET, ARCH-CORE-MONEY |
+| C32 | Closed paths hold for everything the core hands to an agent: the parts, the joints, what was missing and the reports | ARCH-CORE-PREPARE, CORE-BIG-CHANGE, CORE-MISSING |
 
 ## What this changes in FEAT-1
 
@@ -131,7 +135,6 @@ these places say two different things, and this feature is the newer one.
 | ARCH-ROUND: the queue lives in memory | The journal in Postgres keeps it (ARCH-CORE-JOURNAL, ARCH-CORE-RESTART) |
 | REVIEW-LIMITS, ARCH-RUN-LIMITS: verifying shares the limits of the review it belongs to | Verifying a finding is a run of its own, with a limit of its own. A part of the money of the task is kept for it (CORE-BUDGET) |
 | ARCH-PIPELINE-ORDER: the runner takes a finding through its path | The path is the same. The core leads it |
-| RULES-REVIEWERS: a definition has a place for `ladder` | The ladder is a rule of the core, and the place goes (CORE-RULES) |
 | REVIEW-MISSING, written on the branch of the reviewer: the message says what a reviewer was missing | The message says what was still missing at the end. What the core got for the reviewer is only in the graph (CORE-MISSING) |
 | REVIEW-VERIFIED: only what a verifier confirmed is shown | A person who was asked about an unsure finding can confirm it, too (CORE-PERSON) |
 | REVIEW-ROUND: every open pull request is reviewed by itself | That is the default. A team can choose to be asked by hand only (CORE-REVIEWER-SET) |
@@ -169,7 +172,7 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | Added to | What |
 |---|---|
 | CORE-SECOND-OPINION | A finding about security or data loss keeps its line when the limit left it out, when a program dropped it, and when the review ended early |
-| CORE-BUDGET | A reviewer that can never start is named with both sums, and the others still work. The limits of a release fit |
+| CORE-BUDGET | A reviewer that can never start is named with both sums, and the others still work |
 | CORE-STOP | A stop holds over a restart. It has three reaches and a way to let the work run out, and "stop everything" also stops writing to code hosts |
 | CORE-PERSON | Until people sign in, an answer records the account of the server, and the message says that the name was not proved |
 | ARCH-CORE-JOURNAL | The repository and what started a task are fields of their own. A person is named by an identifier that says nothing about them. Times are read back, and time while the service did not run does not count as working time |
@@ -179,10 +182,10 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | ARCH-CORE-VERSIONS | The flow and its version are compared before a task is led further |
 | ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
 
-The review also left six questions, RV1 to RV6. The owner asked the review to decide them. The
-decisions are C19 to C30 in the table "Decisions" above. The owner has not read the wording yet,
-neither of the decisions nor of what the table here lists. Every number is a default that a person
-can change, and stays provisional until the first measurement on a real model.
+The review also left six questions, RV1 to RV6. The
+decisions are C19 to C32 in the table "Decisions" above. Decided on 2026-12-30. The wording is not
+accepted yet. Every number is a default that a person can change. All of them stay provisional until
+the first measurement on a real model.
 
 | Question | Decided in |
 |---|---|
@@ -194,4 +197,5 @@ can change, and stays provisional until the first measurement on a real model.
 | RV6, one definition twice | C25 |
 
 Which repositories are reviewed, which models are allowed, who pays, and how many runs work at once
-are decided in FEAT-9, "A company turns the review on for its teams".
+are decided in [FEAT-9](../FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md), "A company
+turns the review on for its teams".

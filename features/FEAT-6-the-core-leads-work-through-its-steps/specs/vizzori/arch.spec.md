@@ -33,7 +33,7 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door -> svc_vizzori.deci
 - **Given** made-up rules, and agents whose every answer names everything as missing
 - **When** the engine leads a task with them
 - **Then** the task ends
-- **And** no more money was set aside than the task has, and one stronger agent was started at most
+- **And** one stronger agent was started at most, and beside its limit no more money was set aside than the task has
 
 ### Requirement: An entry comes before its action
 Requirement-ID: ARCH-CORE-JOURNAL
@@ -110,6 +110,7 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **When** the service starts
 - **Then** the other two go on
 - **And** `vizzori tasks` shows the third as set aside, with the reason
+- **And** the numbers of the service count one task that is set aside
 
 #### Scenario: A field of a later release
 - **Given** a task with an entry that has a field this release does not know
@@ -134,9 +135,9 @@ Requirement-ID: ARCH-CORE-RESTART
 - A light agent whose process ended with the service SHALL count as interrupted: its pass is closed, its cost is counted, and the work starts under the next number.
 - A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
 - A question to a person SHALL stay open, and SHALL NOT be asked a second time.
-- When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time, ten minutes by default. Only then SHALL it end them.
+- When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time, ten minutes by default. Only then SHALL it end them. The page on how to start the service SHALL name the time that whatever runs it has to allow for this, because many end a process after 30 or 90 seconds.
 - A run that restarts of the service interrupted a configured number of times in a row, three by default, SHALL count as failed and SHALL NOT start again by itself. The message SHALL say why.
-- A run that was lost three times in a row SHALL NOT be started a fourth time, neither by a rule nor by a further try of the task.
+- A rule SHALL NOT start a run a fourth time after it was lost three times in a row. The count of losses SHALL begin anew with each try of the task.
 
 Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 
@@ -154,8 +155,8 @@ Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 #### Scenario: A run that is lost again and again
 - **Given** rules that start a lost run again, and a run that was lost three times in a row
 - **When** the core reacts to the third loss
-- **Then** the run is not started a fourth time
-- **And** the message says that it did not happen, and why
+- **Then** no rule starts the run a fourth time, and the try ends
+- **And** the next try of the task may start it again
 
 ### Requirement: An agent answers, and what it says is kept apart from what was measured
 Requirement-ID: ARCH-CORE-ANSWER
@@ -178,11 +179,12 @@ Covers: svc_vizzori.decider.door -> svc_vizzori.think
 ### Requirement: Money is set aside before a run
 Requirement-ID: ARCH-CORE-MONEY
 
-- Before a run the core SHALL set its whole limit aside from the money of the task and from the limit of the pull request for the day, and SHALL open the pass with exactly this limit.
-- After a run the core SHALL count what sluice says it cost. When sluice cannot say, the whole limit SHALL count as spent.
+- Before a run the core SHALL set its whole limit aside from the money of the task and from the limit for a day that holds over one piece of work of its trigger, and SHALL open the pass with exactly this limit. For a review one piece of work is one pull request.
+- After a run the core SHALL count what sluice says it cost. When sluice answers and cannot say, the whole limit SHALL count as spent.
+- A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
-- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, and the pause before a further try SHALL NOT count.
+- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, for a pause, for a free place or for the next day, and the pause before a further try SHALL NOT count.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 
@@ -190,6 +192,17 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **Given** a change in four parts, and money that is enough for three limits
 - **When** the review starts
 - **Then** three runs start, and the fourth starts after one of them has cost less than its limit
+
+#### Scenario: sluice goes away in the middle
+- **Given** a task with 6 dollars and two runs under way with a limit of 2 dollars each, and a sluice that stops answering
+- **When** sluice answers again and says that each of them cost 0.40 dollars
+- **Then** 0.80 dollars count as spent, and the second try begins when its time has come
+- **And** both runs are started again
+
+#### Scenario: No free place for an hour
+- **Given** a task with a limit of sixty minutes that worked for ten, and then waited an hour for a free place
+- **When** a place is free
+- **Then** the task has fifty minutes left
 
 #### Scenario: A task that takes too long
 - **Given** a task with a limit of sixty minutes that worked for fifty, and a service that then did not run for an hour
@@ -236,6 +249,7 @@ Requirement-ID: ARCH-CORE-PREPARE
 - When an earlier commit is not in the fetched code, the core SHALL have Collect ask the code host for it. No other part SHALL ask.
 - These programs SHALL read only the fetched code of the repository under review, at one commit or one before it. A path that leads out of it SHALL be refused, a symbolic link among them.
 - They SHALL run nothing from the repository.
+- They SHALL obey the list of closed paths that the Decider hands them. A closed file SHALL be put into no part, SHALL NOT be named in the list of the joints, and SHALL NOT be got for an agent that was missing it.
 
 Covers: svc_vizzori.prepare, svc_vizzori.code, svc_vizzori.prepare -> svc_vizzori.code, svc_vizzori.decider.door -> svc_vizzori.prepare
 
@@ -243,7 +257,12 @@ Covers: svc_vizzori.prepare, svc_vizzori.code, svc_vizzori.prepare -> svc_vizzor
 - **Given** prepared changes: one huge file, only removed lines, renamed files, two hundred small files
 - **When** each is split twice
 - **Then** both times the parts are the same
-- **And** every changed file is in exactly one part, or named as one that fits into none
+- **And** every changed file is in exactly one part, or named as closed, or named as one that fits into none
+
+#### Scenario: A closed file among the joints
+- **Given** a change in which an open file uses a name that a closed file changes
+- **When** the change is split and its joints are listed
+- **Then** neither the parts nor the list of the joints hold the closed file or its name
 
 ### Requirement: A task keeps its plan, and a run gets the rights of today
 Requirement-ID: ARCH-CORE-VERSIONS
@@ -253,7 +272,7 @@ Requirement-ID: ARCH-CORE-VERSIONS
 - The journal SHALL name the version of everything a run was started with.
 - The journal SHALL name the flow of a task and its version. Before the core leads a task further, it SHALL compare them with the flows its release carries, and SHALL NOT lead the task by other steps or rules than it began with.
 - A release MAY carry several versions of a flow. It SHALL carry at least the one before its own for as long as tasks of that one are under way.
-- A task whose version the release does not carry SHALL end with the cause "vizzori was updated", and its message SHALL say so. The commit SHALL get a new task under the new flow. What the finished runs of the old one cost SHALL stay counted against the limit of the pull request for the day.
+- A task whose version the release does not carry SHALL end with the cause "vizzori was updated", and its message SHALL say so. What the task was about SHALL get a new task under the new flow. What the finished runs of the old one cost SHALL stay counted against the limit for the day.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.journal
 
@@ -279,7 +298,7 @@ Requirement-ID: ARCH-CORE-WATCHED
 Whoever runs the service for a whole company learns that reviews stopped before the teams do.
 
 - The service SHALL answer two questions of whatever runs it: whether it lives, and whether it can work. The first answer SHALL NOT depend on the database, sluice or a code host. The second SHALL name what is missing among them.
-- It SHALL give out numbers a monitoring system can read: tasks that wait, are under way, ended and failed, the age of the oldest one that waits, runs by how they ended, money set aside and spent, pauses with the side that asked for them, and the time since the service last looked for work.
+- It SHALL give out numbers a monitoring system can read: tasks that wait, are under way, ended, failed and are set aside, the age of the oldest one that waits, runs by how they ended, money set aside and spent, pauses with the side that asked for them, and the time since the service last looked for work.
 - It SHALL write one line for each thing that happens, with fixed fields, the task and the run among them. A line SHALL NOT hold text of an agent, code under review, the name of a file or of a person, or a key.
 - A core that waits because another one works SHALL say so, in its answer and in its numbers.
 - The runbook SHALL say what each number means, when to worry, and what to do then.
