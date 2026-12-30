@@ -755,6 +755,14 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - The command `vizzori review` uses the same flow with a journal in memory and no database, so several reviewers are led in one place and not in two (ARCH-SAME-REVIEW).
 - It needs the verifier as a run of its own, from the reviewer's side. If that comes later, `look` verifies inside for so long, and the step `verify` is added to the flow afterwards.
 - Added on 2026-12-30: the tries, the quiet time and the command after an outage (CORE-TASK), the versions of a flow (ARCH-CORE-VERSIONS), the list of repositories with the note of what was open (COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON), the allowed models and the closed paths (COMPANY-MODELS, COMPANY-CLOSED-PATHS). These are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md) and [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md).
+- Whoever connects the review to the core has to do this, too:
+  - apply the new tables, files 0003 to 0005, before the core starts. It does not start with older ones;
+  - lead the tasks in `open().unpriced` as well as those in `open().tasks`. They are over, and only ask what their runs cost. Otherwise nobody asks after a restart;
+  - write the identity of a finding as `f-` and 32 digits, and a repository as its number or its UUID. The journal refuses any other form;
+  - keep a result below 500,000 characters. A longer one counts as one that cannot be read;
+  - answer the call `cost`: a price, zero when no pass was opened, and an error while nobody knows it yet;
+  - say in the message that the money of the day is used up when `begin` makes no task, and ask again later;
+  - end the process of a core that was replaced, and call `leave()` when leading a task ends with an error.
 
 **Check.** Killed in the middle and started again, it goes on with the reviewers that had not finished, and no pull request stays without a result. Two rounds that find the same commit start one review. A failed reviewer has its line in the message.
 
