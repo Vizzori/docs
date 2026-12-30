@@ -26,8 +26,8 @@ A key that can read a repository is no decision to work for it.
 
 - The service SHALL start work only for a repository that is on the list in the settings of the installation, also when a person asks for the work. The list SHALL be empty until a person fills it.
 - An entry SHALL name one repository, or a pattern for a whole group or organisation. A pattern SHALL also cover a repository that is made later.
-- An entry for one repository SHALL count before a pattern, and SHALL be able to turn that repository off.
-- `vizzori repositories` SHALL list every repository that is on, since when, and by which entry. It SHALL also name those that the key of the service can read and that are not on.
+- An entry for one repository SHALL count before a pattern, and SHALL be able to turn that repository off. It SHALL hold the repository by the identifier the code host gives it, so that a new name changes nothing.
+- `vizzori repositories` SHALL list every repository that is on, since when, and by which entry. It SHALL also name those that the key of the service can read and that are not on. For each repository that is on it SHALL say whether what was open there is noted, and since when it could not be.
 - When a repository leaves the list, vizzori SHALL start nothing new for it and SHALL stop its tasks under way.
 - The service SHALL write nothing into a repository that is not on the list. Only the message of a task that was stopped because its repository left the list SHALL still say so.
 
@@ -41,6 +41,11 @@ A key that can read a repository is no decision to work for it.
 - **Given** a list with the pattern `payments/*`, and an entry that turns `payments/archive` off
 - **When** a new repository `payments/refunds` is made, and pull requests are opened there and in `payments/archive`
 - **Then** the one in `payments/refunds` gets a task, and the one in `payments/archive` gets none
+
+#### Scenario: A repository that is off gets a new name
+- **Given** a list with the pattern `payments/*`, and an entry that turns `payments/archive` off
+- **When** `payments/archive` is renamed to `payments/old`, and a pull request is opened there
+- **Then** no task starts
 
 #### Scenario: A repository leaves the list
 - **Given** a repository on the list with one task under way
@@ -72,7 +77,7 @@ A repository can have hundreds of open pull requests. Turning vizzori on does no
 ### Requirement: Drafts and pull requests of bots do not start work by themselves
 Requirement-ID: COMPANY-NOT-BY-ITSELF
 
-- vizzori SHALL NOT start work by itself for a draft or for a pull request whose author is a bot. Each of the two SHALL have a setting that turns it on, for the installation and for a repository.
+- vizzori SHALL NOT start work by itself for a draft or for a pull request whose author is a bot. Each of the two SHALL have a setting that turns it on, for the installation and for a repository. A repository SHALL be able to turn it on only where the installation allows that.
 - An author SHALL count as a bot when the code host says so, or when the settings name the account.
 - A draft that is marked as ready SHALL be treated like a pull request that is opened at that moment.
 - When a person asks for the work, it SHALL start for these pull requests, too.
@@ -118,7 +123,8 @@ Some files never go to a model. Which ones is decided once for all, and a team c
 
 - The settings of the installation SHALL hold the list of closed paths, which are never sent to a model. Only whoever runs the service SHALL be able to change it, and it SHALL hold for every repository.
 - A repository SHALL be able to add closed paths in its own settings. They SHALL hold for this repository only.
-- A repository SHALL NOT be able to take away a path that the installation closed. Settings that try to SHALL be refused, with the line that is wrong.
+- A repository SHALL NOT be able to take away a path that the installation closed. Settings with an entry that opens such a path SHALL be refused, with the line that is wrong.
+- Settings that are refused or cannot be read SHALL NOT make the list of closed paths shorter (RULES-REVIEWERS).
 - Every run SHALL get both lists as one. A path that is on either of them is closed.
 
 #### Scenario: A repository tries to open a closed path
@@ -151,12 +157,14 @@ Requirement-ID: COMPANY-MONTH
 
 - The installation SHALL have a limit for a calendar month. Without one, vizzori SHALL start no task and SHALL say that the limit is missing.
 - A team SHALL have a limit for a month of its own. A team without one SHALL be held by the limit of the installation only, and `vizzori spend` SHALL say so.
-- A new task SHALL start only when its whole money fits into what is left of both limits, after what was spent and what tasks under way can still cost. When it would fit after they have ended, it SHALL wait for them.
+- A new task SHALL start only when its whole money fits into what is left of both limits, after what was spent and what tasks under way can still cost. When it would fit after they have ended, it SHALL wait for them. A task that has waited for money longer than an hour SHALL say so where its result would be.
 - When it does not fit even then, the limit is used up. No new task of that team SHALL start, by itself or by hand. When it is the limit of the installation, this holds for every team.
 - A task under way SHALL go on to its end within its own money, and the tasks of other teams SHALL NOT be held up by the limit of one.
 - A task that does not start SHALL say so where its result would have been, for a pull request in its message: whose limit is used up, and that a person who administers can raise it.
 - Only a person who may administer the team or the installation SHALL be able to raise a limit. No agent, no rule and no setting of a repository can.
-- After a limit was raised or a new month has begun, what did not start SHALL start without anyone asking, for the newest commit of each pull request that is still open.
+- After a limit was raised or a new month has begun, what did not start SHALL start without anyone asking, but only for the newest commit of a pull request that is still open and got a push in the last seven days. The others SHALL wait for a push or a person.
+- The limit of the installation SHALL NOT be higher than the limit sluice holds for the provider key of the work for the month. `vizzori settings import` SHALL refuse a higher one and name both sums. When sluice does not say its limit, the command SHALL say that the two were not compared.
+- When sluice refuses a run because its month is used up, vizzori SHALL treat that as the limit of the installation.
 - Until teams have limits, the limit of the installation SHALL do this work alone.
 
 #### Scenario: One team has used up its month
@@ -166,9 +174,20 @@ Requirement-ID: COMPANY-MONTH
 - **And** the one of team A gets a message that the limit of team A for this month is used up
 
 #### Scenario: The limit is raised
-- **Given** three open pull requests of team A that got no task because its limit was used up, one of them with two pushes since
+- **Given** four open pull requests of team A that got no task because its limit was used up. Three had a push in the last seven days, and the last push of the fourth was ten days ago
 - **When** a person who administers team A raises the limit far enough
 - **Then** three tasks start, each for the newest commit of its pull request
+- **And** the fourth waits for a push or a person
+
+#### Scenario: A long wait for money
+- **Given** a pull request whose task would fit into the month only after another task has ended
+- **When** the other one is still under way an hour later
+- **Then** the message of the pull request says that its task waits for money
+
+#### Scenario: More than sluice allows
+- **Given** a provider key for which sluice holds a limit of 3,000 dollars for the month
+- **When** a person takes over settings with a limit of 5,000 dollars for the installation
+- **Then** the command refuses them and names both sums
 
 #### Scenario: A new service without a limit
 - **Given** an installation with repositories and models, and no limit for a month
@@ -184,11 +203,13 @@ Requirement-ID: COMPANY-WARNED
 - What it tells SHALL name the limit, what was spent, and what happens when the limit is used up.
 - Each of the two SHALL be told once for a limit in a month, and once more only after the limit was changed and is reached again.
 - When a team names nobody, whoever runs the service SHALL be told in their place.
+- Until vizzori can send a message to a person, it SHALL tell by writing one line of a fixed form and raising a number a monitoring system can read, and SHALL show the warning in `vizzori spend` and in its answer to whether it can work.
 
 #### Scenario: Four fifths of the month's money
-- **Given** a team with a limit of 1,000 dollars, of which 798 are spent
+- **Given** a vizzori that cannot send messages to people, and a team with a limit of 1,000 dollars, of which 798 are spent
 - **When** a task that costs 5 dollars ends, and then another one
-- **Then** the people who administer the team are told once, with both sums
+- **Then** one line with both sums is written, and not a second one
+- **And** `vizzori spend` shows the warning
 - **And** new tasks of the team still start
 
 ### Requirement: A weaker setting is recorded with the person who made it
@@ -196,9 +217,10 @@ Requirement-ID: COMPANY-WEAKER
 
 Whoever is judged by an agent can also want it to look away. That is allowed, and it is seen.
 
-- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer.
+- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer, a closed path is taken away.
 - For each of them the record SHALL hold who made it, when, the value before and the value after.
 - Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
+- A weaker setting that reached the main branch without a pull request SHALL be recorded as such.
 - Where the settings are a file on the server, the record SHALL name the account of the server that took them over.
 - `vizzori settings history` SHALL list these changes for a repository, a team and the installation.
 
@@ -207,6 +229,11 @@ Whoever is judged by an agent can also want it to look away. That is allowed, an
 - **When** the pull request is reviewed, and then merged
 - **Then** both reviewers worked on it, and its message carries the mark "changed the check"
 - **And** `vizzori settings history` shows who merged it, and that the reviewer was on before and is off now
+
+#### Scenario: A push straight to the main branch
+- **Given** a repository with a reviewer that is on
+- **When** somebody turns it off with a push to the main branch, without a pull request
+- **Then** `vizzori settings history` lists the change, and says that no pull request brought it
 
 #### Scenario: A stricter setting
 - **Given** a repository with one reviewer
@@ -242,18 +269,18 @@ Requirement-ID: COMPANY-AT-ONCE
 
 One busy repository does not take the places of all others.
 
-- By default at most 40 runs SHALL go on at once in the installation, at most 8 in one repository and at most 4 in one pull request. Each number SHALL be a setting of the installation.
-- Every run of a pull request SHALL count among its 4, also the runs on the parts of a change that was split.
+- By default at most 60 runs SHALL go on at once in the installation, at most 12 in one repository and at most 4 for one piece of work of a trigger. For a review that is one pull request. Each number SHALL be a setting of the installation.
+- Every run for a piece of work SHALL count among its 4, also the runs on the parts of a change that was split.
 - A repository SHALL be able to lower its own numbers and SHALL NOT be able to raise them.
-- A run that finds no free place SHALL wait and SHALL NOT be lost. A free place SHALL go to the run that has waited longest among those whose repository and pull request have a place, too.
+- A run that finds no free place SHALL wait and SHALL NOT be lost. A free place SHALL go to the run that has waited longest among those whose repository and piece of work have a place, too.
 - What waits for a person or for a pause SHALL take no place.
 - `vizzori tasks` SHALL say for each run that waits which of the numbers holds it up.
-- When a model provider asks for a pause, it SHALL hold for the key that got it. Runs on another key SHALL go on.
+- When a model provider asks for a pause, it SHALL hold for the key that got it. Runs on another key SHALL go on. While the review has one provider key, a pause SHALL hold for every run of it, and `vizzori tasks` SHALL say so.
 
-#### Scenario: One repository with ten pushes
-- **Given** default settings, a repository with ten pull requests that get a push at once, and another repository with one
+#### Scenario: One repository with twenty pushes
+- **Given** default settings, a repository with twenty pull requests that get a push at once, and another repository with one
 - **When** vizzori looks for work
-- **Then** no more than 8 runs go on in the first repository
+- **Then** no more than 12 runs go on in the first repository
 - **And** the run of the second one does not wait for those of the first
 
 #### Scenario: A change in eight parts

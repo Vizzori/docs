@@ -39,7 +39,7 @@ will happen on the first day and what a month can cost at most.
   request says when they are;
 - the record of every weaker setting, and a second person where the settings live in the database;
 - numbers for runs at once, and a pause that holds for one key;
-- the load the service is built for, and how that is tried.
+- the load the service is built for, and the trial that shows it.
 
 **Not in this feature:**
 
@@ -66,8 +66,7 @@ Three words are used in one meaning only: [installation](glossary/installation.m
 [team](glossary/team.md) and [weaker setting](glossary/weaker-setting.md). Task, run and flow mean
 what they mean in FEAT-6.
 
-**Every number here is a default that a person can change. All of them are provisional until the first
-measurement on a real model.**
+**The numbers are provisional until the first measurement on a real model.**
 
 ## Which stage needs what
 
@@ -76,7 +75,7 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 
 | Stage | Product requirements | Architecture requirements |
 |---|---|---|
-| 1a, step 3 of the core: review by itself | COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, COMPANY-MODELS, COMPANY-CLOSED-PATHS | ARCH-COMPANY-SETTINGS, ARCH-COMPANY-GATE, ARCH-COMPANY-SEEN |
+| 1a, step 3 of the core: review by itself | COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, COMPANY-MODELS, COMPANY-CLOSED-PATHS | ARCH-COMPANY-SETTINGS, ARCH-COMPANY-GATE, ARCH-COMPANY-SEEN, ARCH-COMPANY-ROUND |
 | 1a, step 4 of the core: many at once | COMPANY-AT-ONCE. COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED with "no team" and the one limit of the installation. COMPANY-WEAKER for files | ARCH-COMPANY-MONEY, ARCH-COMPANY-PAUSE, ARCH-COMPANY-WEAKER |
 | 1c, GitLab | The same, with groups of GitLab as patterns | |
 | Before the first company | | ARCH-COMPANY-LOAD |
@@ -89,16 +88,16 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 | Nothing is reviewed that nobody chose | COMPANY-REPOSITORIES, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
 | Turning it on costs nothing for what was open before | COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, ARCH-COMPANY-SEEN | spec.md, arch.spec.md |
 | Code goes only to models the company has allowed | COMPANY-MODELS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
-| What the company closed stays closed in every repository | COMPANY-CLOSED-PATHS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
+| What the company closed stays closed in all work of the service | COMPANY-CLOSED-PATHS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
 | A month costs no more than was agreed, and it is known who spent it | COMPANY-TEAM, COMPANY-MONTH, ARCH-COMPANY-MONEY | spec.md, arch.spec.md |
 | Nobody is surprised when the money ends | COMPANY-WARNED, COMPANY-MONTH | spec.md |
 | Nobody can make their own review weaker unseen | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-WEAKER | spec.md, arch.spec.md |
-| One team does not slow down the others | COMPANY-AT-ONCE, COMPANY-MONTH, ARCH-COMPANY-PAUSE | spec.md, arch.spec.md |
+| One team does not slow down the others | COMPANY-AT-ONCE, COMPANY-MONTH, ARCH-COMPANY-PAUSE, ARCH-COMPANY-ROUND | spec.md, arch.spec.md |
 | It is known before the first day whether the service can carry a company | ARCH-COMPANY-LOAD | arch.spec.md |
 
 ## Decisions
 
-All made on 2026-12-30.
+Decided on 2026-12-30. The wording is not accepted yet. Every number is a default that a person can change.
 
 | ID | Decision | Applied in |
 |---|---|---|
@@ -109,9 +108,13 @@ All made on 2026-12-30.
 | CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
 | CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
 | CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from stage 2 | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
-| CO8 | At most 40 runs at once in the installation, 8 in a repository and 4 in a pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
-| CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 40 runs at once and 200 repositories. It is tried on the fake model before the first company, and the numbers of the try are kept with the release. Until then 40 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, so about 32 at once would just keep up, without a busy hour | ARCH-COMPANY-LOAD |
+| CO8 | At most 60 runs at once in the installation, 12 in a repository and 4 for one piece of work, which for a review is one pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
+| CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 60 runs at once and 200 repositories. It passes a trial on the fake model before the first company, and the numbers of the trial are kept with the release. No commit waits longer than 30 minutes for its first run. Until then 60 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, and one with a split change 60. With a quarter of split changes that is about 42 at once on average, and the rest is for the busy hours | ARCH-COMPANY-LOAD |
 | CO24 | Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and can take none away | COMPANY-CLOSED-PATHS |
+| CO25 | A task that waits for money longer than an hour says so. After a raise or a new month only pull requests with a push in the last seven days start by themselves | COMPANY-MONTH |
+| CO26 | The limit of the installation for a month is not higher than the one sluice holds for the provider key | COMPANY-MONTH |
+| CO27 | Taking a closed path away is a weaker setting | COMPANY-WEAKER |
+| CO28 | Looking for work takes fewer than half of the requests a code host allows | ARCH-COMPANY-ROUND |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -130,10 +133,10 @@ they are, this feature is the newer one where they differ.
 
 | There | Here |
 |---|---|
-| FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. The limit for an hour stays |
+| FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. The numbers for runs at once take the place of the limit for an hour (COMPANY-AT-ONCE) |
 | FEAT-1, MODEL-CHOICE: a repository can change the model of a reviewer | Only to an allowed one (COMPANY-MODELS) |
 | FEAT-1: what a reviewer and its tools do with a closed path | Leaned on. Here is who sets the list (COMPANY-CLOSED-PATHS) |
-| FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause of the gateway is over, no run starts for any pull request | Only runs on the same key wait (ARCH-COMPANY-PAUSE). A pause of a code host stays as it is there |
+| FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause of the gateway is over, no run starts for any pull request | Only runs on the same key wait (ARCH-COMPANY-PAUSE). While the review has one key, that is still every review. A pause of a code host stays as it is there |
 | FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is. The record of who merged it is new (COMPANY-WEAKER) |
 | FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |
 | FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: money is set aside for a run, within the money of the task | The same, and before it the money of the task within the month (ARCH-COMPANY-MONEY) |
@@ -143,6 +146,7 @@ they are, this feature is the newer one where they differ.
 | FEAT-6, ARCH-CORE-JOURNAL: the first entry of a task names the repository | It names the team, too. While teams do not exist the field is empty, and that is read as "no team" |
 | FEAT-6, ARCH-CORE-WATCHED: whether the service can work, and its numbers | The list, the models and the limit are among what can be missing. The money of a month is among the numbers |
 | ADR 29 and the roadmap: the share of a team in the money comes with stage 5 | A team has a limit for a month from stage 2 (COMPANY-MONTH). The share of machines stays at stage 5 |
+| ADR 30: the company level of the settings store comes with stage 2 | Its values for repositories, models, closed paths, money and runs at once are built at stage 1a as the settings of the installation, in the tables the store takes over |
 
 FEAT-1 is archived first, then FEAT-6, then this feature.
 
@@ -152,10 +156,11 @@ Work can begin without the answers. The last column is what is built until someb
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
-| CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads, for whoever runs the service, who passes it on. Messages to people come with the reminders of stage 2 |
+| CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads. The warning also stands in `vizzori spend` and in the answer to whether the service can work. Messages to people come with the reminders of stage 2 |
 | CO18 | How does a second person prove who they are before people can sign in? The database of settings comes with stage 2, and signing in with stage 4 | COMPANY-SECOND-PERSON | vizzori owner | By their own account of the server. Two people who share one account count as one |
 | CO19 | What happens in a team where only one person may administer? | COMPANY-SECOND-PERSON | vizzori owner | A weaker setting waits until a second person is named. Whoever runs the service may be the second one. Stopping work needs nobody |
-| CO20 | Which other changes are weaker: another model, `start` by hand only, a rule that lets doubtful findings go, a shorter list of closed paths? | COMPANY-WEAKER, ARCH-COMPANY-WEAKER | vizzori owner | None of these. The store keeps them as versions like every change, and they need no second person |
-| CO21 | Does the command on a laptop obey the list of repositories, the models and the month? It needs no server, so it cannot ask | COMPANY-REPOSITORIES, COMPANY-MODELS | vizzori owner, with whoever builds sluice | No. It reaches a model only through sluice, and what sluice allows for the person is what holds there |
-| CO22 | Does sluice say which provider key serves a pass? | ARCH-COMPANY-PAUSE | Whoever builds sluice | Not yet. Until then a pause holds for every run, as in FEAT-1 |
+| CO20 | Which other changes are weaker: another model, `start` by hand only, a rule that lets doubtful findings go? | COMPANY-WEAKER, ARCH-COMPANY-WEAKER | vizzori owner | None of these. The store keeps them as versions like every change, and they need no second person |
+| CO21 | Does the command on a laptop obey the list of repositories, the models, the month and the closed paths of the installation? It needs no server, so it cannot ask | COMPANY-REPOSITORIES, COMPANY-MODELS, COMPANY-CLOSED-PATHS | vizzori owner, with whoever builds sluice | No. It obeys the closed paths in the file of the repository, and prints that the list of the installation was not applied. It reaches a model only through sluice, and what sluice allows for the person is what holds there |
+| CO22 | How many provider keys does the review get? With one, a pause holds for every review | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE | Whoever runs the service | One, apart from the key of other agents, as in ADR 29 |
 | CO23 | How high is the limit for a month? | COMPANY-MONTH | Whoever runs the service | There is no number in a release. Without one nothing starts |
+| CO29 | Does sluice say how high its limit for a month is, and whether it was the month or the run that was used up when it refuses? | COMPANY-MONTH | Whoever builds sluice | Not known. While it does not say the first, the two limits are not compared, and the command says so. While it does not say the second, a refusal ends the run as money used up |
