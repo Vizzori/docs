@@ -240,7 +240,7 @@ Whoever is judged by an agent can also want it to look away. That is allowed, an
 - For each of them the record SHALL hold who made it, when, the value before and the value after.
 - Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
 - A weaker setting that reached the main branch without a pull request SHALL be recorded as such.
-- What is changed by a command on the server, the settings of the installation among them, SHALL take effect at once and SHALL need no second person. The record SHALL mark it as made on the server and SHALL name the account of the server that did it.
+- What is changed by a command on the server, the settings of the installation among them, SHALL take effect at once and SHALL need no second person. The record SHALL mark it as made on the server and SHALL name the account of the server that did it. What counts as made on the server is said by ARCH-SETTINGS-ONE-GUARD of FEAT-8.
 - `vizzori settings history` SHALL list these changes for a repository, a team and the installation.
 
 #### Scenario: A reviewer is turned off by a pull request

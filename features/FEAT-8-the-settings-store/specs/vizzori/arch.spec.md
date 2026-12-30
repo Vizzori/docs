@@ -37,6 +37,7 @@ Requirement-ID: ARCH-SETTINGS-ONE-GUARD
 
 - The closed part SHALL check the right, the locks, the ceilings and the version a change was made from, and for a change from the page the fresh sign-in and the second person as well. It SHALL do so all in one place, and in the same step in which it saves or confirms.
 - The page, a command and an import SHALL all pass that place. No other part SHALL check any of it instead.
+- The closed part SHALL take a change, a confirmation or a refusal as made on the server only when it comes in by a way that no other machine can reach. It SHALL take the account from the operating system of the server, never from what the call says. Every call with a session SHALL count as made on the page.
 - The settings of the installation SHALL come in only by the command on the server, also once the store is there, and SHALL need no second person. Their rules in ARCH-COMPANY-SETTINGS of FEAT-9 SHALL go on holding.
 - Of two changes made from the same version, at most one SHALL come into force, also when both arrive at the same moment. A version that waits for a second person does not count here until it is confirmed.
 
@@ -46,6 +47,12 @@ Covers: vizzori, svc_vizzori.closedPart, svc_vizzori.closedPart.settings, vizzor
 - **Given** an administrator without a fresh sign-in, and a value the company has locked
 - **When** they send a raised limit, and then a change of the locked value, with a program of their own
 - **Then** both are refused, with the same codes the page gets
+
+#### Scenario: A call that says it is a command
+- **Given** an administrator with a session
+- **When** they send a weaker change with a program of their own, and the call says that a command on the server made it
+- **Then** it is treated as a change from the page: it needs a fresh sign-in and waits for a second person
+- **And** the history names the administrator, and does not mark it as made on the server
 
 #### Scenario: At the same moment
 - **Given** two changes made from version 12 that arrive together and make nothing weaker

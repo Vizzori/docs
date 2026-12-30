@@ -206,7 +206,7 @@ Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-
 - A version from the page that makes something weaker SHALL be saved and SHALL NOT be in force. vizzori SHALL say so at once, with the settings that became weaker and who can confirm it. Until it is confirmed, the version before it SHALL hold whole.
 - Another administrator SHALL be able to confirm it on the page, and whoever runs the service by the command on the server. The account of the page that made it SHALL be refused.
 - An account of the server SHALL count as another person than every account of the page. The history SHALL mark a confirmation by the command as such, with the account of the server. So one person who has both can confirm their own change. This is accepted, and the history shows it.
-- A version that is made by a command on the server SHALL be in force at once, also when it makes something weaker. The history SHALL mark it as made on the server.
+- A version that is made by a command on the server SHALL be in force at once, also when it makes something weaker. The history SHALL mark it as made on the server. What counts as made on the server is said by ARCH-SETTINGS-ONE-GUARD.
 - A confirmation SHALL name the exact version. It SHALL be refused when another version has come into force since that one was made.
 - A version that waits SHALL hold up no other change of this level.
 - A version that waits SHALL end as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or seven days after it was saved. Taking back and refusing SHALL need no fresh sign-in, because they make nothing weaker.
