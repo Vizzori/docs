@@ -226,7 +226,8 @@ Requirement-ID: COMPANY-AT-ONCE
 
 One busy repository does not take the places of all others.
 
-- At most 20 runs SHALL go on at once in the installation, at most 4 in one repository, and in one pull request at most as many as the agents its settings turn on for one step. For a review these are its reviewers. Each number SHALL be a setting of the installation.
+- By default at most 40 runs SHALL go on at once in the installation, at most 8 in one repository and at most 4 in one pull request. Each number SHALL be a setting of the installation.
+- Every run of a pull request SHALL count among its 4, also the runs on the parts of a change that was split.
 - A repository SHALL be able to lower its own numbers and SHALL NOT be able to raise them.
 - A run that finds no free place SHALL wait and SHALL NOT be lost. A free place SHALL go to the run that has waited longest among those whose repository and pull request have a place, too.
 - What waits for a person or for a pause SHALL take no place.
@@ -236,8 +237,14 @@ One busy repository does not take the places of all others.
 #### Scenario: One repository with ten pushes
 - **Given** default settings, a repository with ten pull requests that get a push at once, and another repository with one
 - **When** vizzori looks for work
-- **Then** no more than 4 runs go on in the first repository
+- **Then** no more than 8 runs go on in the first repository
 - **And** the run of the second one does not wait for those of the first
+
+#### Scenario: A change in eight parts
+- **Given** default settings, free places in the installation and in the repository, and a change that was split into eight parts for one reviewer
+- **When** its review starts
+- **Then** four parts are reviewed at once
+- **And** the next run of this pull request starts when one of the four has ended
 
 #### Scenario: Two keys and one pause
 - **Given** two provider keys, each with runs that wait for a place

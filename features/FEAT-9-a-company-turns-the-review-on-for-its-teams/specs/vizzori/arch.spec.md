@@ -148,9 +148,9 @@ Covers: svc_vizzori.decider
 ### Requirement: The service was tried under the load it is built for
 Requirement-ID: ARCH-COMPANY-LOAD
 
-- vizzori SHALL be built for 600 reviewed commits a day, 20 runs at once and 200 repositories.
+- vizzori SHALL be built for 600 reviewed commits in a working day of eight hours, with 40 runs at once and 200 repositories.
 - Before the first company works with it, a release SHALL be tried under this load on a fake model and a stand-in for the code host. The 600 commits SHALL come within eight hours, a quarter of them with a change that is split.
-- The try SHALL pass when every commit that stayed the newest of its pull request has exactly one result, never more than 20 runs went on at once, no limit of money was passed, and the service was killed and started again once in the middle.
+- The try SHALL pass when every commit that stayed the newest of its pull request has exactly one result, never more than 40 runs went on at once, no limit of money was passed, and the service was killed and started again once in the middle.
 - The numbers of the try SHALL be kept with the release: how long a commit waited until its first run and until its message, for half of them, for nineteen of twenty and at most; the memory and the size of the database; the requests to the code host in an hour; and how long the fake model took for a run.
 - A release that changes the engine, the journal, the gate or the round SHALL be tried again. Its numbers SHALL stand beside those of the release before.
 

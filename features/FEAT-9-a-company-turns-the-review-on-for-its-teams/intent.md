@@ -107,8 +107,8 @@ All made on 2026-12-30.
 | CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
 | CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
 | CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from stage 2 | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
-| CO8 | At most 20 runs at once in the installation, 4 in a repository, and in a pull request the reviewers of one task. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
-| CO9 | The service is built for 600 reviewed commits a day, 20 runs at once and 200 repositories. It is tried on the fake model before the first company, and the numbers are kept with the release | ARCH-COMPANY-LOAD |
+| CO8 | At most 40 runs at once in the installation, 8 in a repository and 4 in a pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
+| CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 40 runs at once and 200 repositories. It is tried on the fake model before the first company, and the numbers of the try are kept with the release. Until then 40 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, so about 32 at once would just keep up, without a busy hour | ARCH-COMPANY-LOAD |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -120,10 +120,10 @@ All made on 2026-12-30.
 | CO13 | A pull request that is left out as old, as a draft or as one of a bot gets no message. A command says why | A message in each of them would be the noise this avoids |
 | CO14 | Putting an agent that judges in shadow counts as weaker, like turning it off | Its findings are not in the message any more |
 
-## What this leans on and changes in FEAT-1 and FEAT-6
+## What this leans on and changes elsewhere
 
-Neither is archived yet, so their requirements cannot be marked as changed here. Until they are, this
-feature is the newer one where they differ.
+FEAT-1 and FEAT-6 are not archived yet, so their requirements cannot be marked as changed here. Until
+they are, this feature is the newer one where they differ.
 
 | There | Here |
 |---|---|
@@ -133,15 +133,12 @@ feature is the newer one where they differ.
 | FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is. The record of who merged it is new (COMPANY-WEAKER) |
 | FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |
 | FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: money is set aside for a run, within the money of the task | The same, and before it the money of the task within the month (ARCH-COMPANY-MONEY) |
-| FEAT-6, CORE-TASK: equal parts of a step start at the same time, up to the configured number | The numbers are named (COMPANY-AT-ONCE). With one reviewer the parts of a split change go one after another by default, and the flow in FEAT-6 shows four at once. See CO16 |
+| FEAT-6, CORE-TASK: equal parts of a step start at the same time, up to the configured number | The numbers are named (COMPANY-AT-ONCE). A split change goes four parts at a time, as the flow in FEAT-6 shows |
 | FEAT-6, CORE-GRAPH: `vizzori tasks` lists the tasks of a pull request | It also says why a pull request has none, and what a run waits for |
 | FEAT-6, CORE-STOP: a person can stop everything of one repository | Used when a repository leaves the list (COMPANY-REPOSITORIES) |
 | FEAT-6, ARCH-CORE-JOURNAL: the first entry of a task names the repository | It names the team, too. While teams do not exist the field is empty, and that is read as "no team" |
 | FEAT-6, ARCH-CORE-WATCHED: whether the service can work, and its numbers | The list, the models and the limit are among what can be missing. The money of a month is among the numbers |
-
-Two older texts say something else about time. [Decision 0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md)
-and the roadmap bring the share of a team in the money with stage 5. Here a team has a limit for a
-month from stage 2. What stays at stage 5 is the share of machines.
+| ADR 29 and the roadmap: the share of a team in the money comes with stage 5 | A team has a limit for a month from stage 2 (COMPANY-MONTH). The share of machines stays at stage 5 |
 
 FEAT-1 is archived first, then FEAT-6, then this feature.
 
@@ -151,8 +148,6 @@ Work can begin without the answers. The last column is what is built until someb
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
-| CO15 | How long may a commit wait on a busy day? By a rough estimate a commit with two reviewers takes 25 minutes of runs, so 20 runs at once need more than twelve hours for 600 commits. When they all come in eight working hours, the last ones wait for hours | COMPANY-AT-ONCE, ARCH-COMPANY-LOAD | vizzori owner, after the try on the fake model | 20 at once. The try measures the wait and sets no limit for it. About 32 at once would keep up over eight hours, and more in the busiest one |
-| CO16 | May a split change have more runs at once than its reviewers? With one reviewer, eight parts and the joints go one after another, about 45 minutes at five minutes each. The plan of the core gives a task 30 | COMPANY-AT-ONCE | vizzori owner, together with FEAT-6 | No: the reviewers of one task. Proposed: for a split change, up to the number of its repository |
 | CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads, for whoever runs the service, who passes it on. Messages to people come with the reminders of stage 2 |
 | CO18 | How does a second person prove who they are before people can sign in? The database of settings comes with stage 2, and signing in with stage 4 | COMPANY-SECOND-PERSON | vizzori owner | By their own account of the server. Two people who share one account count as one |
 | CO19 | What happens in a team where only one person may administer? | COMPANY-SECOND-PERSON | vizzori owner | A weaker setting waits until a second person is named. Whoever runs the service may be the second one. Stopping work needs nobody |
