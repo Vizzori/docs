@@ -30,6 +30,7 @@ A developer gets a review of a branch before anyone else sees it, with no server
 - A changed file SHALL count as read only when every line the change adds or removes in it reached the model. A binary file, and one that is not in UTF-8, SHALL NOT count as read.
 - Files that the settings leave out SHALL count among those that changed, in what the command prints and in the message.
 - The command SHALL exit with an error when the review did not happen, and without one when it did, whether or not it found anything.
+- A pull request that a rule of the settings passes over is no failure, and the command SHALL exit without an error and say which rule it was: its branch is on no list and no person asked, a label skips it, its reviewer is off, or nothing in it is to be reviewed. A review that should have happened and could not SHALL exit with an error.
 
 #### Scenario: A branch with a planted bug
 - **Given** a local branch that adds a division by a value that can be zero
@@ -41,6 +42,18 @@ A developer gets a review of a branch before anyone else sees it, with no server
 - **Given** a change that removes so many lines of one file that the diff is shown in parts
 - **When** the reviewer reads the first part only
 - **Then** the command does not count this file as read
+
+#### Scenario: Passed over by a rule
+- **Given** a pull request to `experiment`, a branch on no list, and settings that can be read
+- **When** a program runs its review and says that no person asked
+- **Then** the command says that it passes the pull request over, and why
+- **And** it exits without an error
+
+#### Scenario: Refused settings are a failure
+- **Given** a pull request that no rule passes over, and a settings file with a field vizzori does not know
+- **When** its review is run
+- **Then** the command says that the review did not happen, and names the line
+- **And** it exits with an error
 
 #### Scenario: The model does not answer
 - **Given** a local branch and a model address that does not answer
@@ -96,8 +109,10 @@ Requirement-ID: REVIEW-ROUND
 Nobody has to ask for a review, and a restart loses none. Which repositories are looked at, and what becomes of drafts and of pull requests of bots, is decided in [FEAT-9](../../../FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md).
 
 - At the configured interval, a couple of minutes by default, the service SHALL look for open pull requests that have no result for their last commit, and SHALL start a review of each.
-- A pull request SHALL be reviewed when its base is the main branch or a branch that matches a list of patterns in the settings. The list is empty by default. A pull request to any other branch SHALL get no message at all. `vizzori tasks` SHALL say why it has no task, and a person SHALL be able to start its review by hand.
-- While the settings of a repository cannot be read, a pull request to such another branch SHALL get one message that says so.
+- A pull request SHALL be reviewed when its base is the main branch or a branch that matches a list of patterns in the settings. The list is empty by default. When no person asked, a pull request to any other branch SHALL NOT be reviewed and SHALL get no message at all, and `vizzori tasks` SHALL say why it has no task.
+- A person SHALL be able to start the review of a pull request to any branch by hand. It SHALL use the settings of the main branch. A label that skips the review SHALL skip it then, too.
+- The command SHALL count as started by a person unless it is told with `--unasked` that no person asked. The round, and every job that runs for each pull request, SHALL say so. The command cannot tell a person from a program: when a job forgets it, the pull requests to every branch are reviewed and paid for.
+- While the settings of a repository cannot be read and no person asked, a pull request to such another branch SHALL get one message that says so.
 - A pull request with a certain label SHALL NOT be reviewed. The name of the label is a setting, `vizzori-skip` by default. The message SHALL say once that the review was skipped, and by which label, and SHALL name the account that set it when the code host says who it was. The number of skipped pull requests SHALL be one of the numbers of the service.
 - A new push SHALL cancel the review of the commit before it.
 - Reviews SHALL run at the same time without waiting for each other, up to the configured number. How many go on at once, and how many a repository gets, is in COMPANY-AT-ONCE of FEAT-9.
@@ -132,6 +147,11 @@ Nobody has to ask for a review, and a restart loses none. Which repositories are
 - **Given** a repository whose settings file has a mistake, and a pull request to `develop`, which matches no pattern of the last settings
 - **When** a round finds the pull request
 - **Then** it is not reviewed, and it gets one message that names the line that is wrong
+
+#### Scenario: A person asks for a branch on no list
+- **Given** a pull request to `experiment`, a branch on no list
+- **When** a person runs its review by hand, without `--unasked`
+- **Then** it is reviewed by the settings of the main branch, and gets its message
 
 #### Scenario: A label skips the review
 - **Given** a pull request with the label `vizzori-skip`
@@ -270,11 +290,11 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - What whoever runs the service set for a definition SHALL hold for every entry that uses it. A repository SHALL NOT turn on what is off there, SHALL NOT raise a limit set there, and SHALL NOT bring back a path left out there.
 - The settings file SHALL also hold the patterns of other base branches, the label that skips a review, and the language of the message.
 - A settings file that vizzori does not accept SHALL be refused, with the line that is wrong. vizzori SHALL NOT ignore a setting silently.
-- After a refused file the review SHALL happen only when the file is well-formed, every field in it is known and its closed paths are valid, so that only the value of some other field is wrong. Then the last settings that were accepted SHALL be used, or the defaults when there never were any. The message SHALL say which of the two happened.
+- After a refused file the review SHALL happen only when the file is well-formed, every field in it is known and its closed paths are valid, so that only the value of some field other than `skills` and `ladder` is wrong. Then the last settings that were accepted SHALL be used, or the defaults when there never were any. The message SHALL say which of the two happened.
 - The closed paths of the last accepted file SHALL hold then, together with those of the refused one. A refused file SHALL NOT make the list of closed paths shorter.
 - After any other refused file the review of this repository SHALL NOT happen, and the message SHALL name the line. An unknown field is such a mistake, because it may be a list of closed paths with a slip in its name. For an unknown field the message SHALL name the closest known one, or all of them, and SHALL say what to do and when the review happens again.
 - A file in `.vizzori/` that vizzori does not know, and a file whose name is close to that of the settings, SHALL stop the review in the same way. The message SHALL name the file and the name it should have.
-- A definition SHALL have a place for the skills of the reviewer (`skills`). While skills do not work, a value in it SHALL be refused like an unknown field.
+- A definition SHALL have a place for the skills of the reviewer (`skills`), and the name `ladder` is kept for later. While one of the two does not work, a value in it SHALL be refused like an unknown field, so that nobody relies on it: in a definition, in the settings of a repository and in those of whoever runs the service, and also when another value is wrong. An empty value SHALL be accepted. The message SHALL name the line and the field, and SHALL say that it comes later.
 - `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.
 - When a reviewer is off, the message SHALL say so.
 
@@ -294,6 +314,12 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - **When** vizzori looks at a pull request
 - **Then** no model request is sent
 - **And** the message says that the review did not happen, and names the line with `maxFinding`
+
+#### Scenario: A field that comes later
+- **Given** a release in which skills do not work yet, and a later commit on the main branch that gives `bugs` a value in `skills`
+- **When** vizzori looks at a pull request
+- **Then** no model request is sent
+- **And** the message says that the review did not happen, names the line and `skills`, and says that it comes later
 
 #### Scenario: A repository tries to open a closed path
 - **Given** an installation that closed `secrets/**`, a repository whose settings closed `customers/**`, and a later commit that tries to open `secrets/**`
@@ -594,7 +620,7 @@ A missing review must never look like one that found nothing.
 
 - When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the code could not be fetched, the newest commit did not arrive, a part of vizzori was stopped, or a limit was reached before anything was verified.
 - Refused settings SHALL be such a reason when they may close more than vizzori understands. When only a value is wrong, the review runs with other settings, and the message says so (RULES-REVIEWERS).
-- An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings. When only some findings in it cannot be read, these SHALL be dropped and counted in the record, and the others SHALL count.
+- An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings. An agent that only read and never answered has reached a limit, and the message names that one (REVIEW-LIMITS). When only some findings in it cannot be read, these SHALL be dropped and counted in the record, and the others SHALL count.
 - When the pull request names a commit that git at the code host does not have yet, or gets a push while it is fetched, vizzori SHALL read it again, three times in all, with a longer pause each time. When the newest commit still does not arrive, no model SHALL be asked, and the message SHALL say that the review did not happen.
 - vizzori SHALL NOT report a review as done unless the record of its run is stored.
 
@@ -627,6 +653,8 @@ Requirement-ID: REVIEW-LIMITS
 A review never runs away with a team's money.
 
 - Each review SHALL have a limit on model turns, on time and on money, which its verification shares.
+- A part of each limit SHALL be kept for verifying: a third. When the reviewer has used the rest, it SHALL read nothing more and SHALL be asked to answer with what it has found.
+- An agent that uses its share by reading and never answers SHALL count as a limit reached, and not as an answer that cannot be read. This holds for the verifier, too. The message and the record SHALL name the limit and SHALL say that the agent only read.
 - vizzori SHALL send no further model request once a limit is reached, and none that could cost more than is left. So a review may stop at its limit on money with some of it left, and a very small limit may stop it before the first request.
 - When a limit stops a review, the message SHALL show the findings already confirmed, name the limit, and say how many findings were not verified.
 
@@ -635,6 +663,12 @@ A review never runs away with a team's money.
 - **When** the review reaches its limit on money before it verifies the other two
 - **Then** the message shows the confirmed finding
 - **And** it says that the limit on money stopped the review with two findings not verified
+
+#### Scenario: A reviewer that only reads
+- **Given** a limit of 40 answers of the model
+- **When** the reviewer asks for one more file with every answer, also after its share is used
+- **Then** the message says that the review did not happen, because the limit of 40 answers was reached, and that the reviewer used its share for reading and never answered
+- **And** the record names the limit and says that the reviewer only read
 
 #### Scenario: A limit smaller than one request
 - **Given** a limit on money that is smaller than what the first request could cost

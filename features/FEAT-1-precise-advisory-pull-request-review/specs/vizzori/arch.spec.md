@@ -209,7 +209,7 @@ vizzori counts for itself and does not wait for sluice to refuse.
 - The answers of the tools to one turn SHALL have a bound together. The findings that wait for the verifier SHALL share what is left, so that the first one does not use it all.
 - The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and from the prices that whoever runs the service names for the allowed models. An answer that broke off SHALL count with the most it can cost.
 - The runner SHALL write down what each request cost while the run goes on. This note SHALL stay when the run is killed and when its record cannot be stored.
-- The verifier SHALL spend from the same limits as the reviewer.
+- The verifier SHALL spend from the same limits as the reviewer. The part that is kept for it SHALL NOT be spent by the reviewer (REVIEW-LIMITS).
 - The Decider SHALL open each pass with the limit on money of its run, so that sluice stops a run the runner did not.
 
 Covers: svc_vizzori.think.runner, svc_vizzori.think.runner -> svc_vizzori.think.finder, svc_vizzori.think.runner -> svc_vizzori.think.verifier, svc_vizzori.think.runner -> svc_vizzori.runs, svc_vizzori.decider -> svc_sluice
@@ -277,7 +277,7 @@ Requirement-ID: ARCH-SETTINGS-AT-BASE
 Collect answers for where every setting came from.
 
 - Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry that the base commit of the pull request is in the history of the branch the pull request goes to, as the code host names it. A name alone SHALL NOT be enough.
-- When the file at that commit is refused, Collect SHALL hand on the last settings of the default branch that were accepted, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults. To both it SHALL add the closed paths of the refused file. It SHALL do this only when the file is well-formed, every field is known and its closed paths are valid. Otherwise it SHALL hand on no settings, and the review SHALL NOT happen.
+- When the file at that commit is refused, Collect SHALL hand on the last settings of the default branch that were accepted, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults. To both it SHALL add the closed paths of the refused file. It SHALL do this only when the file is well-formed, every field is known and works already (RULES-REVIEWERS), and its closed paths are valid. Otherwise it SHALL hand on no settings, and the review SHALL NOT happen.
 - When a pull request goes to a branch other than the default one, its settings SHALL still come from the default branch.
 - Collect SHALL merge the settings in one order: the definition of the release, the settings of whoever runs the service, the settings file, the ceilings of the release.
 - The file with the settings of whoever runs the service SHALL be named by an absolute path and SHALL NOT lie in a repository under review. Otherwise no review SHALL happen, and vizzori SHALL say why.
@@ -347,6 +347,7 @@ Requirement-ID: ARCH-ROUND
 What starts a review decides nothing about it.
 
 - The Decider SHALL start reviews from its own round, and SHALL take from any trigger only which pull request to look at. Everything else SHALL be read again from the code host.
+- The round SHALL say for every review it starts that no person asked (REVIEW-ROUND).
 - Several triggers for one commit SHALL start one review.
 - The queue SHALL live in memory. After a restart the next round SHALL find every pull request without a result from the records in the messages.
 - The Decider SHALL close the pass of a run when the run ends, is cancelled or fails.

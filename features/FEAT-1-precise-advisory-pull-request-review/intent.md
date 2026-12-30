@@ -109,7 +109,7 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice). R27 to R62 are from 2026-12-30 and have a
+model call through sluice). R27 to R66 are from 2026-12-30 and have a
 [section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
@@ -186,7 +186,8 @@ A [review](../../research/review-2026-12-30.md) left questions open. These are t
 decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
 Every number is a default that a person can change. R38 to R54 come from the second review of the code, and R55 to R58 from the check of the fixes. R59 and R60 come from the work on
 what a reviewer [leaves to the core](../../research/reviewer-contract.md), R61 from the note about
-[agents and triggers](../../research/agents-and-triggers.md), and R62 from a review of the documents.
+[agents and triggers](../../research/agents-and-triggers.md), R62 from a review of the documents, and R63 to R66 from
+checks that were run against the code from outside.
 
 | ID | Decision | Applied in |
 |---|---|---|
@@ -226,6 +227,10 @@ what a reviewer [leaves to the core](../../research/reviewer-contract.md), R61 f
 | R60 | After a push the model often points at a line more or less. A finding of the same file and kind that shares at least half of its lines with an earlier one counts as that one | ARCH-FINDING-IDENTITY |
 | R61 | A skill that lies as a file in a repository is read before every start, from the same commit of the main branch that the settings are read from, and never from the branch of the pull request under review. So a pull request cannot change the skill that reviews it. It holds once skills work | RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
 | R62 | A start is the start of a task: every run of a task gets the text of the commit its settings came from. When the file of a skill is missing there, is longer than 4 KB or is not text, the reviewer that names it does not work, the others do, and the message names the skill. A pull request that changes such a file carries the mark "changed the check" | RULES-REGISTERED-ONLY, REVIEW-CHECK-CHANGED, ARCH-SETTINGS-AT-BASE |
+| R63 | A pull request that a rule of the settings passes over is no failure: the command ends without an error. A review that should have happened and could not ends with one. R16 said it for a reviewer that is off | REVIEW-COMMAND |
+| R64 | The command counts as started by a person unless `--unasked` says that no person asked. A person gets the review of a pull request to any branch, by the settings of the main branch. The label skips it all the same. The round and every job that runs for each pull request say that no person asked. A job that forgets it has every branch reviewed and paid for | REVIEW-ROUND, ARCH-ROUND |
+| R65 | While `skills` and `ladder` do not work, a value in one of them stops the review like an unknown field, in a definition, in the settings of a repository and in those of the service. Empty they are fine. The message says that the field comes later. R61 and R62 hold from the day skills work | RULES-REVIEWERS, ARCH-SETTINGS-AT-BASE |
+| R66 | A part of each limit is kept for verifying: a third. An agent that uses its share by reading and never answers has reached a limit. The message and the record say so | REVIEW-LIMITS, REVIEW-FAIL-LOUD, ARCH-RUN-LIMITS |
 
 ## Open questions
 
