@@ -212,7 +212,7 @@ Every number is a default that a person can change. R38 to R54 come from the sec
 | R50 | What the installation set for a definition holds for every entry that uses it. Its settings lie outside every repository under review | RULES-REVIEWERS, ARCH-SETTINGS-AT-BASE |
 | R51 | The mask is bounded in time, hides a private key line by line and leaves hashes visible. The record and the message name the file and the line of each masked key | ARCH-SINGLE-EGRESS, REVIEW-MESSAGE |
 | R52 | No request is sent that could cost more than is left. So a run may stop with some money left | REVIEW-LIMITS, ARCH-RUN-LIMITS |
-| R53 | The findings of a reviewer that is no longer in the settings leave the message, and one line says so | REVIEW-INCREMENTAL |
+| R53 | The findings of a reviewer that is off or no longer in the settings leave the message, and one line says so | REVIEW-INCREMENTAL |
 | R54 | A conversation ends by the count of its reminders. No field of a request is needed for that, so the list of fields stays as it is | ARCH-SINGLE-EGRESS |
 
 ## Open questions
