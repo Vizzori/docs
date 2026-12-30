@@ -303,7 +303,7 @@ reviewers:                    # which ones work. Their own fields stand in the s
 order: [bugs, naming]         # who is paid first
 verifier: verify              # one for all of them
 verifyShadow: true            # false: findings of a reviewer in shadow are only recorded
-limits: { usdPerPr: 4.00, usdPerBigPr: 10.00, minutesPerPr: 30, findingsPerPr: 5 }
+limits: { minutesPerPr: 60, findingsPerPr: 5 }   # money is counted (FEAT-6, C22); usdPerPr only when a person types a sum
 split: { part: 40000, most: 8, joints: [bugs] }
 rules:
   verify: [ ... ]             # section 3.4
@@ -332,11 +332,11 @@ rules:
 | `verify` | Every finding of a reviewer that is on is verified by an agent that does not know the reasoning. A third of the money is kept for it | `verifier`, `verifyShadow`; rules for `unsure` and `missing`, also by kind of finding |
 | `select` | Only findings that a verifier confirmed, or a person who was asked about them, are defects. One about security or data loss that is not confirmed leaves its line | `findingsPerPr` |
 | `message` | Always written, also when nothing else worked | |
-| The whole task | Money is set aside before a run. `busy` waits | `usdPerPr`, `usdPerBigPr`, `minutesPerPr` |
+| The whole task | Money is set aside before a run. `busy` waits | `minutesPerPr`; `usdPerPr` and `usdPerBigPr` only when a person types a sum |
 
 A step of a person between `select` and `message`, with the question `findings`, can be turned on once step 8 is done. Before flows come from the store, only this step and the two of sections 12.4 and 12.5 can be added to a review. A step that a team adds with an agent or a program of its own waits for that.
 
-**Settings are checked when they are read, not in the middle of a task:** every list ends with an end, every agent it names exists, every reaction works already, and no kind is named twice on one level. `config --explain` also says when the limits of the reviewers that are on do not fit into `usdPerPr`, and when a part does not fit into the session of a reviewer.
+**Settings are checked when they are read, not in the middle of a task:** every list ends with an end, every agent it names exists, every reaction works already, and no kind is named twice on one level. `config --explain` also says when the limits of the reviewers that are on do not fit into a sum a person typed, and when a part does not fit into the session of a reviewer.
 
 ### 3.6. Money and time
 
@@ -475,7 +475,7 @@ steps:
 flow: review
 on: { round: open-pull-requests }   # a pull request at one commit is one task
 owner: team
-budget: { money: 4usd, time: 30m }  # usdPerPr and minutesPerPr of the settings
+budget: { money: 6usd, time: 60m }  # counted from two reviewers that are on, and minutesPerPr of the settings
 steps:
   - id: collect
     tool: vizzori/collect           # the code and the settings, with the read-only key
@@ -754,6 +754,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - Today one process reads the host and asks the model. The service needs two, because no process may hold both keys (ARCH-KEYS-SPLIT): Collect once, then one process for each reviewer and each finding to verify.
 - The command `vizzori review` uses the same flow with a journal in memory and no database, so several reviewers are led in one place and not in two (ARCH-SAME-REVIEW).
 - It needs the verifier as a run of its own, from the reviewer's side. If that comes later, `look` verifies inside for so long, and the step `verify` is added to the flow afterwards.
+- Added on 2026-12-30: the tries, the quiet time and the command after an outage (CORE-TASK), the versions of a flow (ARCH-CORE-VERSIONS), the list of repositories with the note of what was open (COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON), the allowed models and the closed paths (COMPANY-MODELS, COMPANY-CLOSED-PATHS). These are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md) and [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md).
 
 **Check.** Killed in the middle and started again, it goes on with the reviewers that had not finished, and no pull request stays without a result. Two rounds that find the same commit start one review. A failed reviewer has its line in the message.
 
@@ -762,6 +763,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - A pass for each run, from a fake gateway; closed at the end, on "stop" and on failure.
 - A newer push, pauses that hold up the queue, a limit per repository, how many run at once.
 - One image, and a page on how to start it.
+- Added on 2026-12-30: the counted money and the limit for a day (CORE-BUDGET, ARCH-CORE-MONEY), the limits for a month (COMPANY-MONTH), how many runs go on at once (COMPANY-AT-ONCE), and the trial under load (ARCH-COMPANY-LOAD).
 
 **Check.** That of step 5 in the [review plan](review-plan.md), whole: five pull requests at once do not mix; one pause holds up the others and all five get a result; with the gateway off, the message says so, and the review happens later.
 
@@ -895,7 +897,7 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 
 1. A failed branch does not stop a flow, and a failed step does, except for steps marked `always`.
 2. The default lists of section 3.4, and their limits: twice at most, and one `raise` in a task for what an agent said about itself.
-3. A part has at most 40,000 tokens of the change, a change at most 8 parts, and the joints are looked at by `bugs` only. A change that was split may cost up to 10 dollars. For any other the money is counted from the reviewers that are on, 6 dollars with two of them (C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). By the estimate of the reviewer's side three or four parts cost 2.6 to 3.4 dollars for one reviewer, before verifying.
+3. A part has at most 40,000 tokens of the change, a change at most 8 parts, and the joints are looked at by `bugs` only. A change that was split may cost 10 dollars and, when its parts need more, up to 30. For any other the money is counted from the reviewers that are on, 6 dollars with two of them (C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). By the estimate of the reviewer's side three or four parts cost 2.6 to 3.4 dollars for one reviewer, before verifying.
 4. An agent that builds something is tried out with the planner: a program can check its result, it is light, and the heavy agent needs it next.
 5. A person at the end of a list has four choices: give a hint, add money, take the work over, drop it. Until the page exists they answer by a command on the server.
 6. After a stop a process gets 15 seconds to save what it has, as in the code today, and a machine a minute.
