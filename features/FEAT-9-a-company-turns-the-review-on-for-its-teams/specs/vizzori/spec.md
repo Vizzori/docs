@@ -6,9 +6,9 @@ owner: ybotok
 
 ## Purpose
 
-One vizzori service works for many teams. Whoever runs it decides four things for all of them: which
-repositories it works for, which models may read their code, how much a month may cost, and how many
-agents work at the same time. A team decides the rest in the settings of its repository, and only
+One vizzori service works for many teams. Whoever runs it decides five things for all of them: which
+repositories it works for, which models may read their code, which paths no model ever gets, how much a
+month may cost, and how many agents work at the same time. A team decides the rest in the settings of its repository, and only
 within what is allowed for all.
 
 Nothing begins by accident. A new service works for no repository, and a repository that is added gets
@@ -110,6 +110,22 @@ Models differ in how long their provider keeps what it was sent. So the choice i
 - **When** whoever runs the service takes that model off the list, and somebody pushes
 - **Then** no run starts on that model
 - **And** the message says that the reviewer did not work, because its model is not allowed any more
+
+### Requirement: A repository cannot open a path that was closed for all
+Requirement-ID: COMPANY-CLOSED-PATHS
+
+Some files never go to a model. Which ones is decided once for all, and a team can only be stricter.
+
+- The settings of the installation SHALL hold the list of closed paths, which are never sent to a model. Only whoever runs the service SHALL be able to change it, and it SHALL hold for every repository.
+- A repository SHALL be able to add closed paths in its own settings. They SHALL hold for this repository only.
+- A repository SHALL NOT be able to take away a path that the installation closed. Settings that try to SHALL be refused, with the line that is wrong.
+- Every run SHALL get both lists as one. A path that is on either of them is closed.
+
+#### Scenario: A repository tries to open a closed path
+- **Given** an installation that closed `secrets/**`, and a repository that closed `customers/**` as well
+- **When** new settings of the repository try to open `secrets/**`
+- **Then** they are refused, and the message names the line
+- **And** the next run gets both paths as closed
 
 ### Requirement: Every repository has one team that pays
 Requirement-ID: COMPANY-TEAM

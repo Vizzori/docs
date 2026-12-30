@@ -81,7 +81,7 @@ model {
 
     installation = database 'Settings of the installation' {
       #FEAT-9
-      description 'Which repositories vizzori works for and the team of each, the models that are allowed, the limits for a month, and how many runs go on at once. Every change is a new version with the person who made it. No agent can read it'
+      description 'Which repositories vizzori works for and the team of each, the models that are allowed, the paths that are never sent to a model, the limits for a month, and how many runs go on at once. Every change is a new version with the person who made it. No agent can read it'
     }
   }
 

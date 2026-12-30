@@ -34,6 +34,7 @@ will happen on the first day and what a month can cost at most.
 - the list of repositories, with patterns, and what happens to pull requests that were open before;
 - drafts and pull requests of bots;
 - the list of allowed models;
+- who sets the list of paths that are never sent to a model;
 - one team for each repository, limits for a month, a warning before they are used up, and what a pull
   request says when they are;
 - the record of every weaker setting, and a second person where the settings live in the database;
@@ -42,7 +43,7 @@ will happen on the first day and what a month can cost at most.
 
 **Not in this feature:**
 
-- the paths that are never sent and the masking of keys. They are on the reviewer's side, in FEAT-1;
+- what a reviewer and its tools do with a closed path, and the masking of keys. Both are in FEAT-1;
 - how good a reviewer has to be before a second team gets it. That is measured on the reviewer's side;
 - the settings store with its levels and locks, sign-in, and teams on the page. Each is a feature of
   its own. This feature says what has to hold once they are there;
@@ -75,7 +76,7 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 
 | Stage | Product requirements | Architecture requirements |
 |---|---|---|
-| 1a, step 3 of the core: review by itself | COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, COMPANY-MODELS | ARCH-COMPANY-SETTINGS, ARCH-COMPANY-GATE, ARCH-COMPANY-SEEN |
+| 1a, step 3 of the core: review by itself | COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, COMPANY-MODELS, COMPANY-CLOSED-PATHS | ARCH-COMPANY-SETTINGS, ARCH-COMPANY-GATE, ARCH-COMPANY-SEEN |
 | 1a, step 4 of the core: many at once | COMPANY-AT-ONCE. COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED with "no team" and the one limit of the installation. COMPANY-WEAKER for files | ARCH-COMPANY-MONEY, ARCH-COMPANY-PAUSE, ARCH-COMPANY-WEAKER |
 | 1c, GitLab | The same, with groups of GitLab as patterns | |
 | Before the first company | | ARCH-COMPANY-LOAD |
@@ -88,6 +89,7 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 | Nothing is reviewed that nobody chose | COMPANY-REPOSITORIES, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
 | Turning it on costs nothing for what was open before | COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, ARCH-COMPANY-SEEN | spec.md, arch.spec.md |
 | Code goes only to models the company has allowed | COMPANY-MODELS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
+| What the company closed stays closed in every repository | COMPANY-CLOSED-PATHS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
 | A month costs no more than was agreed, and it is known who spent it | COMPANY-TEAM, COMPANY-MONTH, ARCH-COMPANY-MONEY | spec.md, arch.spec.md |
 | Nobody is surprised when the money ends | COMPANY-WARNED, COMPANY-MONTH | spec.md |
 | Nobody can make their own review weaker unseen | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-WEAKER | spec.md, arch.spec.md |
@@ -109,6 +111,7 @@ All made on 2026-12-30.
 | CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from stage 2 | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
 | CO8 | At most 40 runs at once in the installation, 8 in a repository and 4 in a pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
 | CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 40 runs at once and 200 repositories. It is tried on the fake model before the first company, and the numbers of the try are kept with the release. Until then 40 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, so about 32 at once would just keep up, without a busy hour | ARCH-COMPANY-LOAD |
+| CO24 | Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and can take none away | COMPANY-CLOSED-PATHS |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -129,6 +132,7 @@ they are, this feature is the newer one where they differ.
 |---|---|
 | FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. The limit for an hour stays |
 | FEAT-1, MODEL-CHOICE: a repository can change the model of a reviewer | Only to an allowed one (COMPANY-MODELS) |
+| FEAT-1: what a reviewer and its tools do with a closed path | Leaned on. Here is who sets the list (COMPANY-CLOSED-PATHS) |
 | FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause of the gateway is over, no run starts for any pull request | Only runs on the same key wait (ARCH-COMPANY-PAUSE). A pause of a code host stays as it is there |
 | FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is. The record of who merged it is new (COMPANY-WEAKER) |
 | FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |

@@ -47,6 +47,7 @@ A rule for the company that only the review obeys is none.
 - Before the Decider starts a task, it SHALL check the repository and the money of the month. Before it opens a pass for a run, it SHALL check the repository, the model and the free places. It SHALL do so for every flow and every trigger, and also when a person asked.
 - The gate SHALL NOT know what a flow is about. Which pull requests start work by themselves SHALL be a property of the trigger, and not of the gate.
 - A run whose model is not allowed SHALL get no pass. The Decider SHALL compare the provider and the exact name after every alias was resolved.
+- The Decider SHALL join the closed paths of the installation with those of the repository itself, and SHALL hand the whole list to every run. Without a list it can read, it SHALL start no run.
 - When the gate says no, the journal SHALL say which of the checks it was, and with which version of the settings.
 
 Covers: svc_vizzori.decider, svc_vizzori.decider -> svc_vizzori.installation
