@@ -85,7 +85,7 @@ Step 7 needs only step 1. If the reviewer's work is late, it goes before steps 3
 
 **No agent closes its own work.** What moves a task forward is what our programs measured, or the verdict of somebody else: a check, a verifier, a person. An agent's words about its own work can stop it or make it more expensive within the limits of section 3.4. They can never close a step as done.
 
-**Everything that does work stands behind one door.** The core knows six calls: start, listen, send, stop, ask for the state, take the result. Behind the door are four kinds of doers: our own processes on the same server, shepherd, people, and Publish. So a light agent, a machine and a person look the same to the rules, and a stand-in can replace each of them in a test.
+**Everything that does work stands behind one door.** The core knows seven calls: start, listen, send, stop, ask for the state, take the result, ask what a run cost. Behind the door are four kinds of doers: our own processes on the same server, shepherd, people, and Publish. So a light agent, a machine and a person look the same to the rules, and a stand-in can replace each of them in a test.
 
 ## 3. The flow
 
@@ -730,7 +730,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - One function: the journal and what just happened go in, and the next entries and actions come out. It has no clock, no network and no files, so every case is a small test.
 - The review flow as a value in the code; branches, also one for each finding; money set aside and kept; stop; numbers of runs.
 - Rules in the form of section 3.4, as values in the code too. Of the reactions only `repeat`, `go-on`, `record` and `fail`. With these a review does what it does today.
-- The door with its six calls, and a stand-in behind it.
+- The door with its seven calls, and a stand-in behind it.
 - The description of section 3.11, made from the flow in the code.
 - The prepared cases of section 3.10 and the function that plays them, with the rules that stand in the code.
 - `from` and `because` in every entry about a run, and the graph as a tree of text (section 3.8). Added later, they would be missing in every journal written before.

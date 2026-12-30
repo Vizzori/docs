@@ -80,7 +80,7 @@ model {
       }
       door = component 'Door' {
         #FEAT-6
-        description 'Does what the engine decided, with the same six calls for every doer: start, listen, send, stop, state, result. Behind it are the processes of light agents and tools, and later agents on machines'
+        description 'Does what the engine decided, with the same seven calls for every doer: start, listen, send, stop, state, result, cost. Behind it are the processes of light agents and tools, and later agents on machines'
       }
     }
 

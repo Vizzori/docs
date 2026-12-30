@@ -23,7 +23,7 @@ The same work is never done twice, and one failure does not take the rest with i
 
 - However often rounds and triggers ask for a commit of a pull request, it SHALL get one task.
 - A second task for the same commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a commit SHALL be under way.
-- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task.
+- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of the commit SHALL be led.
 - A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. The time SHALL be counted from the moment a round first saw the commit. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
 - It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
 - A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
@@ -33,7 +33,7 @@ The same work is never done twice, and one failure does not take the rest with i
 - Work that finished in an earlier try SHALL NOT be done or paid again.
 - What cannot pass SHALL end the task at once: a list of closed paths that cannot be read (RULES-REVIEWERS of FEAT-1), no reviewer that is on, the money of the task used up, or a person who stopped it. When something was confirmed by then, the message SHALL show it.
 - A task whose money ran out only because failed runs were counted with their whole limit SHALL count as failed for a reason that can pass.
-- A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked. When the day is used up, the person SHALL be refused with the reason, unless they raise the limit.
+- A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
 - Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
 - A newer commit SHALL end the task of the older one. Closing or merging the pull request SHALL end its task, too.
 
@@ -337,14 +337,14 @@ Requirement-ID: CORE-BUDGET
 
 Two limits hold. Each task has money of its own. Over all tasks of one pull request there is one more limit, for a day.
 
-- The core SHALL start a run only when the most it may cost still fits into the money of the task and into what is left of the limit for the day. For the more expensive run of CORE-STRONGER-AGENT only the second holds.
+- The core SHALL start a run only when the most it may cost still fits into the money of the task. The more expensive run of CORE-STRONGER-AGENT is not paid from that money, and SHALL start only when it fits into what is left of the limit for the day.
 - By default a run of a reviewer SHALL cost at most 2 dollars, a run of a verifier 0.50 dollars, and a run of an agent on one part of a split change 1 dollar.
 - A part of the money of a review SHALL be kept for verifying, so that what was found is also checked. It SHALL be a third of the whole by default.
 - The money of a task SHALL be counted by its flow. For a review it SHALL be what the limits of the reviewers that are on need beside the part for verifying. For a plan it SHALL be 2 dollars by default. A person SHALL be able to type a sum in its place.
 - A change that was split SHALL have the bigger of 10 dollars and what its parts need: the parts times the reviewers that are on times the limit of a run on a part, and the part for verifying beside it. It SHALL never have more than 30 dollars by default.
-- The limit for a day SHALL be three times the money of a task by default, and for a change that was split three times its own sum. A day SHALL begin at midnight of the time zone the settings of the installation name, UTC when they name none.
-- A task that the limit for the day holds up before its first run SHALL wait for the next day, or until a person raises the limit. The message SHALL say so.
-- A task that the limit stops in the middle SHALL end with what was confirmed, and SHALL name what nobody reviewed. It SHALL NOT go on the next day by itself: a newer commit or a person who asks gets a new task.
+- The limit for a day SHALL be three times the money of a task by default, and for a change that was split three times its own sum. A day SHALL begin at midnight UTC until the settings of the installation name a time zone, and from then on at midnight there.
+- The limit for a day SHALL be checked when a task begins, with the whole money of the task. A task that does not fit into what is left SHALL NOT begin. The message SHALL say that the money of the day is used up, and the round SHALL ask again later. So the review starts on the next day, or after a person raised the limit.
+- The limit for a day SHALL NOT stop a task that has begun.
 - What did not start for lack of money SHALL be named in the message, with the files that nobody reviewed.
 - No agent and no rule SHALL enlarge the money of a task. A person can.
 - When a reviewer that is on can never start with a sum a person typed, the message SHALL name both sums, and the reviewers that fit SHALL still work. `vizzori review config --explain` SHALL say so before any review, and also when the more expensive run of CORE-STRONGER-AGENT can never start.
@@ -364,23 +364,17 @@ Two limits hold. Each task has money of its own. Over all tasks of one pull requ
 - **When** a person runs `vizzori plan`
 - **Then** the task has 2 dollars, however many reviewers are on
 
-#### Scenario: The limit for a day ends a review in the middle
-- **Given** a review in four parts, and a limit for the day that is used up after two of them
-- **When** the review ends
-- **Then** the message shows what was confirmed in the two, and names the files of the others as not reviewed
-- **And** the next day no task starts for this commit by itself
+#### Scenario: Less is left of the day than a task may cost
+- **Given** a limit of 18 dollars for the day, of which 13 are spent, and a task that may cost 6
+- **When** a new commit is pushed
+- **Then** no task begins for it, and the message says that the money of the day is used up
+- **And** its review starts the next day without anyone asking
 
 #### Scenario: A person asks when the day is used up
 - **Given** a pull request that used up its limit for the day
 - **When** a person asks for a review of its last commit
 - **Then** they are refused, with the reason
 - **And** when they raise the limit, the review starts
-
-#### Scenario: The limit for a day is used up
-- **Given** a pull request whose tasks of today have used up its limit for a day
-- **When** a new commit is pushed
-- **Then** no run starts for it today, and the message says why
-- **And** its review starts the next day without anyone asking
 
 #### Scenario: Money for two parts of four
 - **Given** a change in four parts, and money for two of them

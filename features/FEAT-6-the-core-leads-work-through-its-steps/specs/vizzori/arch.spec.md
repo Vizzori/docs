@@ -81,15 +81,16 @@ One Postgres database serves the core, the settings and the page, and none of th
 - The journal SHALL NOT hold a key, a pass, code under review, the name of a file in it, or text an agent wrote. It SHALL name the record where they are, with its hash. So they can be deleted later, and the graph stays.
 - When the database does not answer, nothing new SHALL start. A run under way may end.
 - One core SHALL work at a time. A second one that is started SHALL wait. The time one core leads is a shift, and every shift SHALL have a number.
-- Every write to the journal SHALL check the number of the shift inside the same transaction.
+- Every write to the journal SHALL check, inside the same transaction, that the newest shift belongs to this core.
 - A core that learns that another one took its place SHALL stop leading. It SHALL NOT stop a run, because the runs belong to the newer core.
 - Inside a process, a task SHALL have one leader at a time.
 - When the service sits behind a connection pooler that cannot hold a lock for a session, it SHALL say so at its start, and SHALL NOT start.
-- Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state.
+- Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state. The core SHALL NOT start with tables that are older than its release needs, and SHALL name the file that is missing.
 - An entry SHALL carry the version of its form. A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know.
 - Until the first release the tables and the form of an entry MAY change without a way for old data. The numbered file that changes them SHALL say so.
 - A kind of entry or a value this release does not know SHALL set the task aside, with a line for whoever runs the service. So SHALL a journal that cannot be read. The other tasks SHALL go on.
-- The core SHALL NOT give a run a name that sluice already knows, also after the database was restored from a copy.
+- The core SHALL NOT give a run a name that sluice already knows, also after the database was restored from a copy. So the name SHALL end with a tag that is given by chance for each connection to the database, and the journal SHALL keep it.
+- Nothing SHALL be added to the journal of a task that has lost entries.
 - `vizzori review` on a laptop SHALL need no database.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
@@ -136,8 +137,8 @@ Requirement-ID: ARCH-CORE-RESTART
 - A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
 - A question to a person SHALL stay open, and SHALL NOT be asked a second time.
 - When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time, ten minutes by default. Only then SHALL it end them. The page on how to start the service SHALL name the time that whatever runs it has to allow for this, because many end a process after 30 or 90 seconds.
-- A run that restarts of the service interrupted a configured number of times in a row, three by default, SHALL count as failed and SHALL NOT start again by itself. The message SHALL say why.
-- A rule SHALL NOT start a run a fourth time after it was lost three times in a row. The count of losses SHALL begin anew with each try of the task.
+- A run that restarts of the service interrupted three times in a row inside one try SHALL count as failed for good. Neither a rule nor a later try SHALL start it again. The message SHALL say why.
+- After three losses in a row for any other cause no rule SHALL start the run a fourth time in this try. The next try SHALL be able to start it again. The count of losses SHALL begin anew with each try of the task.
 
 Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 
@@ -157,6 +158,12 @@ Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 - **When** the core reacts to the third loss
 - **Then** no rule starts the run a fourth time, and the try ends
 - **And** the next try of the task may start it again
+
+#### Scenario: A run that restarts interrupt again and again
+- **Given** a run that two restarts of the service interrupted in one try
+- **When** a third restart interrupts it in the same try
+- **Then** the run counts as failed, and no later try starts it
+- **And** the message says why
 
 ### Requirement: An agent answers, and what it says is kept apart from what was measured
 Requirement-ID: ARCH-CORE-ANSWER
@@ -179,12 +186,14 @@ Covers: svc_vizzori.decider.door -> svc_vizzori.think
 ### Requirement: Money is set aside before a run
 Requirement-ID: ARCH-CORE-MONEY
 
-- Before a run the core SHALL set its whole limit aside from the money of the task and from the limit for a day that holds over one piece of work of its trigger, and SHALL open the pass with exactly this limit. For a review one piece of work is one pull request.
+- When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count.
+- Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit. The limit of a run that is not paid from the money of the task SHALL be set aside from the limit for the day.
 - After a run the core SHALL count what sluice says it cost. When sluice answers and cannot say, the whole limit SHALL count as spent.
 - A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
+- The core SHALL ask for that cost for a day at most, also after a restart. After that the whole limit SHALL count as spent, and the tries SHALL go on.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
-- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, for a pause, for a free place or for the next day, and the pause before a further try SHALL NOT count.
+- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, for a pause or for a free place, and the pause before a further try SHALL NOT count.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 
@@ -198,6 +207,12 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **When** sluice answers again and says that each of them cost 0.40 dollars
 - **Then** 0.80 dollars count as spent, and the second try begins when its time has come
 - **And** both runs are started again
+
+#### Scenario: Nobody says what a run cost
+- **Given** a task with 6 dollars, and a failed run with a limit of 2 whose cost nobody can say yet
+- **When** a day has passed without an answer
+- **Then** the 2 dollars count as spent
+- **And** the next try begins with the 4 that are left
 
 #### Scenario: No free place for an hour
 - **Given** a task with a limit of sixty minutes that worked for ten, and then waited an hour for a free place
@@ -220,7 +235,7 @@ Requirement-ID: ARCH-CORE-DOOR
 
 A light agent today and an agent on a machine later are led in the same way.
 
-- The core SHALL reach every agent and every tool through six calls: start, listen, send, stop, state and result.
+- The core SHALL reach every agent and every tool through seven calls: start, listen, send, stop, state, result and cost. With the last one it asks what a run cost that ended without a price.
 - Each call SHALL be safe to repeat with the same number of a run.
 - The engine SHALL NOT know which kind of doer does a step.
 - To stop a run, the core SHALL first write the entry, then have sluice close the pass, then tell the doer, and then wait a short while for what can still be saved.
