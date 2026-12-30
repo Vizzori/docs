@@ -77,7 +77,7 @@ The family's decision is
 | D4 | Keycloak checks the passwords. It is installed together with vizzori and dressed as its sign-in window; vizzori has no code of its own for passwords or directories (decided on 2026-12-30) | ARCH-SIGNIN-ONE-ISSUER, ARCH-PASSWORD-PLACE |
 | D5 | Everyone who has an account in a way that is on may sign in. Signing in gives no right to change anything (decided on 2026-12-30; it was question S2) | SIGNIN-NO-RIGHT-BY-DEFAULT |
 | D6 | An administrator has a second factor, whichever way they come. A way that cannot show that one was used gives no right to make a setting weaker, and the settings of sign-in say so. For everyone else it can be turned on. It was question S3. Decided on 2026-12-30. The wording is not accepted yet | SIGNIN-SECOND-FACTOR |
-| D7 | An own account with the name of a person of the directory is refused when it is created. When the directory gets a name later that an own account has already, the form expects the password of the own account, because Keycloak looks there first, until an administrator renames it. It was question S5. Decided on 2026-12-30. The wording is not accepted yet | SIGNIN-OWN-ACCOUNTS |
+| D7 | An own account with the name of a person of the directory is refused when it is created. While the directory does not answer, only the command on the server creates one, marked as not checked, and it is locked when the directory later shows the same name. When the directory gets a name later that an own account has already, the form expects the password of the own account, because Keycloak looks there first, until an administrator renames it. It was question S5. Decided on 2026-12-30. The wording is not accepted yet | SIGNIN-OWN-ACCOUNTS |
 
 ## Open questions
 

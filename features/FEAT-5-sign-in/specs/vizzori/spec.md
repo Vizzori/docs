@@ -96,7 +96,7 @@ A team without a directory and without a provider can use vizzori too.
 - The person SHALL set their password themselves, through a link that works once and for a limited time. A forgotten password is replaced the same way.
 - No account SHALL come with a password that is the same in every installation.
 - An administrator SHALL be able to lock an own account. Its sessions end at once.
-- An own account with the name of a person of the directory SHALL be refused when it is created. When the directory does not answer, the name cannot be checked, and the account SHALL be refused with this reason.
+- An own account with the name of a person of the directory SHALL be refused when it is created. When the directory does not answer, the name cannot be checked: on the page the account SHALL be refused with this reason, and the command on the server SHALL still create it, marked as not checked, so that an installation whose directory is away can get a way in. When the directory answers again and has this name, the own account SHALL be locked until it is renamed, and the administrators SHALL be told.
 
 #### Scenario: A new person in a team without a directory
 - **Given** an installation with own accounts only
@@ -109,6 +109,12 @@ A team without a directory and without a provider can use vizzori too.
 - **When** an administrator creates an own account with the name `anna`
 - **Then** it is refused, and the reason is named
 - **And** the person from the directory signs in as before
+
+#### Scenario: A way in while the directory is away
+- **Given** an installation with a directory and own accounts, and a directory that does not answer
+- **When** whoever runs the service creates an own account by the command on the server
+- **Then** the account is created and marked as not checked
+- **And** when the directory answers again and has the same name, the own account is locked until it is renamed
 
 #### Scenario: Registering by oneself
 - **Given** an installation with own accounts turned on
