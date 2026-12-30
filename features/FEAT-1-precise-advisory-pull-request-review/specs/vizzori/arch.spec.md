@@ -277,7 +277,7 @@ Collect answers for where every setting came from.
 - Collect SHALL merge the settings in one order: the definition of the release, the settings of whoever runs the service, the settings file, the ceilings of the release.
 - The file with the settings of whoever runs the service SHALL be named by an absolute path and SHALL NOT lie in a repository under review. Otherwise no review SHALL happen, and vizzori SHALL say why.
 - The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
-- Collect SHALL read a skill that lies as a file in the repository at the same commit as the settings, before every start. The run record SHALL name the skill, its commit and its hash.
+- Collect SHALL read a skill that lies as a file in the repository at the same commit as the settings, once at the start of a task (RULES-REGISTERED-ONLY). Every run of the task SHALL get this text. When the file is missing, longer than 4 KB or not text, Collect SHALL hand on the name of the skill and the reason in its place. The run record SHALL name the skill, its commit and its hash.
 
 Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 

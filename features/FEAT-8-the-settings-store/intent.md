@@ -111,6 +111,7 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T16 | The second person is another administrator on the page, or whoever runs the service by the command on the server (CO18 and CO19 in FEAT-9). What is changed by a command on the server is in force at once, at every level, and the history marks it. One person who has both an account of the page and one of the server can confirm their own change. This is accepted, and the history shows it | SETTINGS-CONFIRM, SETTINGS-COMMANDS, SETTINGS-WHO, ARCH-SETTINGS-ONE-GUARD, PAGE-SAVE, PAGE-HISTORY |
 | T17 | A version that waits ends as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or after seven days. An administrator is told how many wait and at which level | SETTINGS-CONFIRM, PAGE-HISTORY, PAGE-SETTINGS-NOTICE |
 | T18 | Of two changes made from the same version at most one comes into force. A version that waits does not count until it is confirmed | SETTINGS-VERSIONS, ARCH-SETTINGS-ONE-GUARD |
+| T19 | Such a skill is read once at the start of a task, and every run of the task gets this text. With the store it comes from the newest commit of the main branch at that moment. A file that is missing or cannot be used, and a pull request that changes it, are treated as in R62 of FEAT-1 | SETTINGS-FILE-OR-STORE, SETTINGS-IN-FORCE |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9
 
@@ -123,9 +124,9 @@ column holds.
 | FEAT-1, RULES-REVIEWERS: a repository changes its reviewer in `.vizzori/review.yaml` | In the store, at three levels. What can be changed is the same, also the other base branches, the label that skips a review, the language and the closed paths that a repository adds (RULES-LAYERS) |
 | FEAT-1, RULES-REVIEWERS: after a wrong value the last accepted settings hold | A wrong value is not saved, so the last version simply stays in force. Settings that cannot be read stop the review (SETTINGS-REFUSED, SETTINGS-NOT-READ) |
 | FEAT-1, RULES-REVIEWERS: a limit above the ceiling counts as the ceiling | It is refused when somebody saves it. It counts as the ceiling only when the ceiling came later (SETTINGS-REFUSED, RULES-LAYERS) |
-| FEAT-1, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE: the file is read at the base commit | No settings file is read. A skill that lies as a file is still read from the main branch. A pull request cannot change what judges it (SETTINGS-FILE-OR-STORE) |
+| FEAT-1, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE: the settings file is read at the newest commit of the main branch | No settings file is read. A skill that lies as a file is still read from the main branch, at its newest commit when a task starts. A pull request cannot change what judges it (SETTINGS-FILE-OR-STORE) |
 | FEAT-1, REVIEW-MESSAGE and ARCH-RUN-RECORD: the message and the record name the commit the settings came from | They name the version of each level (SETTINGS-IN-FORCE) |
-| FEAT-1, the mark "changed the check": it also stands for a change of the settings file | A change of that file changes nothing, and gets no mark (SETTINGS-FILE-OR-STORE) |
+| FEAT-1, the mark "changed the check": it also stands for a change of the settings file | A change of that file changes nothing, and gets no mark. A change of a file that is a skill still gets it (SETTINGS-FILE-OR-STORE) |
 | FEAT-6, CORE-RULES: rules are read from the main branch | From the store, together with the other settings (SETTINGS-IN-FORCE) |
 | FEAT-6, CORE-REVIEWER-SET: wrong settings are refused, with the line | They are refused when somebody saves them, with the field (SETTINGS-REFUSED) |
 | FEAT-9, COMPANY-SECOND-PERSON: a weaker setting made on the page needs a second person | The same. Here is how it is asked and given (SETTINGS-CONFIRM) |

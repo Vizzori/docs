@@ -238,7 +238,7 @@ Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-
 Requirement-ID: SETTINGS-IN-FORCE
 
 - A saved change SHALL count for the next review of each repository it reaches, without a restart. One that waits for a second person SHALL count from its confirmation on.
-- A review under way SHALL keep its steps and its rules. What an agent is, its limits and whether it is on SHALL be read again before each of its runs.
+- A review under way SHALL keep its steps and its rules. What an agent is, its limits and whether it is on SHALL be read again before each of its runs. The text of a skill that lies as a file SHALL stay that of the start of the task (SETTINGS-FILE-OR-STORE).
 - The record of a run and the message in the pull request SHALL name the version of each level they were made with.
 
 #### Scenario: Another model
@@ -286,13 +286,20 @@ Requirement-ID: SETTINGS-FILE-OR-STORE
 
 - An installation with the store SHALL read settings only from it. A settings file in a repository SHALL then be a file like any other, and `vizzori review config --explain` SHALL say that it is not read.
 - Without the store, a review SHALL read the settings file of the repository as before.
-- A skill that lies as a file in the repository SHALL be read before every start from the newest commit of the main branch, also with the store, and the record of the run SHALL name that commit.
+- A skill that lies as a file in the repository SHALL be read from the main branch as RULES-REGISTERED-ONLY of FEAT-1 says, also with the store: once at the start of a task, and every run of the task SHALL get this text. Without the store it comes from the commit the settings came from. With the store no settings come from a commit, so it SHALL come from the newest commit of the main branch at the start of the task. The record of the run SHALL name the commit.
+- What happens when such a file is missing, longer than 4 KB or not text, and the mark of a pull request that changes it, SHALL be the same with the store.
 - A pull request SHALL NOT be able to change what it is reviewed by, in either case.
 
 #### Scenario: A pull request that edits the old file
 - **Given** an installation with the store
 - **When** a pull request turns `bugs` off in `.vizzori/review.yaml`
 - **Then** `bugs` reviews it, by the settings of the store
+
+#### Scenario: A skill with the store
+- **Given** an installation with the store, and a reviewer with a skill that lies as a file in the repository
+- **When** a pull request changes this file, and it is reviewed
+- **Then** the reviewer gets the text of the main branch
+- **And** the message is marked "changed the check"
 
 #### Scenario: Only the command, on a laptop
 - **Given** a computer with the command and no server

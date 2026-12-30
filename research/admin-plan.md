@@ -136,7 +136,7 @@ The tables go into the database of the closed part. It is described in section 3
 - **If the closed part does not answer, the review did not happen,** and the message says so. It never goes on with defaults: a lock would silently stop working.
 - Without a server nothing changes. If no address of a closed part is set, the command reads the file, as it does now. So vizzori still works for a team that runs only the command.
 
-**Check.** A model changed by the command is the model of the next review. A pull request that edits `.vizzori/review.yaml` changes nothing. A review that has begun keeps its steps and its rules. A skill that lies as a file in a repository is read before every start from the main branch, never from the branch of the pull request. The definition, the limits and the rights of an agent are read again before each of its runs, as FEAT-6 has it, so that a reviewer turned off in the middle does not start.
+**Check.** A model changed by the command is the model of the next review. A pull request that edits `.vizzori/review.yaml` changes nothing. A review that has begun keeps its steps and its rules. A skill that lies as a file in a repository is read once at the start of a task from the main branch, never from the branch of the pull request. The definition, the limits and the rights of an agent are read again before each of its runs, as FEAT-6 has it, so that a reviewer turned off in the middle does not start.
 
 ### Step 5. The graph of a review
 

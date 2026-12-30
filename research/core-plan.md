@@ -370,7 +370,7 @@ A step of a person between `select` and `message`, with the question `findings`,
 
 The service keeps the journal in Postgres from its first day. When the database is off, nothing new starts, and what is running may end. A command on a laptop needs no database: its journal is in memory, and a run that was interrupted begins again.
 
-**Which version applies.** The flow is fixed for a task. When a new release does not carry it any more, the task ends with "vizzori was updated", and its commit gets a new one (ARCH-CORE-VERSIONS). Its rules are fixed too, so a list keeps its places. Profile, limits and rights are read again for each run, so a right that was granted counts at once.
+**Which version applies.** The flow is fixed for a task. When a new release does not carry it any more, the task ends with "vizzori was updated", and its commit gets a new one (ARCH-CORE-VERSIONS). Its rules are fixed too, so a list keeps its places. Profile, limits and rights are read again for each run, so a right that was granted counts at once. The text of a skill that lies as a file stays that of the start of the task.
 
 ### 3.8. The graph of a task
 
@@ -938,7 +938,7 @@ All on 2026-12-30.
 11. A person can be asked to review a pull request in two ways: by the flow, and by hand with a button.
 12. At first vizzori only reads what became of a pipeline. Starting one is added later (section 12.4).
 13. A commit has one task for each trigger, and exactly one trigger may write into the pull request. Every other task writes into its own record, spends its own money and is replaced by its own next start for a newer commit (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C40).
-14. A skill that lies as a file in a repository is read before every start, from the commit of the main branch that the settings are read from.
+14. A skill that lies as a file in a repository is read before every start of a task, from the commit of the main branch that the settings are read from. Every run of the task gets this text.
 
 What is open is in section 12.6. The numbers in section 9 can be changed at any time.
 

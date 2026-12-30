@@ -117,8 +117,9 @@ records the commit it read.
   export to files is a second copy.
 - Approving a change to shared settings moves from a pull request on the host to vizzori. Until the
   page can do it there is no screen for it: a command and replies on the host stand in.
-- Once an installation has the store, a pull request's `.vizzori/` folder is data only and is no longer read. The
-  "changed the check" mark still applies to tests, CI and the glossary file the store names.
+- Once an installation has the store, the settings file in `.vizzori/` is data only and is no longer
+  read. A skill that lies there as a file is still read, from the main branch. The "changed the check"
+  mark still applies to tests, CI, the file of a skill and the glossary file the store names.
 - The README, [0023](0023-new-code-goes-into-vizzori.md), [0024](0024-review-is-a-set-of-configurable-reviewers.md),
   [0027](0027-heavy-agents-plug-in.md) and [0028](0028-work-is-a-flow-the-decider-runs.md) are
   amended. Where they put settings, locks, profiles, flows or the rules for images, machines and

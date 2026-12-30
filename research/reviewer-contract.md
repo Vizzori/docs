@@ -105,8 +105,9 @@ A skill is a text with a name for one kind of work, such as "our migrations" ([P
 
 - A definition names its skills. One skill can serve several reviewers.
 - Where settings have levels, the nearer list of skills takes the place of the whole list above it, unless that one is locked.
-- They come with the release or from the repository, `.vizzori/skills/<name>.md`, read before every start from the same commit of the main branch as the settings, and never from the branch of the pull request under review. So a pull request cannot change the skill that reviews it. Later they come from the store ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)).
+- They come with the release or from the repository, `.vizzori/skills/<name>.md`, read before every start from the same commit of the main branch as the settings, and never from the branch of the pull request under review. A start is the start of a task: every run of it gets the same text. So a pull request cannot change the skill that reviews it. One that changes the file of a skill carries the mark "changed the check". Later they come from the store ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)).
 - They take the place of the notes file `instructions` in [Reviewers](reviewers.md), with the same limit of 4 KB each.
+- When the file is missing there, is longer than 4 KB or is not text, the reviewer that names it does not work. The others do, and the message names the skill (R62 in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md)).
 - A skill cannot change the kinds of finding, the form of the answer, the tools or the limits.
 - The record names each skill and its hash.
 
@@ -120,7 +121,7 @@ Each step is one or two pull requests of up to 300 lines, with tests written fir
 | **2. A part, and a limit for the session** | A reviewer reviews some of the changed files, or the places in a list, and stops in time | A change in two parts: each file is shown in exactly one of them, removed lines too. At the limit the findings stay, and the files not read are named |
 | **3. What each agent did** | The record holds every file and search an agent asked for, a number for each finding, and why the agent ended | A prepared conversation gives exactly this list. Read again, the record gives the same numbers |
 | **4. More material** | The same reviewer runs again with material added to the change | The prepared model sees the added diff, marked as data. Without material nothing changes |
-| **5. Skills** | A definition names skills, and the reviewer gets them | A missing or too long skill stops the review by name. One proposed in the pull request itself is not used |
+| **5. Skills** | A definition names skills, and the reviewer gets them | A skill that is missing, too long or not text stops the reviewer that names it, and no other one, and the message names the skill. One proposed in the pull request itself is not used, and sets the mark "changed the check" |
 | **6. The verifier apart** | One finding can be verified in a run of its own, with its own limits. The limit of a reviewer then covers only its own work, and the core keeps money for verifying | The command gives the same result as before |
 | **7. Any reviewer, any model** | A definition is found by its id. Sonnet 5.6 and Haiku 5.5 can be chosen | Haiku costs more above 100,000 tokens: a request just below and just above |
 

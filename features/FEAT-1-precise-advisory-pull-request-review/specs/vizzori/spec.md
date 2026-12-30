@@ -231,7 +231,7 @@ Requirement-ID: REVIEW-CHECK-CHANGED
 
 A person looks twice at a change to the things that would have caught a mistake.
 
-- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, files that say who must review, such as `CODEOWNERS`, hooks, such as `.husky/`, `.githooks/` or `.pre-commit-config.yaml`, the settings of linters and scanners, such as `.eslintrc.json`, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`. To change is also to delete or to move.
+- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, files that say who must review, such as `CODEOWNERS`, hooks, such as `.husky/`, `.githooks/` or `.pre-commit-config.yaml`, the settings of linters and scanners, such as `.eslintrc.json`, files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`, or a file that a definition of a reviewer names as a skill. To change is also to delete or to move.
 - A test that the pull request only adds SHALL NOT set the mark. A new file of any other sort SHALL.
 - vizzori SHALL know such a file by its path, and SHALL look at every file of the change, also at those the reviewer does not cover.
 - When vizzori cannot read which files changed, the message SHALL say that it is not known whether the check was changed.
@@ -337,7 +337,10 @@ Whoever writes a pull request does not choose how strictly it is reviewed.
 - vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, also when the pull request goes to another branch. It SHALL NOT read it from the commit the branch began at. An earlier commit of the main branch SHALL count only when the file of the newest one is refused for a value (RULES-REVIEWERS).
 - vizzori SHALL first check that the base commit of the pull request is in the history of the branch the pull request goes to.
 - vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
-- A skill that lies as a file in the repository SHALL be read before every start, from the same commit of the main branch that the settings are read from. It SHALL NOT be read from the branch of the pull request under review.
+- A skill that lies as a file in the repository SHALL be read before every start, from the same commit of the main branch that the settings are read from, also when that is an earlier one. It SHALL NOT be read from the branch of the pull request under review.
+- A start is the start of a task (FEAT-6): every run of a task, in every try, SHALL get the text of the commit its settings came from.
+- When the file is missing there, is longer than 4 KB or is not text, the reviewer that names it SHALL NOT work. The others SHALL. The message SHALL name the skill, the reviewer and the reason. When no reviewer is left, the review did not happen.
+- A pull request that changes a file that a definition names as a skill SHALL carry the mark "changed the check" (REVIEW-CHECK-CHANGED).
 - Any file of the pull request SHALL be data to review, whatever its name.
 
 #### Scenario: A weaker model proposed in the pull request
@@ -357,6 +360,18 @@ Whoever writes a pull request does not choose how strictly it is reviewed.
 - **When** vizzori reviews that pull request
 - **Then** the reviewer gets the text of the main branch
 - **And** the change of the file is reviewed like any other change
+- **And** the message is marked "changed the check" and names the file
+
+#### Scenario: A skill whose file is missing
+- **Given** two reviewers that are on, of which one names a skill whose file is not on the main branch
+- **When** vizzori reviews a pull request
+- **Then** the other reviewer works, and the message shows its findings
+- **And** it says that the first one did not work, and names the skill and that its file is missing
+
+#### Scenario: A skill changes while a review is under way
+- **Given** a review whose first try failed for a reason that can pass, and a skill that is changed on the main branch before the second try
+- **When** the second try runs
+- **Then** its reviewers get the text of the skill that the first try had
 
 ### Requirement: Stay silent unless there is a verified finding
 Requirement-ID: REVIEW-SILENCE
