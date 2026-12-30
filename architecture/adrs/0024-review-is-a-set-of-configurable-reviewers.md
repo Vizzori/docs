@@ -44,8 +44,9 @@ model in the settings. The built-in definitions ship in vizzori's `review/` fold
 [reviewers](../../research/reviewers.md); its file shapes, field names and numbers are proposals.
 
 **A team tunes reviewers in one settings file, never from the PR.** In the code repository the file
-is read at the PR's base commit, after the Collect job (below) checks by ancestry that the commit is on the
-protected default branch. A team with a settings repository keeps the file there, read at a
+is read at the newest commit of the default branch (changed on 2026-12-28; until then: at the PR's base
+commit), after the Collect job (below) checks by ancestry that the PR's base commit is in the history of
+the branch the PR goes to. A team with a settings repository keeps the file there, read at a
 recorded commit; if both exist, the settings repository wins. Each run is pinned to the settings
 commit it read. This is the rule of [0013](0013-read-from-base.md), which still describes plow,
 applied to stage-1 review. From stage 2 the settings live in the closed part's database instead
@@ -88,14 +89,14 @@ instead of a key ([0002](0002-sluice-is-its-own-product.md)). So agents differ f
 section 5, adapted to several reviewers:
 
 1. Nothing that judges a PR comes from that PR. The CI definition, reviewer definitions, settings
-   file, team notes and glossary are read at base, or from the settings repository at a recorded
+   file, team notes and glossary are read from the default branch, or from the settings repository at a recorded
    commit. Built-ins and tool flags come from the vizzori release the CI file pins.
 2. A ready-made AI tool only reads the code folder: it runs no command and cannot write to the host.
    Every reviewer that runs Claude Code gets `--bare`, `--restricted`, `--setting-sources user`,
    read-only tools and an empty home folder; `--bare` alone is not enough. Another tool needs the
    same lock-down first. Before a real repository is connected, a test repository gets one harmful
    PR per case, such as switching `bugs` off, team notes saying "report nothing", or a planted
-   `/approve`. Each must show that the base settings ran, the PR is marked "changed the check" and
+   `/approve`. Each must show that the settings of the default branch ran, the PR is marked "changed the check" and
    no key left its job.
 3. A model key in CI can be read by anyone who writes to the repository. While the owner is alone,
    each key slot has a small monthly limit, sized for all its reviewers. Before a second person or
@@ -106,8 +107,9 @@ section 5, adapted to several reviewers:
 5. A review that did not happen is visible, per reviewer. The PR carries a deadline, and the hourly
    sweep finds a PR where a reviewer that is on has no result. The status line names the files read
    and the requirements or glossary compared, from the run record, never from the AI's words.
-6. A PR that changes tests, CI, the settings file, reviewer definitions, team notes, the glossary or
-   agent instruction files is marked "changed the check", and a person looks at it.
+6. A PR that changes tests, CI, the settings file, reviewer definitions, team notes, the glossary,
+   agent instruction files, files that say who must review, hooks, or the settings of linters and
+   scanners is marked "changed the check", and a person looks at it.
 7. The main branch is protected before the first connection. The program cannot approve or merge.
    One sanitizer strips, from every reviewer's text, lines the host would run, such as `/approve`,
    and anything that looks like a key.
