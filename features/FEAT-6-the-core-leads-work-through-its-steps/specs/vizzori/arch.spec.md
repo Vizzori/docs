@@ -182,7 +182,7 @@ Requirement-ID: ARCH-CORE-MONEY
 - After a run the core SHALL count what sluice says it cost. When sluice cannot say, the whole limit SHALL count as spent.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
-- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, and time spent waiting for a person, SHALL NOT count.
+- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, and the pause before a further try SHALL NOT count.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 
@@ -196,6 +196,11 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **When** the service is started again, and the task works for ten minutes more
 - **Then** the core ends the task only then
 - **And** the message says that the limit on time was reached
+
+#### Scenario: The pause before a third try
+- **Given** a task with a limit of sixty minutes, whose first two tries worked for five minutes each
+- **When** its third try begins, an hour after the second failed
+- **Then** the task has fifty minutes left
 
 ### Requirement: Every doer stands behind the same door
 Requirement-ID: ARCH-CORE-DOOR
