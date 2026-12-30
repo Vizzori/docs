@@ -193,5 +193,5 @@ can change, and stays provisional until the first measurement on a real model.
 | RV5, what silence means | C24 |
 | RV6, one definition twice | C25 |
 
-Which repositories are reviewed, what may leave the company, who pays, and how many runs work at once
+Which repositories are reviewed, which models are allowed, who pays, and how many runs work at once
 are decided in FEAT-9, "A company turns the review on for its teams".

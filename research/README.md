@@ -100,7 +100,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - other base branches by a list of patterns;
   - closed paths hold for the tools, and keys are masked before a request;
   - more files count as "the check", and a second team needs a bigger measurement of the reviewer.
-- In FEAT-9, "A company turns the review on for its teams": which repositories are reviewed, what may leave the company, who pays, who may make a review weaker, and for which load it is built.
+- In FEAT-9, "A company turns the review on for its teams": which repositories are reviewed, which models are allowed, who pays, who may make a review weaker, and for which load it is built.
 
 ## Next
 

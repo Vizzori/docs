@@ -200,7 +200,7 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - vizzori SHALL ship each reviewer as one definition: its task text, the kinds of finding it may report, its model, the paths it covers, its limits, and whether it is on.
 - A repository SHALL be able to change, in `.vizzori/review.yaml`, whether a reviewer is on, its model, its paths, its limits and how many findings it shows, each with a documented default. The task text and the kinds of finding SHALL come only from the definition.
 - Paths in the settings file SHALL only narrow what the definition covers. A limit above vizzori's ceiling SHALL count as the ceiling.
-- The settings file SHALL also hold the patterns of other base branches, the label that skips a review, and the language of the message.
+- The settings file SHALL also hold the paths that are never sent, the patterns of other base branches, the label that skips a review, and the language of the message.
 - A settings file vizzori cannot read, or one with a field or a value it does not accept, SHALL NOT stop the review. The last settings that could be read SHALL be used. When there never were any, the defaults SHALL be used. The message SHALL say which of the two happened, and SHALL name the line that is wrong. vizzori SHALL NOT ignore a setting silently.
 - A definition SHALL have a place for the skills of the reviewer (`skills`) and for the stronger agents it may hand work to (`ladder`). While neither works, a value in one of them SHALL be refused like an unknown field.
 - `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.

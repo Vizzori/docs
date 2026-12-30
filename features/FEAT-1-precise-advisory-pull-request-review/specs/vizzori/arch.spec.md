@@ -51,7 +51,7 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
 - The reviewer and the verifier SHALL have three tools: read a file, search, and list files. Each SHALL be bound to one repository and one commit before the model sees it.
-- One list of paths that are never sent SHALL hold for the diff and for all three tools. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is decided in FEAT-9.
+- One list of paths that are never sent SHALL hold for the diff and for all three tools. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. The list is a setting (RULES-REVIEWERS).
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 
