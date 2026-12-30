@@ -70,7 +70,7 @@ inputs: [diff, head-tree, requirements]
 kinds: [correctness, error-handling, security, data-loss, concurrency]
 evidence: failure-scenario
 escalates: [security, data-loss, breaking]
-paths: ["**", "!**/*.lock", "!**/generated/**"]   # * narrow only
+paths: ["**", "!**/generated/**", "!**/*.lock"]   # * narrow only; lock files with other names, such as package-lock.json, are listed as well
 maxFindings: 3             # *
 limits: { usdPerRun: 3.00, minutes: 15, turns: 40 }  # *
 mode: on                   # *
@@ -219,6 +219,7 @@ Rewritten on 2026-12-27. Until then this section described three CI jobs. The ob
 - **Sanitizing.** Every reviewer's text goes through the same sanitizer (rule 7 in [Services we need](services-we-need.md)).
 - **Repeats:**
   - A finding is identified by file, kind and the text of its lines. The reviewer is an attribute, not part of the id.
+  - After a push, a finding that shares at least half of its lines with an earlier one of the same kind counts as that one.
   - With several reviewers, findings of the same kind on the same lines are merged. We keep the higher severity and name both reviewers.
   - The record in the PR (rule 4 in [Services we need](services-we-need.md)) keeps the ids already shown. No reviewer raises them again as new.
 - **How many to show.** Each reviewer's `maxFindings`. With several reviewers also `findingsPerPr`, and each reviewer with findings keeps at least one place.

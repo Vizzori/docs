@@ -249,6 +249,7 @@ Requirement-ID: ARCH-FINDING-IDENTITY
 Not repeating a finding depends on knowing that two findings are the same one.
 
 - The identity of a finding SHALL be computed from its file, its kind and the text of its lines without their spacing. The wording of the finding and the name of the reviewer SHALL NOT be part of it.
+- A finding with another identity SHALL still count as the earlier one when it has the same file and kind and shares at least half of the lines of the longer of the two, compared by their text. One earlier finding SHALL NOT be taken for two new ones. A file that git says was renamed is the same file here (REVIEW-INCREMENTAL).
 - The record in the message SHALL hold the identity of every finding shown in the pull request, with the commit it was first shown for.
 - The record SHALL be the only source from which vizzori knows what it already showed.
 
@@ -259,6 +260,11 @@ Covers: svc_vizzori.think.selection, svc_vizzori.publish
 - **When** a later push adds ten lines above it, and the review reports the same defect in other words at line 50
 - **Then** both have the same identity
 - **And** the message does not show it as new
+
+#### Scenario: The model points at one line more
+- **Given** a finding shown for lines 6 to 8 of a file
+- **When** the review of a later push reports a finding of the same kind for lines 5 to 8, and nobody wrote these lines anew
+- **Then** the message lists it once, among the earlier ones, and says that it was found again
 
 ### Requirement: Settings are read at the base commit
 Requirement-ID: ARCH-SETTINGS-AT-BASE
@@ -356,7 +362,7 @@ Requirement-ID: ARCH-RUN-RECORD
 
 What a message says about a review can be checked later.
 
-- The runner SHALL write one record per run: the repository and commits, the settings with their sources, the model, the hash of the task text, the files read, every proposed finding with its confidence and verdict or the reason it was dropped, the tokens, the price and the time.
+- The runner SHALL write one record per run: the repository and commits, the settings with their sources, the model, the hash of the task text, the files read, every proposed finding with its confidence and verdict or the reason it was dropped, what the reviewer said was missing, the tokens, the price and the time.
 - The record SHALL be stored before the result is handed on.
 - The record SHALL NOT hold a key or a pass.
 

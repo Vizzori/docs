@@ -142,7 +142,7 @@ these places say two different things, and this feature is the newer one.
 | ARCH-ROUND: the queue lives in memory | The journal in Postgres keeps it (ARCH-CORE-JOURNAL, ARCH-CORE-RESTART) |
 | REVIEW-LIMITS, ARCH-RUN-LIMITS: verifying shares the limits of the review it belongs to | Verifying a finding is a run of its own, with a limit of its own. A part of the money of the task is kept for it (CORE-BUDGET) |
 | ARCH-PIPELINE-ORDER: the runner takes a finding through its path | The path is the same. The core leads it |
-| REVIEW-MISSING, written on the branch of the reviewer: the message says what a reviewer was missing | The message says what was still missing at the end. What the core got for the reviewer is only in the graph (CORE-MISSING) |
+| REVIEW-MISSING: the message says what a reviewer was missing | The message says what was still missing at the end. What the core got for the reviewer is only in the graph (CORE-MISSING) |
 | REVIEW-VERIFIED: only what a verifier confirmed is shown | A person who was asked about an unsure finding can confirm it, too (CORE-PERSON) |
 | REVIEW-ROUND: every open pull request is reviewed by itself | That is the default. A team can choose to be asked by hand only (CORE-REVIEWER-SET) |
 | REVIEW-BUDGET: three new findings per review | One limit for all reviewers of a pull request (CORE-REVIEWER-SET). See C14 |

@@ -79,7 +79,7 @@ A step is done when its requirements hold. The steps are in the
 
 | Step | Product requirements | Architecture requirements |
 |---|---|---|
-| 1. A command on a laptop | REVIEW-COMMAND for a branch, REVIEW-SILENCE, REVIEW-FAILURE-SCENARIO, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-ANCHOR, REVIEW-FAIL-LOUD, REVIEW-LIMITS, MODEL-CHOICE | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, ARCH-GATEWAY-RETRIES, ARCH-RUN-LIMITS, ARCH-RUN-RECORD |
+| 1. A command on a laptop | REVIEW-COMMAND for a branch, REVIEW-SILENCE, REVIEW-MISSING, REVIEW-FAILURE-SCENARIO, REVIEW-INTRODUCED-ONLY, REVIEW-CATEGORIES, REVIEW-ANCHOR, REVIEW-FAIL-LOUD, REVIEW-LIMITS, MODEL-CHOICE | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, ARCH-GATEWAY-RETRIES, ARCH-RUN-LIMITS, ARCH-RUN-RECORD |
 | 2. Replay and comparing | REVIEW-REPLAY | ARCH-SAME-REVIEW |
 | 3. Verification | REVIEW-VERIFIED, REVIEW-BUDGET | ARCH-PIPELINE-ORDER |
 | 4. A message in the pull request | REVIEW-MESSAGE, REVIEW-CHECK-CHANGED, REVIEW-INCREMENTAL, REVIEW-ADVISORY, REVIEW-UNTRUSTED, RULES-REVIEWERS, RULES-REGISTERED-ONLY | ARCH-SETTINGS-AT-BASE, ARCH-FINDING-IDENTITY, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PAUSE-PASSED-ON without the queue |
@@ -95,7 +95,7 @@ A step is done when its requirements hold. The steps are in the
 | A finding points exactly where the problem is, and does not come back as new | REVIEW-ANCHOR, REVIEW-INCREMENTAL, ARCH-FINDING-IDENTITY | spec.md, arch.spec.md |
 | A pull request has one place to look at | REVIEW-MESSAGE | spec.md |
 | Reviews happen without anyone asking, and by hand when somebody does | REVIEW-ROUND, REVIEW-COMMAND, ARCH-ROUND | spec.md, arch.spec.md |
-| People decide, and a missing review never looks like a clean one | REVIEW-ADVISORY, REVIEW-FAIL-LOUD | spec.md |
+| People decide, and a missing review never looks like a clean one | REVIEW-ADVISORY, REVIEW-FAIL-LOUD, REVIEW-MISSING | spec.md |
 | A team tunes its review, and a pull request cannot | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-CHECK-CHANGED, ARCH-SETTINGS-AT-BASE | spec.md, arch.spec.md |
 | Cost and time stay bounded | REVIEW-LIMITS, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES, ARCH-PAUSE-PASSED-ON | spec.md, arch.spec.md |
 | Text written by an attacker gets nothing | REVIEW-UNTRUSTED, ARCH-NO-EXECUTION, ARCH-KEYS-SPLIT, ARCH-PUBLISH-CHECKS, ARCH-NOT-A-DEFECT, ARCH-PROJECT-ISOLATION | spec.md, arch.spec.md |
@@ -108,7 +108,7 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice). R27 to R54 are from 2026-12-30 and have a
+model call through sluice). R27 to R60 are from 2026-12-30 and have a
 [section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
@@ -182,7 +182,8 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 
 A [review](../../research/review-2026-12-30.md) left questions open. These are the
 decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
-Every number is a default that a person can change. R38 to R54 come from the second review of the code.
+Every number is a default that a person can change. R38 to R58 come from the second review of the code. R59 and R60 come from the work on
+what a reviewer [leaves to the core](../../research/reviewer-contract.md).
 
 | ID | Decision | Applied in |
 |---|---|---|
@@ -218,6 +219,8 @@ Every number is a default that a person can change. R38 to R54 come from the sec
 | R56 | What a change adds to an open file is compared with the closed files, also with those the change does not touch. Closed paths close files and their copies, not every text that was once in them | ARCH-NO-EXECUTION |
 | R57 | A kept result of a replay counts only with the same closed paths | REVIEW-REPLAY |
 | R58 | A git from a network path is never used | ARCH-NO-EXECUTION |
+| R59 | A reviewer only reviews. When something is missing for its judgement it names it, and the core decides what happens next. Until there is a core, the message says it and nobody acts on it | REVIEW-MISSING |
+| R60 | After a push the model often points at a line more or less. A finding of the same file and kind that shares at least half of its lines with an earlier one counts as that one | ARCH-FINDING-IDENTITY |
 
 ## Open questions
 

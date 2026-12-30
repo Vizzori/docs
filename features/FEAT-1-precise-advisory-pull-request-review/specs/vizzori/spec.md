@@ -146,7 +146,7 @@ A pull request gets one place to look at, however many times it is pushed to.
 
 - vizzori SHALL write one message in a pull request and SHALL update that same message after every later push. The first message SHALL be written also when nothing was found.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
-- The length of the message SHALL be measured as it is sent, with its lines already broken. A text that does not fit SHALL be cut, with a note that the rest is in the record.
+- The length of the message SHALL be measured as it is sent, with its lines already broken. When the message does not fit, vizzori SHALL cut only its longest texts, each with a note that the rest is in the record. No finding, and neither the model nor the price, SHALL be left out because of a long text.
 - Its first line SHALL say that an AI wrote it, and that it is advice that blocks nothing. The settings SHALL choose the language of its fixed text among those the release carries, English by default. Findings SHALL be written in the language the definition of their reviewer names.
 - Findings SHALL be text with links to their lines, and not one block of code. The marks a program needs SHALL stand at the end of the message.
 - When a later review has nothing new, or only new findings that are medium or low, the message SHALL be changed in place, and nobody SHALL be told. When it has a new finding that is high, the highest severity, a new comment SHALL say so in one line and link to the message. A further try of the same review SHALL count like a later review.
@@ -363,6 +363,34 @@ vizzori speaks only when it has something verified to say.
 - **Given** a change to 15 files in which no defect is confirmed
 - **When** the review completes after reading 14 of them
 - **Then** the message says "no findings, read 14 of 15 files"
+
+### Requirement: A reviewer names what it lacked
+Requirement-ID: REVIEW-MISSING
+
+A reviewer that could not judge something says so. It neither guesses nor keeps silent.
+
+- With its findings a reviewer SHALL name what was missing for its judgement: of which sort, for which file, and why. When it had enough, it SHALL name nothing.
+- The sorts SHALL come from a fixed list: a file, the previous version, what the change is meant to do, something that has to be run, the whole repository, another repository, or something else. A sort that is not on the list, or a path that leads out of the repository, SHALL count as something else.
+- The answer SHALL have no place for a model, an agent, a machine or a person the reviewer would like to have. What happens next is not its decision.
+- The message SHALL say that something was missing, and name at most five of these things in the words of the reviewer. When no finding is shown, or when a file was missing, the beginning of the message SHALL say so, too. The record SHALL keep all of them. Of a review that did not happen they SHALL stand only in the record, like its findings.
+- Findings SHALL count whether or not something was missing. An answer that has findings and no list of what was missing SHALL count as one in which nothing was.
+
+#### Scenario: The previous version is missing
+- **Given** a reviewer that reports one finding, and says that it lacks the previous version of `src/pay.ts` to judge the rounding there
+- **When** the finding is confirmed and vizzori writes the message
+- **Then** the message shows the finding
+- **And** it says that the reviewer lacked the previous version of `src/pay.ts`, and why
+
+#### Scenario: Nothing found, and not everything seen
+- **Given** a reviewer that reports no finding, and says that a test has to be run to know
+- **When** vizzori writes the message
+- **Then** at its beginning, right below "no findings" the message says that the reviewer did not have all it needed
+
+#### Scenario: A wish that is not on the list
+- **Given** a reviewer that asks for a stronger model
+- **When** vizzori reads its answer
+- **Then** the record holds it as something else, with the reason the reviewer gave
+- **And** no other model is asked
 
 ### Requirement: Every finding names how the code fails
 Requirement-ID: REVIEW-FAILURE-SCENARIO
