@@ -52,11 +52,11 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
 - The reviewer and the verifier SHALL have four tools: read a file, read a part of the diff, search, and list files. The second one is for a diff that is too long to be shown at once. Each SHALL be bound to one repository and one commit before the model sees it.
 - One list of paths that are never sent SHALL hold for the diff, for all four tools and for everything the core hands to an agent. No tool and no other text for a model SHALL name a closed file: an agent hears only how many there are. The tool that reads the diff SHALL NOT show the change of one. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
-- A file that was moved or copied out of a closed path SHALL stay closed, also when it was changed on the way and however big the change is. When a change is too big for git to say what moved and it touches a closed file, every new file of the change SHALL be closed, and the result SHALL say how many.
+- A file that was moved or copied out of a closed path SHALL stay closed, also when it was changed on the way, however big the change is, and also when the change does not touch the closed file itself. What a change adds to an open file SHALL count as such a copy when a third of the bigger of the two stands in the other. When there is too much to compare, every file of the change that may be a copy SHALL be closed, and the result SHALL say how many. Closed paths close files by their path, and their copies, not every text that was once in them.
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 - The oldest git the review works with is 2.45. With an older one no review SHALL take place, and vizzori SHALL say at its start which version it needs and which one it found.
-- vizzori SHALL start git by its whole path. It SHALL NOT take a git from the folder it was started in or from the repository under review. When there is no other one, no review SHALL take place, and vizzori SHALL say so.
+- vizzori SHALL start git by its whole path. It SHALL NOT take a git from the folder it was started in, from the repository under review or from a network path. When there is no other one, no review SHALL take place, and vizzori SHALL say so.
 - Git SHALL write only beside the kept code. A program of vizzori SHALL bring in what was fetched once it is whole. So a git that outlived its review SHALL NOT change what others read.
 
 Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vizzori.code, svc_vizzori.think.tools -> svc_vizzori.code, svc_vizzori.think.finder -> svc_vizzori.think.tools, svc_vizzori.think.verifier -> svc_vizzori.think.tools
@@ -110,8 +110,8 @@ There is one place to look when somebody asks where the code under review was se
 - A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
 - Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold the file and the line of each, and not its text.
 - The time the mask takes SHALL grow only with the length of the text, whatever the text is.
-- A private key SHALL be masked line by line. Code that stands near one SHALL stay visible.
-- The hash of a commit, a checksum and a pinned version SHALL stay visible, so that a reviewer sees when one changes. The name of a file SHALL NOT be masked for a model.
+- A private key SHALL be masked line by line, also when code joins its lines. Code that stands near one or between its marks SHALL stay visible.
+- The hash of a commit, a checksum and a pinned version SHALL stay visible, so that a reviewer sees when one changes. A value that could as well be a key SHALL count as a checksum only when its form or its line says that it is one. The name of a file SHALL NOT be masked for a model.
 - A search SHALL look for keys in the whole file, and not only in the lines it returns.
 - The model client SHALL NOT switch to another model or another address.
 - An address with plain `http://` that leads to another machine SHALL be refused before anything is sent there, unless whoever runs vizzori allowed it with a setting. This holds for the code host, too.
@@ -205,7 +205,7 @@ Requirement-ID: ARCH-RUN-LIMITS
 vizzori counts for itself and does not wait for sluice to refuse.
 
 - The runner SHALL count the turns, the time and the money of a run, and SHALL check them before every model request.
-- Before a request the runner SHALL reckon the most it can cost, and SHALL NOT send it when that is more than is left. The reckoning is a guess on the high side, because only the provider counts exactly.
+- Before a request the runner SHALL reckon the most it can cost, and SHALL NOT send it when that is more than is left. The reckoning is a guess on the high side, with the highest of the input prices, because only the provider counts exactly.
 - The answers of the tools to one turn SHALL have a bound together. The findings that wait for the verifier SHALL share what is left, so that the first one does not use it all.
 - The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and from the prices that whoever runs the service names for the allowed models. An answer that broke off SHALL count with the most it can cost.
 - The runner SHALL write down what each request cost while the run goes on. This note SHALL stay when the run is killed and when its record cannot be stored.

@@ -61,7 +61,7 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - Before a reviewer is on for a second team, it SHALL be measured on at least 30 old changes with a known defect and on at least 30 without one. The first gives the share of changes where the defect was found, the second the share of findings that a person calls worth fixing. Both numbers SHALL be published with the release. A team is here the people who use the review, and not who pays for it.
 - Finding 6 of 7 known bugs SHALL be enough for the first team only.
 - The checks of a release SHALL fail when a reviewer that is on by default has no such numbers, unless the release is marked as one for the first team only. An installation with a release so marked SHALL refuse a list of more than 20 repositories.
-- Files that the repository of an old pull request closed SHALL be closed to the replay as well: those closed at that time and those closed today. When nobody can say which these are, the replay SHALL NOT start, and SHALL name the pull request.
+- Files that the repository of an old pull request closed SHALL be closed to the replay as well: those closed at that time and those closed today. A result that was kept with other closed paths SHALL NOT count, and nothing about a file that is closed now SHALL be sent from what was kept before. When nobody can say which these are, the replay SHALL NOT start, and SHALL name the pull request.
 - The set SHALL be read from a folder named when the replay starts. vizzori SHALL ship no part of a set that comes from private code.
 
 #### Scenario: A bug found once in three runs is not found
@@ -272,7 +272,8 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - A settings file that vizzori does not accept SHALL be refused, with the line that is wrong. vizzori SHALL NOT ignore a setting silently.
 - After a refused file the review SHALL happen only when the file is well-formed, every field in it is known and its closed paths are valid, so that only the value of some other field is wrong. Then the last settings that were accepted SHALL be used, or the defaults when there never were any. The message SHALL say which of the two happened.
 - The closed paths of the last accepted file SHALL hold then, together with those of the refused one. A refused file SHALL NOT make the list of closed paths shorter.
-- After any other refused file the review of this repository SHALL NOT happen, and the message SHALL name the line. An unknown field is such a mistake, because it may be a list of closed paths with a slip in its name.
+- After any other refused file the review of this repository SHALL NOT happen, and the message SHALL name the line. An unknown field is such a mistake, because it may be a list of closed paths with a slip in its name. For an unknown field the message SHALL name the closest known one, or all of them, and SHALL say what to do and when the review happens again.
+- A file in `.vizzori/` that vizzori does not know, and a file whose name is close to that of the settings, SHALL stop the review in the same way. The message SHALL name the file and the name it should have.
 - A definition SHALL have a place for the skills of the reviewer (`skills`). While skills do not work, a value in it SHALL be refused like an unknown field.
 - `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.
 - When a reviewer is off, the message SHALL say so.

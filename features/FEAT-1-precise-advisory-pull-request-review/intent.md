@@ -214,6 +214,10 @@ Every number is a default that a person can change. R38 to R54 come from the sec
 | R52 | No request is sent that could cost more than is left. So a run may stop with some money left | REVIEW-LIMITS, ARCH-RUN-LIMITS |
 | R53 | The findings of a reviewer that is off or no longer in the settings leave the message, and one line says so | REVIEW-INCREMENTAL |
 | R54 | A conversation ends by the count of its reminders. No field of a request is needed for that, so the list of fields stays as it is | ARCH-SINGLE-EGRESS |
+| R55 | A settings file under a name close to the right one, and a file in `.vizzori/` that vizzori does not know, stop the review. The message names the right name | RULES-REVIEWERS |
+| R56 | What a change adds to an open file is compared with the closed files, also with those the change does not touch. Closed paths close files and their copies, not every text that was once in them | ARCH-NO-EXECUTION |
+| R57 | A kept result of a replay counts only with the same closed paths | REVIEW-REPLAY |
+| R58 | A git from a network path is never used | ARCH-NO-EXECUTION |
 
 ## Open questions
 

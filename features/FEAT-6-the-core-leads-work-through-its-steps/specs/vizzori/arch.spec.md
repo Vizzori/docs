@@ -98,7 +98,7 @@ One Postgres database serves the core, the settings and the page, and none of th
 - A core that learns that another one took its place SHALL stop leading. It SHALL NOT stop a run, because the runs belong to the newer core.
 - Inside a process, a task SHALL have one leader at a time.
 - When the service sits behind a connection pooler that cannot hold a lock for a session, or that has too few connections for it, it SHALL say so at its start, within a bounded time, and SHALL NOT start.
-- Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state. The core SHALL NOT start with tables that are older than its release needs, and SHALL name the file that is missing.
+- Tables SHALL be changed only by numbered files that are applied in their order. The release before SHALL be able to write to the changed tables. Each SHALL be tried on a real Postgres, from every older state. The core SHALL NOT start with tables that are older than its release needs, and SHALL name the file that is missing.
 - An entry SHALL carry the version of its form. A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know and SHALL NOT write it again.
 - Until the first release the tables and the form of an entry MAY change without a way for old data. The numbered file that changes them SHALL say so.
 - A kind of entry or a value this release does not know SHALL set the task aside, with a line for whoever runs the service. So SHALL a journal that cannot be read. The other tasks SHALL go on.
@@ -211,7 +211,7 @@ Covers: svc_vizzori.decider.door -> svc_vizzori.think
 ### Requirement: Money is set aside before a run
 Requirement-ID: ARCH-CORE-MONEY
 
-- When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count. A task that goes on since the day before SHALL count in the new day, too. A task nobody can read SHALL count with its whole money on the day it was led.
+- When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count. A task that goes on since the day before SHALL count in the new day, too. A task nobody can read SHALL count with its whole money, and when that is not known, with the whole limit of the day on the day it was led.
 - Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit. The limit of a run that is not paid from the money of the task SHALL be set aside from the limit for the day.
 - After a run the core SHALL count what sluice says it cost. When sluice answers and cannot say, the whole limit SHALL count as spent.
 - A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. The same SHALL hold for a run that was cancelled and has no price. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
