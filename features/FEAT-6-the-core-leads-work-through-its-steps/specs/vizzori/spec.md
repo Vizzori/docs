@@ -26,11 +26,12 @@ The same work is never done twice, and one failure does not take the rest with i
 - A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
 - It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
 - A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
-- When work of a task failed for a reason that can pass, the task SHALL NOT end. It SHALL wait and try the failed work again: at most three tries in all by default, with at least ten minutes between two. Such a reason is a model, sluice or a code host that did not answer, a database that was away, or a run that was lost.
+- When work of a task failed for a reason that can pass, the task SHALL NOT end. It SHALL wait and try the failed work again: at most three tries in all, by default the second ten minutes after the first failed and the third one hour after the second failed. The pauses SHALL be a setting. Such a reason is a model, sluice or a code host that did not answer, a database that was away, or a run that was lost.
 - The message SHALL say which try it was and when the next one comes. After the last try the task SHALL end as failed, and the message SHALL say why.
 - Work that finished in an earlier try SHALL NOT be done or paid again.
 - A failure that cannot pass SHALL end the task at once: settings no review can be done with, no reviewer that is on, the money of the task used up, or a person who stopped it.
 - A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked.
+- Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
 - A newer commit SHALL end the task of the older one. Closing or merging the pull request SHALL end its task, too.
 
 #### Scenario: Asked twice
@@ -48,6 +49,18 @@ The same work is never done twice, and one failure does not take the rest with i
 - **When** the first try ends
 - **Then** the message shows the findings of the first reviewer, and says that this was try one of three and when the next one comes
 - **And** the second try starts only the reviewer that had not finished
+
+#### Scenario: An outage of forty minutes
+- **Given** a model that stops answering for forty minutes, and a review whose first try fails at the beginning of them
+- **When** the second try fails ten minutes later, and the third begins one hour after that
+- **Then** the third try succeeds, and the message shows the result
+- **And** nobody had to ask
+
+#### Scenario: One command after a longer outage
+- **Given** an outage of five hours in which the tasks of twelve commits failed after three tries, and one more task that failed because its money was used up
+- **When** whoever runs the service asks again for the commits of these five hours
+- **Then** each of the twelve gets a new task, whose message names who asked
+- **And** the one whose money was used up gets none
 
 #### Scenario: Three tries and no answer
 - **Given** a model that does not answer

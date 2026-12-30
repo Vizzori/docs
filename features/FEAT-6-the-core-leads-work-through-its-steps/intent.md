@@ -108,8 +108,8 @@ All made on 2026-12-30. The family's decision is
 | C8 | Findings of a reviewer in shadow are verified by default, and a setting turns this off | CORE-REVIEWER-SET |
 | C9 | Findings that are not in the pull request are kept with the reason, so that the page can show them | CORE-GRAPH |
 | C18 | When the verifiers are unsure and the person who was asked says "a defect", the finding is shown with the name of that person | CORE-PERSON |
-| C19 | A failure that can pass is tried again inside the same task: three tries in all, at least ten minutes apart. A failure that cannot pass ends the task at once | CORE-TASK |
-| C20 | A person can ask for a commit again after its task ended. That is a new task, and its message names who asked | CORE-TASK |
+| C19 | A failure that can pass is tried again inside the same task: three tries in all, the second ten minutes after the first failed, the third one hour after the second failed. The pauses are a setting. A failure that cannot pass ends the task at once | CORE-TASK |
+| C20 | A person can ask for a commit again after its task ended. That is a new task, and its message names who asked. After a longer outage whoever runs the service asks with one command for every commit whose task failed for a reason that can pass in a span of time | CORE-TASK |
 | C21 | A release carries at least the flow before its own while tasks of it are under way. A task whose flow is not carried ends with "vizzori was updated", and the commit gets a new task. At an orderly end the runs under way have ten minutes | ARCH-CORE-VERSIONS, ARCH-CORE-RESTART |
 | C22 | A run of a reviewer costs at most 2 dollars, one of a verifier 0.50, one on a part of a split change 1. The money of a task is counted from the reviewers that are on, plus half of that for verifying: 6 dollars with two reviewers. A person can type a sum instead. A split change has 10 dollars | CORE-BUDGET |
 | C23 | One more limit holds over all tasks of a pull request for a day: three times the money of a task. A commit waits for a quiet time of three minutes before its review starts | CORE-BUDGET, CORE-TASK, ARCH-CORE-MONEY |
@@ -140,7 +140,7 @@ these places say two different things, and this feature is the newer one.
 | ARCH-NO-EXECUTION: the tools read at the exact commit under review | The programs that prepare the work also read one commit before it (ARCH-CORE-PREPARE) |
 | REVIEW-VERIFIED: every finding goes to a verifier | Findings of a reviewer in shadow stay unverified when a setting says so, and are recorded as not verified (CORE-REVIEWER-SET, C8) |
 | ARCH-RUN-RECORD, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES: a run is the whole review, its verifying included | A [run](glossary/run.md) is one start of one agent, and each has a record and limits of its own |
-| REVIEW-ROUND: a review that did not happen for a reason that can pass is tried again on a later round | Kept, but not by a round: the task of the commit stays open and tries again by itself, three times in all and at least ten minutes apart (CORE-TASK, C19) |
+| REVIEW-ROUND: a review that did not happen for a reason that can pass is tried again on a later round | Kept, but not by a round: the task of the commit stays open and tries again by itself, three times in all, after ten minutes and after one hour more (CORE-TASK, C19) |
 | REVIEW-ROUND: a round starts a review of each commit without a result | It does so after the quiet time, and while the limit of the pull request for the day is not used up (CORE-TASK, CORE-BUDGET, C23) |
 | RULES-REVIEWERS: the settings name a reviewer by its definition | An entry has a name of its own and names the definition it uses (CORE-REVIEWER-SET, C25) |
 
