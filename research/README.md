@@ -94,7 +94,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - one definition of a reviewer can work twice, on two models;
   - names of people are kept outside the journal, and a core that was replaced stops no run.
 - In [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), R27 to R35:
-  - a new comment only for a new serious finding or for a result after a message without one, and a first line that says an AI wrote the message;
+  - a new comment only for a new finding of the highest severity or for a result after a message without one, and a first line that says an AI wrote the message;
   - the answer "not a defect", from accounts that may write to the repository, and a label that skips a review;
   - a mistake in the settings does not stop the review;
   - other base branches by a list of patterns;

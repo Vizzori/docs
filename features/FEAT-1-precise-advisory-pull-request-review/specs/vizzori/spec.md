@@ -135,7 +135,7 @@ A pull request gets one place to look at, however many times it is pushed to.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
 - Its first line SHALL say that an AI wrote it, and that it is advice that blocks nothing. The settings SHALL choose the language of its fixed text among those the release carries, English by default. Findings SHALL be written in the language the definition of their reviewer names.
 - Findings SHALL be text with links to their lines, and not one block of code. The marks a program needs SHALL stand at the end of the message.
-- When a later review has nothing new, or a new finding that is low, the message SHALL be changed in place, and nobody SHALL be told. When it has a new finding that is high or medium, a new comment SHALL say so in one line and link to the message. A further try of the same review SHALL count like a later review.
+- When a later review has nothing new, or only new findings that are medium or low, the message SHALL be changed in place, and nobody SHALL be told. When it has a new finding that is high, the highest severity, a new comment SHALL say so in one line and link to the message. A further try of the same review SHALL count like a later review.
 - When a result takes the place of a message that had none, a new comment of one line SHALL say that the review is done. At most one comment of these kinds SHALL stand: the earlier one SHALL be deleted when a new one is written.
 - The message SHALL name the changed files that were closed, and SHALL say how many other closed files an agent asked for. It SHALL say how many keys were masked. For a key in the change it SHALL name the file and the line, and never the text.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
@@ -169,8 +169,13 @@ A pull request gets one place to look at, however many times it is pushed to.
 
 #### Scenario: A serious finding after a push
 - **Given** a pull request with a message about commit C
-- **When** the review of commit D has a new finding of the highest severity
+- **When** the review of commit D has a new finding that is high
 - **Then** the message is changed in place, and one new comment of one line links to it
+
+#### Scenario: A new finding that is medium
+- **Given** a pull request with a message about commit C
+- **When** the review of commit D has a new finding that is medium
+- **Then** the message shows it, and no comment is written
 
 #### Scenario: Nothing new after a push
 - **Given** a pull request with a message about commit C
