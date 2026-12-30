@@ -184,7 +184,8 @@ paths:
             `not-allowed`: the person may not change settings. `foreign-origin`: another site sent the
             call. `fresh-sign-in-needed`: `fields` names the changes that ask for it. `no-second-factor`:
             the way the person came by cannot show that a second factor was used, and `fields` names the
-            changes that ask for it.
+            changes that ask for it. `server-only`: only whoever runs the service changes a setting of the
+            installation or removes its lock, and `fields` names it.
           content:
             application/json:
               schema:
@@ -237,12 +238,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/Refusal"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/VersionNotFound"
         "409":
           description: |
             `version-is-old`: another version has come into force since this one was made, so this one has
             ended. `newest` names the one in force. `not-waiting`: the version waits for nobody for any
             other reason. It is in force or was, was taken back or refused, or its seven days are over.
+            `breaks-below`: the version would make settings of the places in `places` impossible, and
+            they were not named when it was saved. It goes on waiting.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "422":
+          description: |
+            `settings-wrong`: the version no longer passes the checks of a save, and `fields` says why. It
+            goes on waiting.
           content:
             application/json:
               schema:
@@ -276,7 +287,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Refusal"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/VersionNotFound"
         "409":
           $ref: "#/components/responses/NotWaiting"
         "503":
@@ -308,7 +319,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Refusal"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/VersionNotFound"
         "409":
           $ref: "#/components/responses/NotWaiting"
         "503":
@@ -355,7 +366,7 @@ paths:
         "403":
           $ref: "#/components/responses/NotAllowed"
         "404":
-          $ref: "#/components/responses/NotFound"
+          $ref: "#/components/responses/VersionNotFound"
         "503":
           $ref: "#/components/responses/NotRead"
   /api/v1/models:
@@ -423,6 +434,14 @@ components:
             $ref: "#/components/schemas/Refusal"
     NotFound:
       description: "`place-unknown`: there is no such place, or the person may not see it. Which of the two is not said."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    VersionNotFound:
+      description: |
+        `place-unknown`: there is no such place, or the person may not see it. Which of the two is not
+        said. `version-unknown`: the place has no such version.
       content:
         application/json:
           schema:
@@ -499,9 +518,20 @@ components:
             by:
               type: string
               description: The level that has the lock.
+            removedBy:
+              type: string
+              enum: [administrator, server]
+              description: |
+                Who can remove the lock. `server` for one that comes from the settings of the
+                installation: only whoever runs the service, by a command. Only when `is` is true.
             means:
               type: string
               enum: [exactly, at-most]
+        serverOnly:
+          type: boolean
+          description: |
+            True for a setting of the installation. It can only be read here, and whoever runs the service
+            changes it by a command. Only an administrator gets such a setting.
         asked:
           description: What this place set, when a lock or a ceiling does not let it count.
         takes:
@@ -661,7 +691,9 @@ components:
       properties:
         code:
           type: string
-          description: For example `not-signed-in`, `not-allowed`, `fresh-sign-in-needed`, `version-is-old`, `settings-wrong`.
+          description: |
+            For example `not-signed-in`, `not-allowed`, `fresh-sign-in-needed`, `version-is-old`, `version-unknown`,
+            `server-only`, `settings-wrong`.
         message:
           type: string
           description: The reason in words, for a person.

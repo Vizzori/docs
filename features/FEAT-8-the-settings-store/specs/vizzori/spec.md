@@ -84,7 +84,7 @@ Requirement-ID: SETTINGS-LOCKS
 Requirement-ID: SETTINGS-SOURCE
 Operations: listPlaces, getSettings
 
-- For each value vizzori SHALL tell the level it comes from, the version of that level, and whether it is locked and by whom.
+- For each value vizzori SHALL tell the level it comes from, the version of that level, whether it is locked and by whom, and who can remove the lock: an administrator, or only whoever runs the service.
 - When a ceiling or a lock has cut a value down, vizzori SHALL also tell the value that was asked for.
 - The page, `vizzori settings show` and `vizzori review config --explain` SHALL give the same answer.
 
@@ -161,7 +161,7 @@ Operations: listPlaces, getSettings, saveSettings
 - The settings of the installation SHALL be an exception: only whoever runs the service SHALL be able to change them, by a command on the server. Such a change SHALL take effect at once and SHALL need no second person. An administrator SHALL see these settings.
 - While the repositories, the models or the limit for a month are missing, vizzori SHALL tell an administrator which of them, together with the list of places.
 - Until there are more roles, a person who administers a team in FEAT-9 is any administrator.
-- Every other person SHALL see the settings of the company, and SHALL NOT learn the names of repositories or teams from them.
+- Every other person SHALL see the settings of the company, except those of the installation and who is an administrator, and SHALL NOT learn the names of repositories or teams from them.
 - An agent SHALL never see or change a setting of another level than what its run was given.
 
 #### Scenario: Looking is not changing
@@ -177,11 +177,12 @@ Operations: listPlaces, getSettings, saveSettings
 
 ### Requirement: Risky changes ask who is there once more
 Requirement-ID: SETTINGS-FRESH-SIGN-IN
-Operations: saveSettings, startFreshSignIn
+Operations: saveSettings, confirmSettings, startFreshSignIn
 
 A session left open on a desk is not enough to raise a limit.
 
 - A weaker setting made on the page SHALL need a sign-in with the second factor from the last five minutes. Which settings are weaker is said by COMPANY-WEAKER of FEAT-9: among others a person or a group is given the right of an administrator, a limit is raised, a lock is removed, a reviewer is turned off or put in shadow.
+- Confirming a weaker setting on the page SHALL need the same: a sign-in with the second factor from the last five minutes.
 - It SHALL count as such a change also when it comes from bringing back an old version or from setting a value back to that of the level above.
 - Without a fresh sign-in the change SHALL be refused, with the changes that ask for it. All other changes SHALL need none.
 - vizzori SHALL ask for the password and the second factor only in its sign-in window.
@@ -192,6 +193,12 @@ A session left open on a desk is not enough to raise a limit.
 - **When** they raise the limit of a reviewer
 - **Then** it is refused, and they are asked to sign in again
 - **And** after that the same change is saved, and waits for a second person
+
+#### Scenario: Confirming from an open session
+- **Given** a version that waits, and another administrator who signed in an hour ago
+- **When** they confirm it
+- **Then** it is refused, and they are asked to sign in again
+- **And** after that they confirm it, and it is in force
 
 #### Scenario: Through the back door
 - **Given** a version from last week with a higher limit than today's
@@ -209,6 +216,8 @@ Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-
 - An account of the server SHALL count as another person than every account of the page. The history SHALL mark a confirmation by the command as such, with the account of the server. So one person who has both can confirm their own change. This is accepted, and the history shows it.
 - A version that is made by a command on the server SHALL be in force at once, also when it makes something weaker. The history SHALL mark it as made on the server. What counts as made on the server is said by ARCH-SETTINGS-ONE-GUARD.
 - A confirmation SHALL name the exact version. It SHALL be refused when another version has come into force since that one was made.
+- A version that no longer passes the checks when it is confirmed SHALL be refused with the codes of a save, and SHALL go on waiting until it ends.
+- The person who confirms on the page SHALL need the same fresh sign-in as the one who saved (SETTINGS-FRESH-SIGN-IN).
 - A version that waits SHALL hold up no other change of this level.
 - A version that waits SHALL end as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or seven days after it was saved. Taking back and refusing SHALL need no fresh sign-in, because they make nothing weaker.
 - The list of places, the start page of an administrator and `vizzori settings history` SHALL say how many versions wait and at which level.
@@ -231,6 +240,12 @@ Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-
 - **When** version 14, which was made from version 12 as well and makes nothing weaker, is saved, and then somebody confirms version 13
 - **Then** version 14 is in force, and version 13 has ended as never in force
 - **And** the confirmation is refused, and the refusal names version 14
+
+#### Scenario: What waits no longer fits
+- **Given** version 13, which waits and gives a reviewer another model
+- **When** the installation no longer allows this model, and another administrator confirms version 13
+- **Then** it is refused, and the refusal names the model
+- **And** version 13 goes on waiting, and version 12 still holds
 
 #### Scenario: Nobody confirms
 - **Given** version 13, which waits, while version 12 is in force
@@ -286,7 +301,7 @@ A review by default values would look like a real one, while a lock had stopped 
 ### Requirement: Everything can be done by commands
 Requirement-ID: SETTINGS-COMMANDS
 
-- `vizzori settings` SHALL show, set, lock, unlock, confirm, refuse, compare, bring back, export and import. `vizzori settings history` SHALL list the versions and SHALL mark what became weaker and what was made or confirmed on the server. A change by a command SHALL pass the same checks as one from the page, except the fresh sign-in and the second person, and SHALL name the account on the server as its author.
+- `vizzori settings` SHALL show, set, lock, unlock, confirm, refuse, compare, bring back, export and import. `vizzori settings history` SHALL list the versions and SHALL mark what became weaker and what was made, confirmed or refused on the server. Without a level it SHALL print for each level how many versions wait. A change by a command SHALL pass the same checks as one from the page, except the fresh sign-in and the second person, and SHALL name the account on the server as its author.
 - `export` SHALL write a level as files that a person can read. `import` SHALL show what would change and SHALL save only after a yes.
 - Importing what was just exported SHALL change nothing.
 - `import` SHALL name the level it is for. Without a name it SHALL take over the settings of the installation (ARCH-COMPANY-SETTINGS of FEAT-9).

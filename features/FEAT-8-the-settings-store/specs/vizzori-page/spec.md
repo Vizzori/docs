@@ -57,7 +57,7 @@ Requirement-ID: PAGE-LEVELS
 
 - An administrator SHALL be able to choose whose settings they see: those of the company, of a team or of a repository.
 - Each value SHALL show whether it was set here or comes from above, and from where. One set here SHALL be possible to give back to the level above.
-- A locked value SHALL say who locked it and SHALL NOT be possible to change below. For a number the page SHALL show how high it can go.
+- A locked value SHALL say who locked it and who can remove the lock, and SHALL NOT be possible to change below. For a number the page SHALL show how high it can go.
 - Before a change of the company or of a team is saved, the page SHALL say how many repositories are below it.
 
 #### Scenario: Locked above
@@ -65,13 +65,26 @@ Requirement-ID: PAGE-LEVELS
 - **When** an administrator looks at `bugs` in the settings of a repository
 - **Then** the card says that the company has locked it, and offers no other mode
 
+### Requirement: An administrator sees the settings of the installation
+Requirement-ID: PAGE-INSTALLATION
+
+- The page SHALL show an administrator the settings of the installation: the repositories and the team of each, the allowed models, the closed paths for all, the limits for a month and the runs at once.
+- They SHALL be read only. The page SHALL say that whoever runs the service changes them by the command on the server.
+- Nobody else SHALL see them.
+
+#### Scenario: The limit of a team
+- **Given** a team with a limit for a month
+- **When** an administrator looks at the settings of the installation
+- **Then** they see the limit and cannot change it there
+- **And** the page says that whoever runs the service changes it by the command
+
 ### Requirement: Saving tells the truth
 Requirement-ID: PAGE-SAVE
 
 - Until a change is saved, the page SHALL say what has changed and that it is not in force. It SHALL ask before a person leaves with a change that is not saved.
 - Saving SHALL ask for a reason. One save SHALL be one call.
 - When a save is refused, the page SHALL say why at the field that is wrong, and SHALL lose nothing that was typed.
-- When a fresh sign-in is needed, the page SHALL say for which changes, and send the person to the sign-in window. After it they SHALL find their change as they left it, and SHALL save it themselves.
+- When a fresh sign-in is needed, to save or to confirm, the page SHALL say for which changes, and send the person to the sign-in window. After it they SHALL find their change as they left it, and SHALL save it themselves.
 - When a change makes something weaker, the page SHALL say what, and that it waits for a second person. It SHALL NOT say that such a change is in force. It SHALL say who can confirm it: another administrator on the page, or whoever runs the service by the command on the server, with that command written out.
 - When another version has come into force in between, the page SHALL show both changes side by side, and SHALL overwrite nothing by itself.
 
@@ -88,7 +101,7 @@ Requirement-ID: PAGE-HISTORY
 
 - For each level the page SHALL list the versions with who, when and why, and SHALL show what one changed.
 - A version that waits for a second person SHALL be marked, with the day on which it ends by itself and who can confirm it, as in PAGE-SAVE. Another administrator SHALL be able to confirm or refuse it there, after seeing what it changes. The person who made it SHALL be able to take it back.
-- A version that was made or confirmed on the server SHALL be marked as such, with the account of the server. One that was never in force SHALL say why.
+- A version that was made, confirmed or refused on the server SHALL be marked as such, with the account of the server. One that was never in force SHALL say why.
 - An administrator SHALL be able to bring an old version back, after seeing what that changes.
 
 #### Scenario: Since when is it so
