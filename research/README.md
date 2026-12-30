@@ -96,7 +96,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 - In [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), R27 to R37:
   - a new comment only for a new finding of the highest severity or for a result after a message without one, and a first line that says an AI wrote the message;
   - the answer "not a defect", from accounts that may write to the repository, and a label that skips a review;
-  - a mistake in the settings does not stop the review;
+  - a wrong value in the settings does not stop the review. A mistake that could open a closed path does;
   - other base branches by a list of patterns;
   - closed paths are set for the installation, a repository can only add some, and they hold for the tools and for all that the core hands to an agent;
   - keys are masked before a request;
