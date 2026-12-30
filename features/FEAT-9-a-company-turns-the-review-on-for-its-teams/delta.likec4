@@ -1,0 +1,112 @@
+// FEAT-9: architecture delta: the settings of the installation.
+//
+// Everything tagged #FEAT-9 is exactly what `loam archive` folds into
+// architecture/landscape.likec4. Everything else here is context for the diagram.
+//
+// The shape: one new store, the settings of the installation. Whoever runs the
+// service writes it through the command line, and the Decider reads it before it
+// starts anything. Nothing else reaches it: no agent, and no part that reads a
+// stranger's text.
+//
+// FEAT-1 draws the command line, the Decider and Collect, and FEAT-6 the
+// journal. They are placed here again with the same words, as FEAT-1's adrs/0001
+// does with the elements it shares with FEAT-0. This feature is archived after
+// both.
+
+specification {
+  // Declared so this file parses, and previews, alone. The styles copy the fleet
+  // map's; the archive copies elements and edges, never this block.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element softwareSystem
+  element container
+  element database {
+    style {
+      shape storage
+    }
+  }
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship reads {
+    color green
+    head none
+    tail normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+  tag FEAT-9
+}
+
+model {
+  operator = person 'Whoever runs the service' {
+    #FEAT-9
+    description 'Decides for the whole installation: which repositories vizzori works for, which models are allowed, how much a month may cost and how many runs go on at once'
+  }
+
+  // Placed by FEAT-0, FEAT-1 and FEAT-6 too, with this description word for word
+  // (FEAT-1's adrs/0001). Only the settings of the installation are new here.
+  svc_vizzori = softwareSystem 'vizzori' {
+    #FEAT-9
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
+    metadata { service 'vizzori' }
+
+    // Placed by FEAT-1 too, with these descriptions word for word.
+    cli = container 'Command line' {
+      #FEAT-9
+      description 'The `vizzori review` command: reviews a branch on a laptop or one pull request by its number, replays old pull requests to measure the reviewer, and explains where each setting came from'
+    }
+    decider = container 'Decider' {
+      #FEAT-9
+      description 'Every couple of minutes asks which open pull requests have no result for their last commit, and starts a review of each. Opens a pass in sluice for each run and closes it afterwards. Limits how many runs a repository gets. Holds the key that manages passes, and no other'
+    }
+    collect = container 'Collect' {
+      #FEAT-9
+      description 'Reads the pull request and its base from the code host, fetches the code as data, and reads the review settings at the newest commit of the main branch. Holds a key that can only read'
+    }
+
+    // Placed by FEAT-6 too, with this description word for word.
+    journal = database 'Journal' {
+      #FEAT-9
+      description "The core's tables in the one Postgres database of the closed part: every task, every run with the reason it was started, every answer of a person. Entries are added and read, never changed. No code, no text of an agent, no key"
+    }
+
+    installation = database 'Settings of the installation' {
+      #FEAT-9
+      description 'Which repositories vizzori works for and the team of each, the models that are allowed, the limits for a month, and how many runs go on at once. Every change is a new version with the person who made it. No agent can read it'
+    }
+  }
+
+  operator -[calls]-> svc_vizzori.cli 'Takes over new settings of the installation, asks which repositories are on and what a month has cost' {
+    #FEAT-9
+  }
+  svc_vizzori.cli -[readsWrites]-> svc_vizzori.installation 'Checks a file of settings and stores it as a new version with the account that did it; shows the versions' {
+    #FEAT-9
+  }
+  svc_vizzori.decider -[reads]-> svc_vizzori.installation 'Asks before every start: is the repository on the list, is the model allowed, does the money of the month hold it, is a place free?' {
+    #FEAT-9
+  }
+  svc_vizzori.decider -[readsWrites]-> svc_vizzori.journal 'Notes what was open when a repository was added, and counts the money of the month' {
+    #FEAT-9
+  }
+  // Drawn by FEAT-1 too, with these words.
+  svc_vizzori.decider -[calls]-> svc_vizzori.collect 'Asks which open pull requests have no result for their last commit, then for each of them' {
+    #FEAT-9
+  }
+}
+
+views {
+  view feat_9 of svc_vizzori {
+    title 'Architecture / The settings of the installation'
+    include *
+    include operator
+  }
+}

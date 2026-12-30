@@ -1,0 +1,246 @@
+---
+owner: ybotok
+---
+
+# vizzori: for a whole company
+
+## Purpose
+
+One vizzori service works for many teams. Whoever runs it decides four things for all of them: which
+repositories it works for, which models may read their code, how much a month may cost, and how many
+agents work at the same time. A team decides the rest in the settings of its repository, and only
+within what is allowed for all.
+
+Nothing begins by accident. A new service works for no repository, and a repository that is added gets
+no flood of work for what was open before. When the money of a month ends, every pull request that
+waits for it says so.
+
+These rules hold for all work that vizzori starts. The review of pull requests is the first.
+
+## ADDED Requirements
+
+### Requirement: Only repositories on a list get work
+Requirement-ID: COMPANY-REPOSITORIES
+
+A key that can read a repository is no decision to work for it.
+
+- The service SHALL start work only for a repository that is on the list in the settings of the installation, also when a person asks for the work. The list SHALL be empty until a person fills it.
+- An entry SHALL name one repository, or a pattern for a whole group or organisation. A pattern SHALL also cover a repository that is made later.
+- An entry for one repository SHALL count before a pattern, and SHALL be able to turn that repository off.
+- `vizzori repositories` SHALL list every repository that is on, since when, and by which entry. It SHALL also name those that the key of the service can read and that are not on.
+- When a repository leaves the list, vizzori SHALL start nothing new for it and SHALL stop its tasks under way.
+- The service SHALL write nothing into a repository that is not on the list. Only the message of a task that was stopped because its repository left the list SHALL still say so.
+
+#### Scenario: A repository nobody named
+- **Given** a key that can read three repositories, and a list that names two of them
+- **When** somebody pushes to a pull request in the third
+- **Then** no task starts, and the pull request gets no message
+- **And** `vizzori repositories` names the third as not on the list
+
+#### Scenario: A group with one exception
+- **Given** a list with the pattern `payments/*`, and an entry that turns `payments/archive` off
+- **When** a new repository `payments/refunds` is made, and pull requests are opened there and in `payments/archive`
+- **Then** the one in `payments/refunds` gets a task, and the one in `payments/archive` gets none
+
+#### Scenario: A repository leaves the list
+- **Given** a repository on the list with one task under way
+- **When** a person takes it off the list
+- **Then** the task is stopped, and its passes are closed
+- **And** a later push there starts nothing
+
+### Requirement: What was open before waits for a push or a person
+Requirement-ID: COMPANY-FROM-NOW-ON
+
+A repository can have hundreds of open pull requests. Turning vizzori on does not pay for all of them.
+
+- After a repository was added, vizzori SHALL start work by itself only for a pull request that was opened after that moment or got a new push after it.
+- For a pull request that was open before, vizzori SHALL start work when a person asks for it.
+- A repository that left the list and is added again SHALL count as added anew.
+- A pull request that waits for this reason SHALL get no message. `vizzori tasks` SHALL say why it has no task.
+
+#### Scenario: Forty open pull requests
+- **Given** a repository with forty open pull requests
+- **When** it is put on the list, and one of the forty gets a new push
+- **Then** one task starts, for that push
+- **And** the other thirty-nine get no task and no message
+
+#### Scenario: A person asks for an old one
+- **Given** a pull request that was open before its repository was added
+- **When** a person asks for its review
+- **Then** the review starts
+
+### Requirement: Drafts and pull requests of bots do not start work by themselves
+Requirement-ID: COMPANY-NOT-BY-ITSELF
+
+- vizzori SHALL NOT start work by itself for a draft or for a pull request whose author is a bot. Each of the two SHALL have a setting that turns it on, for the installation and for a repository.
+- An author SHALL count as a bot when the code host says so, or when the settings name the account.
+- A draft that is marked as ready SHALL be treated like a pull request that is opened at that moment.
+- When a person asks for the work, it SHALL start for these pull requests, too.
+- A pull request that is left out for this reason SHALL get no message. `vizzori tasks` SHALL say why it has no task.
+
+#### Scenario: A draft becomes ready
+- **Given** a repository on the list, and a draft with three pushes and no task
+- **When** its author marks it as ready and pushes nothing
+- **Then** a task starts for its last commit
+
+#### Scenario: Fifty updates of dependencies
+- **Given** a bot that opens fifty pull requests in one night, and default settings
+- **When** vizzori looks for work
+- **Then** none of the fifty gets a task
+
+### Requirement: Only allowed models read the code
+Requirement-ID: COMPANY-MODELS
+
+Models differ in how long their provider keeps what it was sent. So the choice is made once for all, by whoever answers for it.
+
+- The settings of the installation SHALL name every model that is allowed, by its provider and its exact name. The list SHALL be empty until a person fills it.
+- A repository SHALL be able to choose any of them for its agents, and no other.
+- Settings that name another model, directly or through an alias, SHALL be refused, with the line that is wrong and the models that are allowed.
+- No run SHALL start on a model that is not on the list, also when the settings of the repository were accepted before the list was changed.
+- An allowed model SHALL get no more than any other. A closed path stays closed for it, and a key stays masked.
+
+#### Scenario: A repository names a model of its own choice
+- **Given** two allowed models
+- **When** the settings of a repository on the main branch name a third one in line 7
+- **Then** the settings are refused, and the message names line 7 and the two models that are allowed
+- **And** the gateway receives no request for the third model
+
+#### Scenario: A model is taken off the list
+- **Given** a repository whose reviewer works on an allowed model
+- **When** whoever runs the service takes that model off the list, and somebody pushes
+- **Then** no run starts on that model
+- **And** the message says that the reviewer did not work, because its model is not allowed any more
+
+### Requirement: Every repository has one team that pays
+Requirement-ID: COMPANY-TEAM
+
+- Every repository on the list SHALL belong to exactly one team. One that nobody gave to a team SHALL belong to the team "no team", which is counted and limited like any other.
+- Settings that give a repository to two teams SHALL be refused, with both lines.
+- What a task cost SHALL be counted for the team its repository belonged to when the task began, also when the repository goes to another team later.
+- `vizzori spend` SHALL show for a month what each team and each repository has cost, what tasks under way can still cost, and how much of each limit is left.
+- Until the settings of the installation can hold teams, every repository SHALL belong to "no team".
+
+#### Scenario: A repository moves to another team
+- **Given** a repository of team A whose tasks cost 40 dollars this month
+- **When** it is given to team B, and one more task costs 6 dollars
+- **Then** `vizzori spend` shows the 40 dollars for team A and the 6 for team B
+
+#### Scenario: Nobody named a team
+- **Given** a repository on the list without a team
+- **When** a task there costs 5 dollars
+- **Then** `vizzori spend` shows them for "no team"
+
+### Requirement: A month has a limit for the company and for each team
+Requirement-ID: COMPANY-MONTH
+
+- The installation SHALL have a limit for a calendar month. Without one, vizzori SHALL start no task and SHALL say that the limit is missing.
+- A team SHALL have a limit for a month of its own. A team without one SHALL be held by the limit of the installation only, and `vizzori spend` SHALL say so.
+- A new task SHALL start only when its whole money fits into what is left of both limits, after what was spent and what tasks under way can still cost. When it would fit after they have ended, it SHALL wait for them.
+- When it does not fit even then, the limit is used up. No new task of that team SHALL start, by itself or by hand. When it is the limit of the installation, this holds for every team.
+- A task under way SHALL go on to its end within its own money, and the tasks of other teams SHALL NOT be held up by the limit of one.
+- A task that does not start SHALL say so where its result would have been, for a pull request in its message: whose limit is used up, and that a person who administers can raise it.
+- Only a person who may administer the team or the installation SHALL be able to raise a limit. No agent, no rule and no setting of a repository can.
+- After a limit was raised or a new month has begun, what did not start SHALL start without anyone asking, for the newest commit of each pull request that is still open.
+- Until teams have limits, the limit of the installation SHALL do this work alone.
+
+#### Scenario: One team has used up its month
+- **Given** team A with a limit that is used up, team B with money left, and an installation with money left
+- **When** a pull request of each team gets a push
+- **Then** the one of team B gets a task
+- **And** the one of team A gets a message that the limit of team A for this month is used up
+
+#### Scenario: The limit is raised
+- **Given** three open pull requests of team A that got no task because its limit was used up, one of them with two pushes since
+- **When** a person who administers team A raises the limit far enough
+- **Then** three tasks start, each for the newest commit of its pull request
+
+#### Scenario: A new service without a limit
+- **Given** an installation with repositories and models, and no limit for a month
+- **When** somebody pushes to a pull request
+- **Then** no task starts
+- **And** the service says that the limit for a month is missing
+
+### Requirement: People are told before the money ends
+Requirement-ID: COMPANY-WARNED
+
+- When what was spent in a month reaches 80 percent of the limit of a team, vizzori SHALL tell the people who administer that team. For the limit of the installation it SHALL tell whoever runs the service. The share SHALL be a setting.
+- It SHALL tell them again when the limit is used up.
+- What it tells SHALL name the limit, what was spent, and what happens when the limit is used up.
+- Each of the two SHALL be told once for a limit in a month, and once more only after the limit was changed and is reached again.
+- When a team names nobody, whoever runs the service SHALL be told in their place.
+
+#### Scenario: Four fifths of the month's money
+- **Given** a team with a limit of 1,000 dollars, of which 798 are spent
+- **When** a task that costs 5 dollars ends, and then another one
+- **Then** the people who administer the team are told once, with both sums
+- **And** new tasks of the team still start
+
+### Requirement: A weaker setting is recorded with the person who made it
+Requirement-ID: COMPANY-WEAKER
+
+Whoever is judged by an agent can also want it to look away. That is allowed, and it is seen.
+
+- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer.
+- For each of them the record SHALL hold who made it, when, the value before and the value after.
+- Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
+- Where the settings are a file on the server, the record SHALL name the account of the server that took them over.
+- `vizzori settings history` SHALL list these changes for a repository, a team and the installation.
+
+#### Scenario: A reviewer is turned off by a pull request
+- **Given** a repository with two reviewers, and a pull request that turns one of them off in the settings
+- **When** the pull request is reviewed, and then merged
+- **Then** both reviewers worked on it, and its message carries the mark "changed the check"
+- **And** `vizzori settings history` shows who merged it, and that the reviewer was on before and is off now
+
+#### Scenario: A stricter setting
+- **Given** a repository with one reviewer
+- **When** a second reviewer is turned on
+- **Then** `vizzori settings history` does not list it as a weaker setting
+
+### Requirement: In the database a weaker setting needs a second person
+Requirement-ID: COMPANY-SECOND-PERSON
+
+A change in a file is seen by whoever reviews it. A change in a database is seen by nobody, unless somebody has to confirm it.
+
+- Where the settings live in the database, a weaker setting SHALL take effect only after a second person who may administer there has confirmed it.
+- The second person SHALL be another one than the person who made the change.
+- Until then the settings before it SHALL hold, whole. A version that is weaker in one place and stricter in another SHALL wait as one.
+- A confirmation SHALL hold only for the exact version that was shown.
+- A version that makes nothing weaker SHALL take effect at once.
+- The record SHALL name both people.
+- Stopping work SHALL need no second person.
+
+#### Scenario: One person alone
+- **Given** settings in the database, and a person who may administer a team
+- **When** they turn a reviewer off and then try to confirm it themselves
+- **Then** the confirmation is refused, and the reviewer still works
+
+#### Scenario: A second person confirms
+- **Given** a change that raises a limit and waits for a second person
+- **When** another person who may administer the team confirms it
+- **Then** the next task is started with the new limit
+- **And** `vizzori settings history` names both people
+
+### Requirement: So many runs go on at once, and no more
+Requirement-ID: COMPANY-AT-ONCE
+
+One busy repository does not take the places of all others.
+
+- At most 20 runs SHALL go on at once in the installation, at most 4 in one repository, and in one pull request at most as many as the agents its settings turn on for one step. For a review these are its reviewers. Each number SHALL be a setting of the installation.
+- A repository SHALL be able to lower its own numbers and SHALL NOT be able to raise them.
+- A run that finds no free place SHALL wait and SHALL NOT be lost. A free place SHALL go to the run that has waited longest among those whose repository and pull request have a place, too.
+- What waits for a person or for a pause SHALL take no place.
+- `vizzori tasks` SHALL say for each run that waits which of the numbers holds it up.
+- When a model provider asks for a pause, it SHALL hold for the key that got it. Runs on another key SHALL go on.
+
+#### Scenario: One repository with ten pushes
+- **Given** default settings, a repository with ten pull requests that get a push at once, and another repository with one
+- **When** vizzori looks for work
+- **Then** no more than 4 runs go on in the first repository
+- **And** the run of the second one does not wait for those of the first
+
+#### Scenario: Two keys and one pause
+- **Given** two provider keys, each with runs that wait for a place
+- **When** the provider asks for a pause of ten minutes for the first key
+- **Then** no run starts on the first key for ten minutes
+- **And** runs on the second key start in the meantime

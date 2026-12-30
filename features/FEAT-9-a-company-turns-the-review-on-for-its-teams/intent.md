@@ -1,0 +1,162 @@
+---
+feature: FEAT-9
+title: A company turns the review on for its teams
+status: proposed
+owner: ybotok
+---
+
+# A company turns the review on for its teams
+
+## Why
+
+FEAT-1 describes a review for one pull request, and FEAT-6 the core that leads it. Both are written
+for one team. When one service works for many teams, somebody has to answer questions that neither of
+them asks:
+
+- **Which repositories?** Without a list it is every repository the key can read. Connecting a group
+  would start a review of everything that is open there, also of what was forgotten months ago.
+- **What may leave the company?** Models differ in how long their provider keeps a request. Today one
+  line in a repository can choose any of them.
+- **Who pays?** One busy team can use up the money of all others, and nobody hears of it before the
+  reviews stop.
+- **Who may make a review weaker?** The author of a change can also be the one who turns the reviewer
+  off.
+- **How much at once?** One repository can take every place, and one provider key that needs a pause
+  stops everybody.
+
+This feature answers them, so that whoever runs the service can turn it on for a company and know what
+will happen on the first day and what a month can cost at most.
+
+## Scope
+
+**In this feature:**
+
+- the list of repositories, with patterns, and what happens to pull requests that were open before;
+- drafts and pull requests of bots;
+- the list of allowed models;
+- one team for each repository, limits for a month, a warning before they are used up, and what a pull
+  request says when they are;
+- the record of every weaker setting, and a second person where the settings live in the database;
+- numbers for runs at once, and a pause that holds for one key;
+- the load the service is built for, and how that is tried.
+
+**Not in this feature:**
+
+- the paths that are never sent and the masking of keys. They are on the reviewer's side, in FEAT-1;
+- how good a reviewer has to be before a second team gets it. That is measured on the reviewer's side;
+- the settings store with its levels and locks, sign-in, and teams on the page. Each is a feature of
+  its own. This feature says what has to hold once they are there;
+- shares of machines for each team, which come with stage 5 of the roadmap;
+- bills, and prices that a team pays inside the company.
+
+**Never:** a rule here that only a review obeys. The core knows agents, flows and triggers. The review
+is the first work that is held by these rules, and a flow that is no review is held in the same way.
+
+## How to read this feature
+
+One product changes, vizzori. Read [specs/vizzori/spec.md](specs/vizzori/spec.md) first: what whoever
+runs the service, a team and a developer get. Then
+[specs/vizzori/arch.spec.md](specs/vizzori/arch.spec.md): what keeps it honest. The view `feat_9` in
+[delta.likec4](delta.likec4) shows the one new part, the settings of the installation, and who reaches
+it. [One flow](specs/vizzori/usecases/company-first-push.likec4) walks from a repository that is added
+to the first task in it.
+
+Three words are used in one meaning only: [installation](glossary/installation.md),
+[team](glossary/team.md) and [weaker setting](glossary/weaker-setting.md). Task, run and flow mean
+what they mean in FEAT-6.
+
+**Every number here is a default that a person can change. All of them are provisional until the first
+measurement on a real model.**
+
+## Which stage needs what
+
+The stages are those of the [roadmap](../../research/roadmap.md), the steps those of the
+[plan for building the core](../../research/core-plan.md).
+
+| Stage | Product requirements | Architecture requirements |
+|---|---|---|
+| 1a, step 3 of the core: review by itself | COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, COMPANY-MODELS | ARCH-COMPANY-SETTINGS, ARCH-COMPANY-GATE, ARCH-COMPANY-SEEN |
+| 1a, step 4 of the core: many at once | COMPANY-AT-ONCE. COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED with "no team" and the one limit of the installation. COMPANY-WEAKER for files | ARCH-COMPANY-MONEY, ARCH-COMPANY-PAUSE, ARCH-COMPANY-WEAKER |
+| 1c, GitLab | The same, with groups of GitLab as patterns | |
+| Before the first company | | ARCH-COMPANY-LOAD |
+| 2, the settings store and another team | COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED for each team. COMPANY-SECOND-PERSON | ARCH-COMPANY-WEAKER for the database |
+
+## Business requirements and what keeps them
+
+| Business requirement | Kept by | Where |
+|---|---|---|
+| Nothing is reviewed that nobody chose | COMPANY-REPOSITORIES, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
+| Turning it on costs nothing for what was open before | COMPANY-FROM-NOW-ON, COMPANY-NOT-BY-ITSELF, ARCH-COMPANY-SEEN | spec.md, arch.spec.md |
+| Code goes only to models the company has allowed | COMPANY-MODELS, ARCH-COMPANY-GATE | spec.md, arch.spec.md |
+| A month costs no more than was agreed, and it is known who spent it | COMPANY-TEAM, COMPANY-MONTH, ARCH-COMPANY-MONEY | spec.md, arch.spec.md |
+| Nobody is surprised when the money ends | COMPANY-WARNED, COMPANY-MONTH | spec.md |
+| Nobody can make their own review weaker unseen | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-WEAKER | spec.md, arch.spec.md |
+| One team does not slow down the others | COMPANY-AT-ONCE, COMPANY-MONTH, ARCH-COMPANY-PAUSE | spec.md, arch.spec.md |
+| It is known before the first day whether the service can carry a company | ARCH-COMPANY-LOAD | arch.spec.md |
+
+## Decisions
+
+All made on 2026-12-30.
+
+| ID | Decision | Applied in |
+|---|---|---|
+| CO1 | Nothing is reviewed until its repository is on a list. The list is a setting of whoever runs the service, and a pattern for a group is allowed | COMPANY-REPOSITORIES |
+| CO2 | After a repository is added, only a pull request that is opened later or gets a new push is reviewed. What is open already is reviewed when a person asks | COMPANY-FROM-NOW-ON, ARCH-COMPANY-SEEN |
+| CO3 | Drafts and pull requests of bots are off by default, each with a setting | COMPANY-NOT-BY-ITSELF |
+| CO4 | Whoever runs the service names the allowed models. A repository chooses among them, and another one is refused with the line that is wrong | COMPANY-MODELS |
+| CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
+| CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
+| CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from stage 2 | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
+| CO8 | At most 20 runs at once in the installation, 4 in a repository, and in a pull request the reviewers of one task. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
+| CO9 | The service is built for 600 reviewed commits a day, 20 runs at once and 200 repositories. It is tried on the fake model before the first company, and the numbers are kept with the release | ARCH-COMPANY-LOAD |
+
+**What was filled in while writing.** These follow from the decisions, and a person can change them:
+
+| ID | Filled in | Why |
+|---|---|---|
+| CO10 | A limit is used up when the money of one more task does not fit any more, and not only at the last cent | So a month never costs more than its limit |
+| CO11 | Without a list of repositories, a list of models or a limit for a month, nothing starts, and the service names what is missing | [Decision 0011](../../architecture/adrs/0011-fail-closed.md): what cannot be checked does not go on |
+| CO12 | At stage 1 the settings of the installation are a file on the server, which a command takes over as a version | So there is a record of who changed what before the settings store exists |
+| CO13 | A pull request that is left out as old, as a draft or as one of a bot gets no message. A command says why | A message in each of them would be the noise this avoids |
+| CO14 | Putting an agent that judges in shadow counts as weaker, like turning it off | Its findings are not in the message any more |
+
+## What this leans on and changes in FEAT-1 and FEAT-6
+
+Neither is archived yet, so their requirements cannot be marked as changed here. Until they are, this
+feature is the newer one where they differ.
+
+| There | Here |
+|---|---|
+| FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. The limit for an hour stays |
+| FEAT-1, MODEL-CHOICE: a repository can change the model of a reviewer | Only to an allowed one (COMPANY-MODELS) |
+| FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause of the gateway is over, no run starts for any pull request | Only runs on the same key wait (ARCH-COMPANY-PAUSE). A pause of a code host stays as it is there |
+| FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is. The record of who merged it is new (COMPANY-WEAKER) |
+| FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |
+| FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: money is set aside for a run, within the money of the task | The same, and before it the money of the task within the month (ARCH-COMPANY-MONEY) |
+| FEAT-6, CORE-TASK: equal parts of a step start at the same time, up to the configured number | The numbers are named (COMPANY-AT-ONCE). With one reviewer the parts of a split change go one after another by default, and the flow in FEAT-6 shows four at once. See CO16 |
+| FEAT-6, CORE-GRAPH: `vizzori tasks` lists the tasks of a pull request | It also says why a pull request has none, and what a run waits for |
+| FEAT-6, CORE-STOP: a person can stop everything of one repository | Used when a repository leaves the list (COMPANY-REPOSITORIES) |
+| FEAT-6, ARCH-CORE-JOURNAL: the first entry of a task names the repository | It names the team, too. While teams do not exist the field is empty, and that is read as "no team" |
+| FEAT-6, ARCH-CORE-WATCHED: whether the service can work, and its numbers | The list, the models and the limit are among what can be missing. The money of a month is among the numbers |
+
+Two older texts say something else about time. [Decision 0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md)
+and the roadmap bring the share of a team in the money with stage 5. Here a team has a limit for a
+month from stage 2. What stays at stage 5 is the share of machines.
+
+FEAT-1 is archived first, then FEAT-6, then this feature.
+
+## Open questions
+
+Work can begin without the answers. The last column is what is built until somebody answers.
+
+| ID | Question | Blocks | Owner | Current default |
+|---|---|---|---|---|
+| CO15 | How long may a commit wait on a busy day? By a rough estimate a commit with two reviewers takes 25 minutes of runs, so 20 runs at once need more than twelve hours for 600 commits. When they all come in eight working hours, the last ones wait for hours | COMPANY-AT-ONCE, ARCH-COMPANY-LOAD | vizzori owner, after the try on the fake model | 20 at once. The try measures the wait and sets no limit for it. About 32 at once would keep up over eight hours, and more in the busiest one |
+| CO16 | May a split change have more runs at once than its reviewers? With one reviewer, eight parts and the joints go one after another, about 45 minutes at five minutes each. The plan of the core gives a task 30 | COMPANY-AT-ONCE | vizzori owner, together with FEAT-6 | No: the reviewers of one task. Proposed: for a split change, up to the number of its repository |
+| CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads, for whoever runs the service, who passes it on. Messages to people come with the reminders of stage 2 |
+| CO18 | How does a second person prove who they are before people can sign in? The database of settings comes with stage 2, and signing in with stage 4 | COMPANY-SECOND-PERSON | vizzori owner | By their own account of the server. Two people who share one account count as one |
+| CO19 | What happens in a team where only one person may administer? | COMPANY-SECOND-PERSON | vizzori owner | A weaker setting waits until a second person is named. Whoever runs the service may be the second one. Stopping work needs nobody |
+| CO20 | Which other changes are weaker: another model, `start` by hand only, a rule that lets doubtful findings go, a shorter list of closed paths? | COMPANY-WEAKER, ARCH-COMPANY-WEAKER | vizzori owner | None of these. The store keeps them as versions like every change, and they need no second person |
+| CO21 | Does the command on a laptop obey the list of repositories, the models and the month? It needs no server, so it cannot ask | COMPANY-REPOSITORIES, COMPANY-MODELS | vizzori owner, with whoever builds sluice | No. It reaches a model only through sluice, and what sluice allows for the person is what holds there |
+| CO22 | Does sluice say which provider key serves a pass? | ARCH-COMPANY-PAUSE | Whoever builds sluice | Not yet. Until then a pause holds for every run, as in FEAT-1 |
+| CO23 | How high is the limit for a month? | COMPANY-MONTH | Whoever runs the service | There is no number in a release. Without one nothing starts |
