@@ -1,0 +1,7 @@
+# Team
+
+Who pays for the work on a repository. A repository belongs to one team at a time, and a team has
+people who administer it, who are told when its money runs low.
+
+"No team" is a team, too. A repository that nobody gave to a team belongs to it, so its work is counted
+and limited like all other work.

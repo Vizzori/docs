@@ -1,0 +1,21 @@
+// vizzori: a repository is put on the list, and the first push after it.
+
+specification {
+  tag req-COMPANY-FROM-NOW-ON
+}
+
+views {
+  dynamic view uc_company_first_push {
+    #req-COMPANY-FROM-NOW-ON
+    title 'Flows / A repository is added, then somebody pushes'
+
+    operator -> svc_vizzori.cli 'takes over settings with one repository more'
+    svc_vizzori.cli -> svc_vizzori.installation 'a new version, with the account that did it'
+    svc_vizzori.decider -> svc_vizzori.installation 'the next round: which repositories are on the list?'
+    svc_vizzori.decider -> svc_vizzori.collect 'what is open in the new one?'
+    svc_vizzori.decider -> svc_vizzori.journal 'notes forty open pull requests with their last commits. No task starts'
+    svc_vizzori.decider -> svc_vizzori.collect 'a later round: what is open now?'
+    svc_vizzori.decider -> svc_vizzori.journal 'one of the forty has another last commit: a task for this one'
+    svc_vizzori.decider -> svc_vizzori.installation 'is the model allowed, does the month hold it, is a place free?'
+  }
+}
