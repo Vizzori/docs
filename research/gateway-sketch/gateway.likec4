@@ -1,0 +1,372 @@
+// The sluice gateway from the inside: a sketch, 2026-12-28, corrected 2026-12-30.
+//
+// This is a proposal drawn for discussion with the owner. It is NOT part of
+// the model loam checks: it stands alone, with its own `specification` and its
+// own likec4.config.json, so it never joins architecture/landscape.likec4.
+// Render it from the docs repo root with:
+//
+//   npx likec4@1.61.1 start research/gateway-sketch
+//
+// The words are those of the note ../gateway-money-and-limits.md; its
+// section 10 describes what is drawn here. The ids
+// `svc_sluice` and `llm` are those of FEAT-0, so that the sketch can be moved
+// into a feature later. FEAT-0 still draws the old design of five processes;
+// section 10 of the note has a table of what became of each of its parts.
+//
+// The sketch and the note agree as of 2026-12-30. The sketch also draws the
+// fallback for Copilot, in which the agent reports its spend, and says so on
+// each of its parts. The subscription to events is not drawn (the note,
+// section 11).
+//
+// sluice's code was read on 2026-12-28. It has no part yet that carries
+// requests, so nothing here was checked against running code.
+
+specification {
+  element softwareSystem
+  element container
+  element component
+  element database {
+    style {
+      shape storage
+    }
+  }
+  element table {
+    style {
+      shape storage
+    }
+  }
+
+  // Somebody else's system.
+  tag external
+
+  // The same kinds and styles as architecture/landscape.likec4.
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship reads {
+    color green
+    head none
+    tail normal
+  }
+  relationship writes {
+    color green
+    head normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+}
+
+model {
+  // ── Who comes to the gateway ─────────────────────────────────────────────
+  svc_vizzori = softwareSystem 'vizzori service' {
+    description 'The trusted service on the server with keys. Only our own code runs in it'
+
+    decider = container 'Decider' {
+      description 'The core of the service. Keeps the money of a task, gives each run a limit out of it and opens the run in the gateway. Holds the control key'
+      technology 'TypeScript'
+    }
+    lightAgents = container 'Light agents' {
+      description 'Reviewers that run inside the service. Each run holds a pass and no provider key'
+      technology 'TypeScript'
+    }
+  }
+
+  shepherd = softwareSystem 'shepherd' {
+    description 'Creates and deletes agent machines and passes on what the harness adapter reports. It only calls out and holds no sluice key'
+  }
+
+  agentMachine = softwareSystem 'Agent machine' {
+    description 'A disposable machine for one run. A heavy agent works in it behind a harness adapter. It holds a pass and no provider key; only in the fallback for Copilot also a one-hour GitHub token'
+  }
+
+  // ── Where the answers come from ──────────────────────────────────────────
+  llm = softwareSystem 'Model provider' {
+    #external
+    description 'Any provider API that takes a key. The key lies only in the gateway'
+  }
+
+  localModel = softwareSystem 'Local model' {
+    description 'A model on our own server, for example Ollama or llama.cpp. It needs no key, and only the gateway reaches it'
+  }
+
+  copilot = softwareSystem 'GitHub Copilot' {
+    #external
+    description 'Counts and bills AI credits itself; 1 credit is $0.01. First checked as a source behind the gateway. If the check fails, its requests go from the agent machine straight to GitHub'
+  }
+
+  // ── sluice ───────────────────────────────────────────────────────────────
+  svc_sluice = softwareSystem 'sluice' {
+    description 'The narrow model gateway, one process. Holds every provider key, sets money aside before each request and keeps the limits of a run and a month'
+    technology 'Rust'
+
+    dataPort = container 'Data port' {
+      description 'Takes model requests, in the format of the source, from a caller that holds a pass. Converts no formats'
+
+      signIn = component 'Sign-in' {
+        description 'Finds the run by the pass and checks the stop list in memory. A closed or stopped pass gets 403'
+      }
+      rules = component 'Request rules' {
+        description 'Lets through only the allowed fields and checks that the model is one the pass names. Refuses a request that makes the provider fetch an address'
+      }
+      reserve = component 'Reserve' {
+        description 'Counts the input and sets aside the most the request may cost. If other requests only hold the money, waits up to 60 seconds. Money used up: 402. The wait is over or the database is down: 503'
+      }
+      send = component 'Send and meter' {
+        description 'Checks the stop list once more, adds the key, passes the answer on piece by piece, reads the tokens and asks the ledger to write off the real price. A broken answer: the known part plus 20%'
+      }
+    }
+
+    controlPort = container 'Control port' {
+      description 'Its own listener. Only the decider reaches it, with the control key. Every call is logged'
+
+      runs = component 'Runs and stop' {
+        description 'Open a run, issue a pass, close. Close cuts the answers in progress at once and says whether it was recorded'
+        style {
+          color indigo
+        }
+      }
+      settings = component 'Settings' {
+        description 'Models, prices, the list of allowed fields, and the limit of a person for a month. Not addresses, not keys, not the limit of a source'
+        style {
+          color indigo
+        }
+      }
+      spend = component 'Spend' {
+        description 'Read the limit and the spend, by model, of a run or of a month, and why a run was last refused money. The fallback for Copilot: record spend that an agent reported'
+        style {
+          color indigo
+        }
+      }
+    }
+
+    state = container 'Shared state' {
+      description 'What the two ports share'
+
+      passes = component 'Passes and stop' {
+        description 'Live passes, stopped passes and the answers in progress. In memory, so stop works while the database is down. That is why one copy of the gateway runs'
+        technology 'in memory'
+        style {
+          color slate
+        }
+      }
+      sources = component 'Sources and prices' {
+        description 'A copy in memory. Address, format, key and monthly limit come from a file on the server. Models, prices and allowed fields come from the database'
+        technology 'in memory, loaded from the file and the database'
+        style {
+          color slate
+        }
+      }
+      ledger = component 'Ledger' {
+        description 'The only part that changes money. Sets aside, writes off and releases in every budget of a run in one transaction: the run and, where they apply, the month of the source and of the person'
+        style {
+          color slate
+        }
+      }
+    }
+
+    store = database 'Postgres' {
+      description 'The tables belong to the database role of sluice alone'
+      technology 'Postgres'
+
+      sources = table 'Sources and prices' {
+        description 'One row for each source, with its name in the file and its models, and one for each price of a model, with where it comes from. The list of allowed fields. No address and no key'
+      }
+      budgets = table 'Budgets' {
+        description 'One row for each budget: the amount set aside, the amount spent and the limit, except that of a source for a month, which is in the file'
+      }
+      runs = table 'Runs and passes' {
+        description 'A run: its name in the core, source, models, cap on one answer, list of budgets, time to live, whether it is closed, and its last refusal for money. Of a pass only a fingerprint is kept'
+      }
+      reservations = table 'Money set aside' {
+        description 'The holds that are still open. After a crash of the gateway they are written off whole'
+      }
+      requestLog = table 'Request log' {
+        description 'One row for each request, or for each report of an agent: when, which run and which model, the tokens by kind, the price, who reported it. Section 10 of the note has all the fields'
+      }
+      controlLog = table 'Control log' {
+        description 'Who called what on the control port'
+      }
+    }
+  }
+
+  // ── The path of a request, inside the data port ──────────────────────────
+  svc_sluice.dataPort.signIn -[calls]-> svc_sluice.dataPort.rules 'A request with a live pass'
+  svc_sluice.dataPort.rules -[calls]-> svc_sluice.dataPort.reserve 'A request of the allowed shape'
+  svc_sluice.dataPort.reserve -[calls]-> svc_sluice.dataPort.send 'Have the input counted; then the request, with money set aside'
+
+  // ── What the path asks of the shared state ───────────────────────────────
+  svc_sluice.dataPort.signIn -[reads]-> svc_sluice.state.passes 'Is the pass live, is it stopped'
+  svc_sluice.dataPort.rules -[reads]-> svc_sluice.state.sources 'Allowed fields'
+  svc_sluice.dataPort.reserve -[reads]-> svc_sluice.state.sources 'Prices'
+  svc_sluice.dataPort.reserve -[calls]-> svc_sluice.state.ledger 'Set aside the most it may cost'
+  svc_sluice.dataPort.send -[reads]-> svc_sluice.state.passes 'Still not stopped'
+  svc_sluice.dataPort.send -[reads]-> svc_sluice.state.sources 'Address, format and key'
+  svc_sluice.dataPort.send -[calls]-> svc_sluice.state.ledger 'Write off the real price'
+
+  // ── What the commands ask of the shared state ────────────────────────────
+  svc_sluice.controlPort.runs -[calls]-> svc_sluice.state.passes 'Add a pass; stop a pass and cut its answers'
+  svc_sluice.controlPort.runs -[calls]-> svc_sluice.state.ledger 'Open the budget of a run'
+  svc_sluice.controlPort.runs -[reads]-> svc_sluice.state.sources 'Does the source have this model, with a price'
+  svc_sluice.controlPort.settings -[calls]-> svc_sluice.state.sources 'Change models, prices and allowed fields'
+  svc_sluice.controlPort.settings -[calls]-> svc_sluice.state.ledger 'Change the limit of a person'
+  svc_sluice.controlPort.spend -[calls]-> svc_sluice.state.ledger 'Read spend and refusals; as the fallback, add reported spend'
+
+  // ── What lies in Postgres ────────────────────────────────────────────────
+  svc_sluice.state.ledger -[readsWrites]-> svc_sluice.store.budgets 'Limit, set aside, spent'
+  svc_sluice.state.ledger -[readsWrites]-> svc_sluice.store.reservations 'Open holds'
+  svc_sluice.state.ledger -[readsWrites]-> svc_sluice.store.requestLog 'One row for each request or report; read for the cost by model'
+  svc_sluice.state.ledger -[readsWrites]-> svc_sluice.store.runs 'The last refusal for money'
+  svc_sluice.state.ledger -[reads]-> svc_sluice.state.sources 'The limit of a source for a month'
+  svc_sluice.state.passes -[readsWrites]-> svc_sluice.store.runs 'Runs, fingerprints of passes, closures'
+  svc_sluice.state.sources -[readsWrites]-> svc_sluice.store.sources 'Loads at start, saves a change'
+  svc_sluice.controlPort -[writes]-> svc_sluice.store.controlLog 'Every control call'
+
+  // ── Who reaches which port ───────────────────────────────────────────────
+  svc_vizzori.lightAgents -[calls]-> svc_sluice.dataPort.signIn 'Model requests with a pass'
+  agentMachine -[calls]-> svc_sluice.dataPort.signIn 'Model requests with a pass'
+  svc_vizzori.decider -[calls]-> svc_sluice.controlPort.runs 'Opens a run, issues a pass, closes'
+  svc_vizzori.decider -[calls]-> svc_sluice.controlPort.settings 'Sets models and prices, reads prices'
+  svc_vizzori.decider -[calls]-> svc_sluice.controlPort.spend 'Reads spend and refusals; as the fallback, records reported spend'
+
+  // ── Where a request goes on ──────────────────────────────────────────────
+  svc_sluice.dataPort.send -[calls]-> llm 'The request, with the provider key'
+  svc_sluice.dataPort.send -[calls]-> localModel 'The request, with no key'
+  svc_sluice.dataPort.send -[calls]-> copilot 'The request, with the GitHub token. To be checked first'
+
+  // ── Around the gateway ───────────────────────────────────────────────────
+  shepherd -[calls]-> svc_vizzori.decider 'Takes heavy steps; returns progress and, as the fallback, reported spend'
+  shepherd -[calls]-> agentMachine 'Creates, feeds and deletes'
+  agentMachine -[calls]-> copilot 'Only if that check fails: requests on AI credits past the gateway'
+}
+
+views {
+  view index {
+    title 'sluice and its neighbours'
+    description 'Who comes to the gateway and where a request goes on. Copilot on AI credits is first checked as a source like the others; the way straight from the machine is the fallback'
+
+    include svc_sluice, svc_vizzori, svc_vizzori.*, shepherd, agentMachine, llm, localModel, copilot
+    // The decider uses three groups of commands; here sluice is one box, so name them on the one edge.
+    include svc_vizzori.decider -> svc_sluice with {
+      title 'Opens and closes runs, sets prices, reads spend'
+    }
+
+    style element.tag = #external {
+      color muted
+    }
+  }
+
+  view sluice_inside of svc_sluice {
+    title 'sluice from the inside'
+    description 'On the left the path of a request, on the right the commands, between them the state they share. Only the ledger changes money'
+
+    include *
+    include svc_sluice.dataPort.*, svc_sluice.controlPort.*, svc_sluice.state.*
+    include svc_vizzori.decider, svc_vizzori.lightAgents, agentMachine, llm, localModel, copilot
+    exclude svc_vizzori
+    // The ledger writes to four tables; here Postgres is one box, so name them on the one edge.
+    include svc_sluice.state.ledger -> svc_sluice.store with {
+      title 'Budgets, money set aside, request log, last refusal'
+    }
+
+    style element.tag = #external {
+      color muted
+    }
+  }
+
+  view sluice_store of svc_sluice.store {
+    title 'What lies in Postgres'
+    description 'The tables, and the part of the gateway that owns each'
+
+    include *
+    include svc_sluice.state.*, svc_sluice.controlPort
+    include svc_sluice.controlPort -> svc_sluice.state.sources with {
+      title 'Changes models and prices, checks a model'
+    }
+    include svc_sluice.controlPort -> svc_sluice.state.ledger with {
+      title 'Opens budgets, changes a limit, reads spend'
+    }
+  }
+
+  dynamic view flow_request {
+    title 'Flows / one request with a pass'
+    description 'The whole path: sign-in, rules, reserve, send, write-off'
+
+    agentMachine -> svc_sluice.dataPort.signIn 'a model request, with the pass in place of the key'
+    svc_sluice.dataPort.signIn -> svc_sluice.state.passes 'is the pass live, is it stopped'
+    svc_sluice.dataPort.signIn -> svc_sluice.dataPort.rules 'the request and its run, with the models it may use'
+    svc_sluice.dataPort.rules -> svc_sluice.state.sources 'the allowed fields'
+    svc_sluice.dataPort.rules -> svc_sluice.dataPort.reserve 'the checked request'
+    svc_sluice.dataPort.reserve -> svc_sluice.dataPort.send 'have the input counted'
+    svc_sluice.dataPort.send -> llm 'count the tokens of the input, free of charge'
+    svc_sluice.dataPort.reserve -> svc_sluice.state.ledger 'set aside the most it may cost in every budget of the pass'
+    svc_sluice.state.ledger -> svc_sluice.store.budgets 'one transaction: it fits while spent + set aside + this request is within the limit'
+    svc_sluice.dataPort.reserve -> svc_sluice.dataPort.send 'the request, with money set aside'
+    svc_sluice.dataPort.send -> svc_sluice.state.passes 'still not stopped'
+    svc_sluice.dataPort.send -> llm 'the request, with the provider key'
+    svc_sluice.dataPort.send <- llm 'the answer, piece by piece, metered as it passes'
+    agentMachine <- svc_sluice.dataPort.send 'the answer, unchanged'
+    svc_sluice.dataPort.send -> svc_sluice.state.ledger 'write off the real price and release the rest'
+    svc_sluice.state.ledger -> svc_sluice.store.requestLog 'one row: tokens, price, the price list it was counted by'
+  }
+
+  dynamic view flow_refusals {
+    title 'Flows / a wait and three refusals'
+    description 'A stopped pass, money that is only set aside, money used up, no database. A refused request gets no answer from the provider, but its input may have been counted there'
+
+    agentMachine -> svc_sluice.dataPort.signIn 'a request with a closed or stopped pass'
+    svc_sluice.dataPort.signIn -> svc_sluice.state.passes 'the pass is on the stop list'
+    agentMachine <- svc_sluice.dataPort.signIn '403'
+    agentMachine -> svc_sluice.dataPort.signIn 'a request while other requests hold the money'
+    svc_sluice.dataPort.reserve -> svc_sluice.state.ledger 'set aside the most it may cost'
+    svc_sluice.state.ledger -> svc_sluice.store.budgets 'it would fit once the others end'
+    svc_sluice.dataPort.reserve -> svc_sluice.state.ledger 'tries again for up to 60 seconds; then it goes on, or the answer is 503'
+    agentMachine -> svc_sluice.dataPort.signIn 'a request that the money left cannot pay for'
+    svc_sluice.dataPort.reserve -> svc_sluice.state.ledger 'set aside the most it may cost'
+    svc_sluice.state.ledger -> svc_sluice.store.budgets 'it would not fit even with nothing set aside'
+    svc_sluice.state.ledger -> svc_sluice.store.runs 'remember the refusal: which budget, when'
+    agentMachine <- svc_sluice.dataPort.reserve '402, naming the budget that ran out'
+    svc_vizzori.decider -> svc_sluice.controlPort.spend 'at the end of the run, after closing it: what was spent, and was money refused'
+    agentMachine -> svc_sluice.dataPort.signIn 'a request while the database is down'
+    svc_sluice.dataPort.reserve -> svc_sluice.state.ledger 'set aside the most it may cost'
+    svc_sluice.state.ledger -> svc_sluice.store.budgets 'the database does not answer'
+    agentMachine <- svc_sluice.dataPort.reserve '503 with Retry-After: the agent waits and tries again'
+  }
+
+  dynamic view flow_reported_spend {
+    title 'Flows / the fallback for Copilot: spend reported by the agent'
+    description 'Used only if Copilot cannot pass the gateway. The limit of the run is 500 credits, that is $5. The numbers are an example, one call at a time. The gateway learns of a request after it, so it stops early'
+
+    svc_vizzori.decider -> svc_sluice.controlPort.runs 'open a run with a limit of $5, that is 500 credits'
+    shepherd -> agentMachine 'creates the machine; the agent is Copilot behind its adapter'
+    agentMachine -> copilot 'a model request on AI credits'
+    agentMachine <- copilot 'the answer; Copilot says the call cost 40 credits'
+    shepherd <- agentMachine 'the spend event of the adapter: 40 credits'
+    shepherd -> svc_vizzori.decider 'progress and the reported spend'
+    svc_vizzori.decider -> svc_sluice.controlPort.spend 'record spend: this run, 40 credits, that is $0.40, reported by the agent'
+    svc_sluice.controlPort.spend -> svc_sluice.state.ledger 'add to the budgets of the run, marked as reported'
+    svc_sluice.state.ledger -> svc_sluice.store.requestLog 'one row: $0.40, reported by the agent'
+    svc_vizzori.decider <- svc_sluice.controlPort.spend '$4.70 of $5 spent; the $0.30 left is less than the last request cost: the limit is reached'
+    svc_vizzori.decider -> svc_sluice.controlPort.runs 'close the run'
+    shepherd -> svc_vizzori.decider 'learns that the step is stopped'
+    shepherd -> agentMachine 'deletes the machine'
+  }
+
+  dynamic view flow_stop {
+    title 'Flows / stop while the database is down'
+    description 'Stop lives in memory, so it works without the database. The decider repeats the call until it is recorded'
+
+    svc_vizzori.decider -> svc_sluice.controlPort.runs 'close the run'
+    svc_sluice.controlPort.runs -> svc_sluice.state.passes 'stop the pass and cut its answers in progress'
+    svc_sluice.state.passes -> svc_sluice.store.runs 'record the closure: the database does not answer'
+    svc_vizzori.decider <- svc_sluice.controlPort.runs 'cut: yes; recorded: no'
+    agentMachine -> svc_sluice.dataPort.signIn 'the next request with the same pass'
+    svc_sluice.dataPort.signIn -> svc_sluice.state.passes 'the pass is on the stop list'
+    agentMachine <- svc_sluice.dataPort.signIn '403'
+    svc_vizzori.decider -> svc_sluice.controlPort.runs 'close again, until it is recorded'
+  }
+}
