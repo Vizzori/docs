@@ -1,6 +1,6 @@
 # The page of one pull request and its run
 
-Date: 2026-12-30. **A proposal; who may open a run is settled together with the roles** (section 6). It describes the page that shows how the review of one pull request went. It has a screen of its own in [the common mock-up](https://claude.ai/artifact/RP782zTLzeLeYfroHR41xn), a private artifact in Russian with invented data. The names of steps, runs and facts are those of [the plan of the core](core-plan.md) and of the reviewer's contract, which is on a branch of its own. What these plans call a flow is called a harness on the page since 2026-12-30; here "harness" still means the program that drives agents inside a machine, such as OpenCode.
+Date: 2026-12-30. **A proposal; who may open a run is settled together with the roles** (section 6). It describes the page that shows how the review of one pull request went. It has a screen of its own in [the common mock-up](https://claude.ai/artifact/RP782zTLzeLeYfroHR41xn), a private artifact in Russian with invented data. The names of steps, runs and facts are those of [the plan of the core](core-plan.md) and of the [reviewer's contract](reviewer-contract.md). What these plans call a flow is called a harness on the page since 2026-12-30; here "harness" still means the program that drives agents inside a machine, such as OpenCode.
 
 **Decided 2026-12-30.** An agent only answers, and the core decides what happens next. The work of every agent is shown: when four agents reviewed a pull request, a person sees four and not "one reviewer". An answer of an agent that nobody checked, neither another agent nor a person, never goes into the pull request; it is shown on this page with the mark that it was not verified.
 
@@ -70,7 +70,7 @@ The page asks the closed part, and the closed part puts the journal and the reco
 
 | On the page | Source |
 |---|---|
-| Which trigger started it, and what happened | Journal, once triggers have names there: section 12.1 of the plan of the core proposes it |
+| Which trigger started it, and what happened | Journal, once triggers have names there: section 12.1 of the plan of the core and [Agents and triggers](agents-and-triggers.md) propose it |
 | Runs of a pull request, their commits | Journal of the core: a task for each commit, all of them in one call |
 | Nodes, arrows, reasons | Journal: `from`, `because`, `rule` of each run |
 | Who, model, effort | Journal: the profile with its version, the model that answered |

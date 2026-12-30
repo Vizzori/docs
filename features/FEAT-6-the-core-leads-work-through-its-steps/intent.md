@@ -41,7 +41,7 @@ see what happened:** when eight agents worked, they see eight, and why each was 
   contract with shepherd. The proposal for that contract is section 5 of the plan;
 - what a reviewer is and how it answers. That is FEAT-1, and what follows it;
 - the settings store and the page. They use the same database, and their tables are described with them;
-- flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet;
+- flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet. The rule that each trigger gets a task of its own is here already, because entries of the journal cannot be changed later;
 - asking and answering inside a pull request.
 
 **Never:** approving, blocking or merging a pull request.
@@ -54,7 +54,8 @@ get. Then [specs/vizzori/arch.spec.md](specs/vizzori/arch.spec.md): what keeps i
 `feat_6_decider` its inside. [One flow](specs/vizzori/usecases/core-review.likec4) walks through a
 big change.
 
-Six words are used in one meaning only: [core](glossary/core.md), [flow](glossary/flow.md),
+Seven words are used in one meaning only: [core](glossary/core.md), [flow](glossary/flow.md),
+[trigger](glossary/trigger.md),
 [task](glossary/task.md), [try](glossary/try.md), [run](glossary/run.md) and
 [reaction](glossary/reaction.md). Four worked examples are in section 4 of
 the plan.
@@ -95,7 +96,7 @@ the plan.
 
 The family's decision is
 [0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md). C1 to C9 and C18
-were made on 2026-12-30. C19 to C39: Decided on 2026-12-30. The wording is not accepted yet. Every
+were made on 2026-12-30. C19 to C40: Decided on 2026-12-30. The wording is not accepted yet. Every
 number is a default that a person can change.
 
 | ID | Decision | Applied in |
@@ -131,6 +132,7 @@ number is a default that a person can change.
 | C37 | The check for a pooler ends in a bounded time. One with too few connections is refused like one that cannot hold a lock | ARCH-CORE-DATABASE |
 | C38 | A task that was set aside ends when a newer commit came, as soon as a release can read it | CORE-TASK |
 | C39 | A cancelled run without a price is asked for like a failed one | ARCH-CORE-MONEY |
+| C40 | A commit has one task for each trigger, and exactly one trigger may write into the pull request. So a person's own agent may look at a commit at the same time as the review. It writes into its own record, spends its own money and is replaced by its own next start | CORE-TASK, CORE-BUDGET |
 
 ## What this changes in FEAT-1
 
@@ -152,6 +154,7 @@ these places say two different things, and this feature is the newer one.
 | ARCH-RUN-RECORD, ARCH-RUN-LIMITS, ARCH-GATEWAY-RETRIES: a run is the whole review, its verifying included | A [run](glossary/run.md) is one start of one agent, and each has a record and limits of its own |
 | REVIEW-ROUND: a review that did not happen for a reason that can pass is tried again on a later round | Kept, but not by a round: the task of the commit stays open and tries again by itself, three times in all, after ten minutes and after one hour more (CORE-TASK, C19) |
 | REVIEW-ROUND: a round starts a review of each commit without a result | It does so after the quiet time, and while the limit of the pull request for the day is not used up (CORE-TASK, CORE-BUDGET, C23) |
+| ARCH-ROUND: several triggers for one commit start one review | Kept for everything that asks for the review: a round, a press, a comment. Another [trigger](glossary/trigger.md), such as a person's own agent, gets a task of its own and writes nothing into the pull request (CORE-TASK, C40) |
 
 FEAT-1 is archived first. If it still says the old thing then, this feature marks these requirements
 as changed before it is archived itself.
@@ -189,7 +192,7 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
 
 The review also left six questions, RV1 to RV6. The
-decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code. Decided on 2026-12-30. The wording is not
+decisions are C19 to C32 in the table "Decisions" above. C33 to C39 come from the second review of the code, and C40 from the [note about agents and triggers](../../research/agents-and-triggers.md). Decided on 2026-12-30. The wording is not
 accepted yet. Every number is a default that a person can change. All of them stay provisional until
 the first measurement on a real model.
 

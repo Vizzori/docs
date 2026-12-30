@@ -16,14 +16,16 @@ a person, or go on and say what is missing.
 
 ## ADDED Requirements
 
-### Requirement: One task for one commit of a pull request
+### Requirement: One task for each trigger and commit of a pull request
 Requirement-ID: CORE-TASK
 
 The same work is never done twice, and one failure does not take the rest with it.
 
-- However often rounds and triggers ask for a commit of a pull request, it SHALL get one task.
-- A second task for the same commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a commit SHALL be under way.
-- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of the commit SHALL be led. When a newer commit came in the meantime, the task that was set aside SHALL end and SHALL NOT be led on. An older commit that a person asked for again SHALL NOT count as a newer one.
+- However often rounds and people ask for a commit of a pull request, it SHALL get one task for each trigger. The review is one trigger, and an agent of a person's own that looks at the same commit is another one.
+- Exactly one trigger SHALL be able to write into a pull request. Settings that leave open which one SHALL be refused. In this requirement "the message" is what the task of this trigger writes. Every other task says the same in its own record.
+- Every other task SHALL write only into its own record. It SHALL be paid from money of its own and SHALL take nothing from the money of the task that answers. It SHALL work at the same time as that one, and neither SHALL hold up or end the other. The next start of its own trigger for this pull request SHALL replace it.
+- A second task for the same trigger and commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a trigger and commit SHALL be under way.
+- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of this trigger and commit SHALL be led. When a newer commit came in the meantime, the task that was set aside SHALL end and SHALL NOT be led on. An older commit that a person asked for again SHALL NOT count as a newer one.
 - A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. The time SHALL be counted from the moment a round first saw the commit. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
 - It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
 - A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
@@ -35,12 +37,25 @@ The same work is never done twice, and one failure does not take the rest with i
 - A task whose money ran out only because failed runs were counted with their whole limit SHALL count as failed for a reason that can pass.
 - A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
 - Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
-- A newer commit SHALL end the task of the older one. Closing or merging the pull request SHALL end its task, too.
+- A newer commit SHALL end the task that answers for the older one. A task that writes only into its own record SHALL end when its trigger starts for the newer commit. One that no newer start replaces SHALL go on, and its record SHALL say that its commit is no longer the newest one. Closing or merging the pull request SHALL end every task that is under way for it.
 
 #### Scenario: Asked twice
 - **Given** a pull request whose last commit is being reviewed
 - **When** two rounds find it, and a person asks for the same review
 - **Then** one task exists for this commit
+
+#### Scenario: A person's own agent beside the review
+- **Given** a pull request whose last commit is being reviewed, and a trigger of a person that starts an agent of their own
+- **When** the person starts it for the same commit
+- **Then** both tasks go on at the same time
+- **And** only the review writes into the pull request, and the answer of the agent is in the record of its own task
+- **And** what the agent costs is not taken from the money of the review
+
+#### Scenario: Two agents of a person's own after a push
+- **Given** two tasks that write only into their records, one of a trigger that starts at every new commit and one that a person started by hand
+- **When** a newer commit is pushed
+- **Then** the first one ends, and its trigger gets a task for the newer commit
+- **And** the second one goes on, and its record says that its commit is no longer the newest one
 
 #### Scenario: Five pushes in a row
 - **Given** a quiet time of three minutes
@@ -341,7 +356,7 @@ Nobody has to wait for an unsure verifier to learn what their rule does.
 ### Requirement: A review stays within its money
 Requirement-ID: CORE-BUDGET
 
-Two limits hold. Each task has money of its own. Over all tasks of one pull request there is one more limit, for a day.
+Two limits hold. Each task has money of its own. Over all tasks of one trigger for one pull request there is one more limit, for a day. What answers in the pull request and what writes only into a record of its own never share one.
 
 - The core SHALL start a run only when the most it may cost still fits into the money of the task. The more expensive run of CORE-STRONGER-AGENT is not paid from that money, and SHALL start only when it fits into what is left of the limit for the day.
 - By default a run of a reviewer SHALL cost at most 2 dollars, a run of a verifier 0.50 dollars, and a run of an agent on one part of a split change 1 dollar.

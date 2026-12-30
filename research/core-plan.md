@@ -326,7 +326,7 @@ rules:
 
 | Step | Fixed | Can be chosen |
 |---|---|---|
-| Start | One task for a commit. A newer commit ends the older task | `start` |
+| Start | One task for each trigger and commit, and only the review writes into the pull request. A newer commit ends the older task | `start` |
 | `collect` | All of it | |
 | `split` | Each changed file is in exactly one part, or named as not reviewed | `split` |
 | `look` | One failed reviewer does not stop the others | `reviewers`, `order`; rules for `broke`, `refused`, `limit`, `too-big`, `missing` |
@@ -479,7 +479,7 @@ steps:
 
 ```yaml
 flow: review
-on: { round: open-pull-requests }   # a pull request at one commit is one task
+on: { round: open-pull-requests }   # for this trigger a pull request at one commit is one task
 owner: team
 budget: { money: 6usd, time: 60m }  # counted from two reviewers that are on, and minutesPerPr of the settings
 steps:
@@ -936,6 +936,8 @@ All on 2026-12-30.
 10. An answer of an agent that nobody checked never goes into a pull request, and no setting changes that.
 11. A person can be asked to review a pull request in two ways: by the flow, and by hand with a button.
 12. At first vizzori only reads what became of a pipeline. Starting one is added later (section 12.4).
+13. A commit has one task for each trigger, and exactly one trigger may write into the pull request. Every other task writes into its own record, spends its own money and is replaced by its own next start (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C40).
+14. A skill that lies as a file in a repository is read before every start, from the commit of the main branch that the settings are read from.
 
 What is open is in section 12.6. The numbers in section 9 can be changed at any time.
 
@@ -962,7 +964,7 @@ Added on 2026-12-30, after the plan was accepted. Sections 12.1 and 12.2 follow 
 
 | Who | What belongs to it |
 |---|---|
-| **The trigger** | Its name. When it starts, where, and for whose money. Which flow or which agent. What makes two starts the same work, and what a newer start does to an older one. For a review: a pull request at one commit is one task, and a newer commit ends the older task. `start` of section 3.5 moves here |
+| **The trigger** | Its name. When it starts, where, and for whose money. Which flow or which agent. What makes two starts the same work, and what a newer start does to an older one. For every trigger a pull request at one commit is one task (C40 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). For the review a newer commit ends the older task. `start` of section 3.5 moves here |
 | **The flow `review`,** which comes with the release | `reviewers`, `order`, `verifier`, `verifyShadow`, `split`, `findingsPerPr`, its fixed steps, and what the message says |
 | **The core,** for every flow | Money and time, numbers of runs, the journal and the graph, the form of rules and their ceilings, "stop", restart, and the rule of section 12.2 |
 
@@ -1042,4 +1044,4 @@ It also becomes a step that can be added to the flow `review`, beside the questi
 - The scopes at GitLab are concluded from their descriptions. A CI that reports to GitHub only by the older commit statuses may need one more right.
 - **At GitHub a review names its commit. The documented answer about approvals at GitLab does not.** There the core has to compare the time of the approval with the time the last commit came. When it cannot tell, the approval does not count and the person is asked again. Whether this works has to be tried.
 
-**What changes elsewhere, once this is accepted.** In FEAT-6: CORE-TASK and CORE-REVIEWER-SET become promises of the flow `review`, and there are new requirements for triggers, for section 12.2, for the pipeline and for the review by a person. ADR 26 and ADR 28 get the trigger with a name. Whether a request for a review fits FEAT-1 is for the reviewer's side to say.
+**What changes elsewhere, once this is accepted.** In FEAT-6: CORE-TASK and CORE-REVIEWER-SET become promises of the flow `review`, and there are new requirements for triggers, for section 12.2, for the pipeline and for the review by a person. ADR 26 and ADR 28 get the trigger with a name. Whether a request for a review fits FEAT-1 is for the reviewer's side to say. Which events can start work, and what every trigger says, is in [Agents and triggers](agents-and-triggers.md).

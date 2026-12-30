@@ -337,6 +337,7 @@ Whoever writes a pull request does not choose how strictly it is reviewed.
 - vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, also when the pull request goes to another branch. It SHALL NOT read it from the commit the branch began at. An earlier commit of the main branch SHALL count only when the file of the newest one is refused for a value (RULES-REVIEWERS).
 - vizzori SHALL first check that the base commit of the pull request is in the history of the branch the pull request goes to.
 - vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
+- A skill that lies as a file in the repository SHALL be read before every start, from the same commit of the main branch that the settings are read from. It SHALL NOT be read from the branch of the pull request under review.
 - Any file of the pull request SHALL be data to review, whatever its name.
 
 #### Scenario: A weaker model proposed in the pull request
@@ -350,6 +351,12 @@ Whoever writes a pull request does not choose how strictly it is reviewed.
 - **When** vizzori reviews it
 - **Then** the text of that file is reviewed like any other file
 - **And** the message contains no approval
+
+#### Scenario: A skill changed in the pull request
+- **Given** a reviewer with a skill that lies as a file on the main branch, and a pull request that changes this file
+- **When** vizzori reviews that pull request
+- **Then** the reviewer gets the text of the main branch
+- **And** the change of the file is reviewed like any other change
 
 ### Requirement: Stay silent unless there is a verified finding
 Requirement-ID: REVIEW-SILENCE
