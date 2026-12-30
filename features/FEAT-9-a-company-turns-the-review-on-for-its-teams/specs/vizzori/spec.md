@@ -134,17 +134,23 @@ Requirement-ID: COMPANY-CLOSED-PATHS
 
 Some files never go to a model. Which ones is decided once for all, and a team can only be stricter.
 
-- The settings of the installation SHALL hold the list of closed paths, which are never sent to a model. Only whoever runs the service SHALL be able to change it, and it SHALL hold for every repository.
+- The settings of the installation SHALL hold the list of closed paths, which are never sent to a model. Only whoever runs the service SHALL be able to change it, and it SHALL hold for every repository. It SHALL be added to the closed paths a release brings, and SHALL NOT replace them.
+- A pattern SHALL mean what it means in `.gitignore`. One that is not understood SHALL be refused, with its line, here and in the settings of a repository.
 - A repository SHALL be able to add closed paths in its own settings. They SHALL hold for this repository only.
 - A repository SHALL NOT be able to take away a path that the installation closed. Settings with an entry that opens such a path SHALL be refused, with the line that is wrong.
-- Settings that are refused or cannot be read SHALL NOT make the list of closed paths shorter. When nobody can read which paths they close, no work SHALL start in this repository (RULES-REVIEWERS of FEAT-1).
+- Settings that are refused or cannot be read SHALL NOT make the list of closed paths shorter. When they may close more than vizzori understands, no work SHALL start in this repository (RULES-REVIEWERS of FEAT-1).
 - Every run SHALL get both lists as one. A path that is on either of them is closed.
 
 #### Scenario: A repository tries to open a closed path
 - **Given** an installation that closed `secrets/**`, and a repository that closed `customers/**` as well
 - **When** new settings of the repository try to open `secrets/**`
 - **Then** they are refused, and the message names the line
-- **And** the next run gets both paths as closed
+- **And** no run starts in this repository until they are mended
+
+#### Scenario: Closed paths of the release and of the installation
+- **Given** a release that closes `*.pem`, and an installation that closes `customers/**`
+- **When** a run starts
+- **Then** it gets both patterns as closed
 
 ### Requirement: Every repository has one team that pays
 Requirement-ID: COMPANY-TEAM

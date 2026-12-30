@@ -25,6 +25,8 @@ Requirement-ID: ARCH-COMPANY-SETTINGS
 - A new version SHALL hold from the next start of a task or a run. It SHALL need no restart of the service.
 - When the repositories, the allowed models or the limit for a month are missing, or the settings cannot be read, nothing new SHALL start. The service SHALL name each thing that is missing in its answer to whether it can work.
 - At its start and at every new version of the settings the service SHALL name, in the same answer, each agent that is on by default and whose model is not on the list. For a review these are its reviewers and its verifier.
+- What the installation set for a definition SHALL hold for every entry of a repository that uses it, whatever its name: off stays off, a limit is not raised, and a path that was left out stays out.
+- The file that is taken over SHALL be named by an absolute path and SHALL NOT lie in a repository on the list.
 - A setting of a repository SHALL NOT change a setting of the installation. No agent and no process that reads code under review SHALL be able to read or write them.
 
 Covers: vizzori, operator, svc_vizzori.installation, svc_vizzori.cli, operator -> svc_vizzori.cli, svc_vizzori.cli -> svc_vizzori.installation
@@ -44,6 +46,11 @@ Covers: vizzori, operator, svc_vizzori.installation, svc_vizzori.cli, operator -
 - **Given** an installation that allows one model, and a release that moves a reviewer that is on by default to another one
 - **When** the service starts with this release
 - **Then** its answer to whether it can work names the reviewer and the model that is not allowed
+
+#### Scenario: A second entry with a higher limit
+- **Given** an installation that lets a run of one definition cost 1 dollar
+- **When** a repository adds an entry of another name that uses this definition and asks for 5
+- **Then** a run of this entry costs at most 1 dollar
 
 ### Requirement: Every start passes the same gate
 Requirement-ID: ARCH-COMPANY-GATE

@@ -117,6 +117,8 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO27 | Taking a closed path away is a weaker setting | COMPANY-WEAKER |
 | CO28 | Looking for work takes fewer than half of the requests a code host allows | ARCH-COMPANY-ROUND |
 | CO30 | An installation whose release is marked as one for the first team only takes at most 20 repositories | COMPANY-REPOSITORIES |
+| CO32 | The closed paths of the installation are added to those of the release. A pattern means what it means in `.gitignore`, and one that is not understood is refused | COMPANY-CLOSED-PATHS |
+| CO33 | What the installation set for a definition holds for every entry that uses it. The file with its settings lies outside every repository on the list | ARCH-COMPANY-SETTINGS |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -141,7 +143,7 @@ they are, this feature is the newer one where they differ.
 | FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause that a model provider asked for is over, no run starts on the key that got it | Leaned on. Here is how the Decider knows the key (ARCH-COMPANY-PAUSE). While the review has one key, that is still every review. A pause of a code host stays as it is there |
 | FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is, also for a draft and for a pull request of a bot, which get no review (COMPANY-NOT-BY-ITSELF). The record of who merged it is new (COMPANY-WEAKER) |
 | FEAT-1, REVIEW-REPLAY: an installation with a release for the first team only refuses more than 20 repositories | The same, and what happens when a pattern grows (COMPANY-REPOSITORIES) |
-| FEAT-1, RULES-REVIEWERS: a refused settings file gives way to the last one that could be read, and makes no list of closed paths shorter | Leaned on, also for a model that is not allowed (COMPANY-MODELS, COMPANY-CLOSED-PATHS) |
+| FEAT-1, RULES-REVIEWERS: a settings file with a wrong value gives way to the last one that was accepted, any other mistake stops the review, and none makes the list of closed paths shorter | Leaned on, also for a model that is not allowed (COMPANY-MODELS, COMPANY-CLOSED-PATHS) |
 | FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |
 | FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: the money of a task is set aside from the limit of a pull request for a day when the task begins, and the limit of a run from the money of the task | The same, and before it the money of the task within the month. The more expensive run, which the task does not pay, is set aside from the month by itself (ARCH-COMPANY-MONEY) |
 | FEAT-6, CORE-TASK: a second task for a commit only when a person asks or a release ended the first | The same. What did not start for lack of money has not ended either, so its start after a raise is no second task (COMPANY-MONTH) |
