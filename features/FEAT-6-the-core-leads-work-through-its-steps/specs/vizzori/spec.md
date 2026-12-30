@@ -31,7 +31,7 @@ The same work is never done twice, and one failure does not take the rest with i
 - A try SHALL begin only when no pause holds for the side that failed. The time of a pause SHALL NOT count as a try. Tasks that failed for the same cause SHALL begin their next try spread over ten minutes, and not at the same moment.
 - The message SHALL say which try it was and when the next one comes. After the last try the task SHALL end as failed, and the message SHALL say why.
 - Work that finished in an earlier try SHALL NOT be done or paid again.
-- What cannot pass SHALL end the task at once: a list of closed paths that cannot be read (RULES-REVIEWERS of FEAT-1), no reviewer that is on, the money of the task used up, or a person who stopped it. When something was confirmed by then, the message SHALL show it.
+- What cannot pass SHALL end the task at once: refused settings that stop a review (RULES-REVIEWERS of FEAT-1), no reviewer that is on, the money of the task used up, or a person who stopped it. When something was confirmed by then, the message SHALL show it.
 - A task whose money ran out only because failed runs were counted with their whole limit SHALL count as failed for a reason that can pass.
 - A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
 - Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
@@ -124,7 +124,7 @@ How many reviewers work is the number of those that are on.
 - The settings SHALL say whether every new commit is reviewed by itself, which is the default, or only when a person asks.
 - A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL stay in the record and SHALL NOT be in the message. By default they SHALL be verified like all others. A setting SHALL turn this off, and then they SHALL be recorded as not verified. Such a reviewer SHALL be paid only from what the reviewers that are on have left, their verifying included.
 - When the money is not enough for all, reviewers SHALL be paid in the order of the settings.
-- Settings that use an unknown definition, give two reviewers the same name, or name more than eight SHALL be refused, with the line that is wrong. The review SHALL then use the last settings that could be read, as RULES-REVIEWERS of FEAT-1 says.
+- Settings that use an unknown definition, give two reviewers the same name, or name more than eight SHALL be refused, with the line that is wrong. RULES-REVIEWERS of FEAT-1 says whether the review then uses the last settings that were accepted or does not happen.
 - Findings of several reviewers about the same lines and of the same kind SHALL be shown once.
 
 #### Scenario: From two reviewers to three
@@ -300,7 +300,7 @@ One form serves every agent: what happened, about what, and what to do, in order
 - Where nobody wrote a rule, the documented default SHALL hold. `vizzori review config --explain` SHALL print every rule in force and where it came from.
 - `vizzori flow show` SHALL print one description of the steps: who does each, every answer it can give, where each answer leads, where that comes from, and what is fixed. The core SHALL lead the work by the same description.
 - A rule that names a kind of finding SHALL go before one that does not.
-- Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong. The review SHALL then go on with the last settings that could be read.
+- Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong. What the review does then is in RULES-REVIEWERS of FEAT-1.
 - No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than CORE-BUDGET allows, or give an agent a right.
 - No setting SHALL be able to remove a step of the review or change their order. Every finding of a reviewer that is on is verified, and a message is always written.
 - Rules SHALL be read from the main branch, together with the other settings of the review. A pull request SHALL NOT change the rules it is reviewed by.

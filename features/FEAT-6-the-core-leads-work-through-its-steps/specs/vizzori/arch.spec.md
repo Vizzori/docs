@@ -214,7 +214,7 @@ Requirement-ID: ARCH-CORE-MONEY
 - When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count. A task that goes on since the day before SHALL count in the new day, too. A task nobody can read SHALL count with its whole money on the day it was led.
 - Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit. The limit of a run that is not paid from the money of the task SHALL be set aside from the limit for the day.
 - After a run the core SHALL count what sluice says it cost. When sluice answers and cannot say, the whole limit SHALL count as spent.
-- A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
+- A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. The same SHALL hold for a run that was cancelled and has no price. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
 - The core SHALL ask for that cost for a day at most, also after a restart, and after the task has ended or was stopped. The limit for the day SHALL follow the answer. After that day the whole limit SHALL count as spent, and the tries SHALL go on. A task SHALL NOT stay open for this answer alone.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
@@ -243,6 +243,11 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **Given** a task that a newer commit stopped, and in it a failed run with a limit of 2 dollars whose cost nobody could say
 - **When** sluice says an hour later that it cost nothing
 - **Then** the 2 dollars are free again in the limit for the day
+
+#### Scenario: A cancelled run without a price
+- **Given** a run with a limit of 2 dollars that a person stopped while sluice did not answer
+- **When** sluice says later that it cost 0.30 dollars
+- **Then** 0.30 dollars count for the day, and not 2
 
 #### Scenario: A task nobody can read still counts
 - **Given** a task with 6 dollars that was set aside today, and a limit of 7 for the day
