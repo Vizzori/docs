@@ -3,6 +3,7 @@
   "title": "Fleet landscape",
   "exclude": [
     "**/node_modules/**",
-    "features/**"
+    "features/**",
+    "research/gateway-sketch/**"
   ]
 }

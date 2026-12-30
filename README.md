@@ -344,14 +344,15 @@ npx likec4@1.61.1 start
 
 This is the LikeC4 version loam 0.2.0-alpha.22 parses the models with. LikeC4 reads
 [likec4.config.json](likec4.config.json), which makes the map and every product's model one project
-and leaves `features/` out. Open the `fleet` view for the whole family.
+and leaves `features/` and the sketch of the gateway out. Open the `fleet` view for the whole family.
 
 A feature's `delta.likec4` declares its own copy of the map's kinds and ids, so a feature renders on
-its own:
+its own, and so does the sketch of the gateway:
 
 ```sh
 npx likec4@1.61.1 start features/FEAT-1-precise-advisory-pull-request-review
 npx likec4@1.61.1 start features/FEAT-0-founding-the-product-family
+npx likec4@1.61.1 start research/gateway-sketch
 ```
 
 A feature's views start with `feat_` and its number, such as `feat_0`. Its flows start with `flow_` (across products)
