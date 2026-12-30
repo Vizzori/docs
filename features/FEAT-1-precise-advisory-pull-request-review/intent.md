@@ -108,7 +108,7 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice). R27 to R46 are from 2026-12-30 and have a
+model call through sluice). R27 to R54 are from 2026-12-30 and have a
 [section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
@@ -182,14 +182,14 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 
 A [review](../../research/review-2026-12-30.md) left questions open. These are the
 decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
-Every number is a default that a person can change. R38 to R46 come from the second review of the code.
+Every number is a default that a person can change. R38 to R54 come from the second review of the code.
 
 | ID | Decision | Applied in |
 |---|---|---|
 | R27 | A pull request has one message, and the first one is always written. Nothing new, or a new finding that is medium or low: it is changed in place and nobody is told. A new finding of the highest severity, or a result after a message without one: a new comment of one line links to it. At most one such comment stands | REVIEW-MESSAGE |
 | R28 | A developer can answer "not a defect" to a finding, with a reason. It is recorded with the account, the finding is not shown again in that pull request, and no model learns from it. Only an account that may write to the repository can answer so, and the message counts the answers | REVIEW-INCREMENTAL, ARCH-NOT-A-DEFECT |
 | R29 | A label skips the review of a pull request, `vizzori-skip` by default. The message says so once and names the account that set the label. The mark "changed the check" stays | REVIEW-ROUND, REVIEW-CHECK-CHANGED |
-| R30 | A settings file that cannot be read does not stop the review. The last one that could be read is used, or the defaults when there never was one, and the message names the line. No mistake makes the list of closed paths shorter, and a list that nobody can read is the one mistake that stops the review. This answers R12, which was an open question here | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
+| R30 | A wrong value in a settings file does not stop the review. The last file that was accepted is used, or the defaults when there never was one, and the message names the line. No mistake makes the list of closed paths shorter. Which mistakes stop the review is in R47. This answers R12, which was an open question here | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
 | R31 | The first line of the message says that an AI wrote it and that it is advice that blocks nothing. The language of its fixed text is a setting, English by default. Findings are text with links, and the marks for programs stand at the end. A finding is "not found again" and never "fixed" | REVIEW-MESSAGE, REVIEW-INCREMENTAL |
 | R32 | A pull request is reviewed when its base is the main branch or matches a list of patterns, empty by default. The settings always come from the main branch. Any other pull request gets no message, unless the settings cannot be read. `vizzori tasks` says why it has no task, and a person can start its review | REVIEW-ROUND, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
 | R33 | Files that say who must review, hooks, and the settings of linters and scanners belong to the check, too | REVIEW-CHECK-CHANGED |
@@ -197,7 +197,7 @@ Every number is a default that a person can change. R38 to R46 come from the sec
 | R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only. A release without the numbers is marked so, and an installation with it takes at most 20 repositories | REVIEW-REPLAY |
 | R36 | Records and fetched code are deleted after 90 days, by a command that a scheduler runs | ARCH-RETENTION |
 | R37 | The oldest git the review works with is 2.45, and it says so at its start. An address with plain `http://` to another machine is refused | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS |
-| R38 | A finding belongs to the reviewers that found it. It is "not found again" only when none of them finds it any more. What a reviewer found stays when it is taken out of the settings | REVIEW-INCREMENTAL |
+| R38 | A finding belongs to the reviewers that found it. It is "not found again" only when none of them finds it any more | REVIEW-INCREMENTAL |
 | R39 | What nobody was told of is told by the next write of the message. The comment itself is the proof that people were told, so whoever deletes it before the next review gets it once more | REVIEW-MESSAGE |
 | R40 | The message is measured as it is sent. What does not fit is cut, with a note | REVIEW-MESSAGE |
 | R41 | A finding moved to another file only when git says that the file was renamed. When git cannot tell, it is new | REVIEW-INCREMENTAL |
@@ -206,6 +206,14 @@ Every number is a default that a person can change. R38 to R46 come from the sec
 | R44 | When git at the code host is behind, the pull request is read three times, with pauses of 3 and 9 seconds. Then the message says that there was no review | REVIEW-FAIL-LOUD |
 | R45 | What a run cost is noted while it runs, and the note survives a full disk | ARCH-RUN-LIMITS |
 | R46 | The command that deletes old code also packs what stays, and removes commits that were pushed over | ARCH-RETENTION |
+| R47 | A refused settings file fails closed. The review happens only when the file is well-formed, every field is known and its closed paths are valid. Then its closed paths are added to those of the last accepted file | RULES-REVIEWERS, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
+| R48 | A pattern of closed paths means what it means in `.gitignore`. One that is not understood is refused | RULES-REVIEWERS |
+| R49 | Closed paths hold in the diff, in every tool, for moved and copied files and in a replay. A model never hears the name of a closed file | ARCH-NO-EXECUTION, REVIEW-REPLAY |
+| R50 | What the installation set for a definition holds for every entry that uses it. Its settings lie outside every repository under review | RULES-REVIEWERS, ARCH-SETTINGS-AT-BASE |
+| R51 | The mask is bounded in time, hides a private key line by line and leaves hashes visible. The record and the message name the file and the line of each masked key | ARCH-SINGLE-EGRESS, REVIEW-MESSAGE |
+| R52 | No request is sent that could cost more than is left. So a run may stop with some money left | REVIEW-LIMITS, ARCH-RUN-LIMITS |
+| R53 | The findings of a reviewer that is no longer in the settings leave the message, and one line says so | REVIEW-INCREMENTAL |
+| R54 | A conversation ends by the count of its reminders. No field of a request is needed for that, so the list of fields stays as it is | ARCH-SINGLE-EGRESS |
 
 ## Open questions
 

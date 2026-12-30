@@ -51,7 +51,8 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
 - The reviewer and the verifier SHALL have four tools: read a file, read a part of the diff, search, and list files. The second one is for a diff that is too long to be shown at once. Each SHALL be bound to one repository and one commit before the model sees it.
-- One list of paths that are never sent SHALL hold for the diff, for all four tools and for everything the core hands to an agent. The tool that lists files SHALL NOT name a closed file, and the one that reads the diff SHALL NOT show the change of one. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
+- One list of paths that are never sent SHALL hold for the diff, for all four tools and for everything the core hands to an agent. No tool and no other text for a model SHALL name a closed file: an agent hears only how many there are. The tool that reads the diff SHALL NOT show the change of one. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is in RULES-REVIEWERS.
+- A file that was moved or copied out of a closed path SHALL stay closed, also when it was changed on the way and however big the change is.
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 - The oldest git the review works with is 2.45. With an older one no review SHALL take place, and vizzori SHALL say at its start which version it needs and which one it found.
@@ -82,6 +83,11 @@ Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vi
 - **When** the reviewer asks for the diff of this file in parts
 - **Then** the tool answers that the path is closed
 
+#### Scenario: A closed file in another place
+- **Given** a pull request that moves `secrets/prod.env` to `docs/example.txt`, and a list of closed paths with `secrets/**` on it
+- **When** the pull request is reviewed
+- **Then** no model request holds text of the file, under its old name or its new one
+
 #### Scenario: A git that is too old
 - **Given** a computer with git 2.39
 - **When** a person reviews a branch there
@@ -102,7 +108,11 @@ There is one place to look when somebody asks where the code under review was se
 - The model client SHALL take the address and the token from its environment, so the same code talks to a fake model in a test and to sluice in the service.
 - The service SHALL start only with the address of sluice, and SHALL refuse to start with a provider key in its environment.
 - A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
-- Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold how many were masked, and not their text.
+- Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold the file and the line of each, and not its text.
+- The time the mask takes SHALL grow only with the length of the text, whatever the text is.
+- A private key SHALL be masked line by line. Code that stands near one SHALL stay visible.
+- The hash of a commit, a checksum and a pinned version SHALL stay visible, so that a reviewer sees when one changes. The name of a file SHALL NOT be masked for a model.
+- A search SHALL look for keys in the whole file, and not only in the lines it returns.
 - The model client SHALL NOT switch to another model or another address.
 - An address with plain `http://` that leads to another machine SHALL be refused before anything is sent there, unless whoever runs vizzori allowed it with a setting. This holds for the code host, too.
 - Only `localhost`, `127.0.0.1` and `[::1]` SHALL count as this machine. A request to one of them SHALL NOT go through a proxy, whatever the settings of the proxy say.
@@ -124,7 +134,12 @@ Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_slui
 - **Given** a repository with an access token of a code host in a file the change does not touch
 - **When** the reviewer reads this file
 - **Then** the fake gateway receives the file with a mark in place of the token
-- **And** the run record counts one masked key
+- **And** the run record names the file and the line of one masked key, without its text
+
+#### Scenario: A pinned version changes
+- **Given** a change that replaces the hash of a pinned dependency with another one
+- **When** the reviewer gets the diff
+- **Then** it sees both hashes
 
 #### Scenario: An address without encryption
 - **Given** the address of sluice on another machine, written with `http://`
@@ -190,6 +205,8 @@ Requirement-ID: ARCH-RUN-LIMITS
 vizzori counts for itself and does not wait for sluice to refuse.
 
 - The runner SHALL count the turns, the time and the money of a run, and SHALL check them before every model request.
+- Before a request the runner SHALL reckon the most it can cost, and SHALL NOT send it when that is more than is left. The reckoning is a guess on the high side, because only the provider counts exactly.
+- The answers of the tools to one turn SHALL have a bound together. The findings that wait for the verifier SHALL share what is left, so that the first one does not use it all.
 - The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and from the prices that whoever runs the service names for the allowed models. An answer that broke off SHALL count with the most it can cost.
 - The runner SHALL write down what each request cost while the run goes on. This note SHALL stay when the run is killed and when its record cannot be stored.
 - The verifier SHALL spend from the same limits as the reviewer.
@@ -249,9 +266,10 @@ Requirement-ID: ARCH-SETTINGS-AT-BASE
 Collect answers for where every setting came from.
 
 - Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry that the base commit of the pull request is in the history of the branch the pull request goes to, as the code host names it. A name alone SHALL NOT be enough.
-- When the file at that commit cannot be read, Collect SHALL hand on the last settings of the default branch that could be read, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults. To both it SHALL add the closed paths that a program can still read in the refused file. When it cannot read them, it SHALL hand on no settings, and the review SHALL NOT happen.
+- When the file at that commit is refused, Collect SHALL hand on the last settings of the default branch that were accepted, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults. To both it SHALL add the closed paths of the refused file. It SHALL do this only when the file is well-formed, every field is known and its closed paths are valid. Otherwise it SHALL hand on no settings, and the review SHALL NOT happen.
 - When a pull request goes to a branch other than the default one, its settings SHALL still come from the default branch.
-- Collect SHALL merge the settings in one order: the definition of the release, the settings file, the ceilings of the release.
+- Collect SHALL merge the settings in one order: the definition of the release, the settings of whoever runs the service, the settings file, the ceilings of the release.
+- The file with the settings of whoever runs the service SHALL be named by an absolute path and SHALL NOT lie in a repository under review. Otherwise no review SHALL happen, and vizzori SHALL say why.
 - The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
 
 Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
@@ -263,15 +281,20 @@ Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 - **And** the message says that the review did not happen, and why
 
 #### Scenario: A mistake in the newest settings
-- **Given** a default branch whose newest commit broke the settings file
+- **Given** a default branch whose newest commit gave a known field of the settings file a value that is not accepted
 - **When** Collect prepares a pull request
-- **Then** Think gets the settings of the last commit where the file could be read, with that commit as their source
+- **Then** Think gets the settings of the last commit whose file was accepted, with that commit as their source
 - **And** Publish gets the line that is wrong
 
 #### Scenario: A closed path in a refused file
-- **Given** a newest commit that adds a closed path and has a mistake in another line
+- **Given** a newest commit that adds a closed path and has a wrong value in another field
 - **When** Collect prepares a pull request
 - **Then** the settings of the earlier commit are handed on, with the new closed path added
+
+#### Scenario: Settings of the service in the wrong place
+- **Given** settings of whoever runs the service that lie in the repository under review
+- **When** a review starts
+- **Then** no model request is sent, and vizzori says that the file must lie elsewhere
 
 ### Requirement: Reviews never mix
 Requirement-ID: ARCH-PROJECT-ISOLATION

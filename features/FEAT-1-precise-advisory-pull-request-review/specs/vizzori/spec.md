@@ -61,6 +61,7 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - Before a reviewer is on for a second team, it SHALL be measured on at least 30 old changes with a known defect and on at least 30 without one. The first gives the share of changes where the defect was found, the second the share of findings that a person calls worth fixing. Both numbers SHALL be published with the release. A team is here the people who use the review, and not who pays for it.
 - Finding 6 of 7 known bugs SHALL be enough for the first team only.
 - The checks of a release SHALL fail when a reviewer that is on by default has no such numbers, unless the release is marked as one for the first team only. An installation with a release so marked SHALL refuse a list of more than 20 repositories.
+- Files that the repository of an old pull request closed SHALL be closed to the replay as well: those closed at that time and those closed today. When nobody can say which these are, the replay SHALL NOT start, and SHALL name the pull request.
 - The set SHALL be read from a folder named when the replay starts. vizzori SHALL ship no part of a set that comes from private code.
 
 #### Scenario: A bug found once in three runs is not found
@@ -73,6 +74,11 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - **When** the replay cannot tell whether they are the same
 - **Then** the report lists the pair as doubtful
 - **And** the bug counts as neither found nor missed until a person answers
+
+#### Scenario: An old pull request with a closed file
+- **Given** a repository that closed `customers/**` after an old pull request had changed a file there
+- **When** the replay runs on this pull request
+- **Then** no model request holds text of that file
 
 #### Scenario: A second team
 - **Given** a reviewer that found 6 of 7 known bugs and was measured on nothing else
@@ -259,11 +265,14 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - A repository SHALL be able to change, in `.vizzori/review.yaml`, whether a reviewer is on, its model, its paths, its limits and how many findings it shows, each with a documented default. The task text and the kinds of finding SHALL come only from the definition.
 - An entry for a reviewer SHALL have a name of its own and the definition it uses. So one definition can work twice, for example on two models (CORE-REVIEWER-SET of FEAT-6).
 - Paths in the settings file SHALL only narrow what the definition covers. A limit above vizzori's ceiling SHALL count as the ceiling.
-- Whoever runs the service SHALL set the list of paths that are never sent, for the whole installation. The settings file of a repository SHALL be able to add paths to it, and SHALL NOT be able to take one away.
+- Whoever runs the service SHALL set the list of paths that are never sent, for the whole installation. The settings file of a repository SHALL be able to add paths to it, and SHALL NOT be able to take one away. What whoever runs the service writes SHALL be added to the list of the release.
+- A pattern of closed paths SHALL mean what it means in `.gitignore`: without a slash it closes this name in every folder, and a folder closes everything in it. Capital and small letters SHALL be the same. A pattern that opens a path, or one that vizzori does not understand, SHALL be refused, with its line.
+- What whoever runs the service set for a definition SHALL hold for every entry that uses it. A repository SHALL NOT turn on what is off there, SHALL NOT raise a limit set there, and SHALL NOT bring back a path left out there.
 - The settings file SHALL also hold the patterns of other base branches, the label that skips a review, and the language of the message.
-- A settings file vizzori cannot read, or one with a field or a value it does not accept, SHALL NOT stop the review. The last settings that could be read SHALL be used. When there never were any, the defaults SHALL be used. The message SHALL say which of the two happened, and SHALL name the line that is wrong. vizzori SHALL NOT ignore a setting silently.
-- A file that cannot be read or is refused SHALL NOT make the list of closed paths shorter. The closed paths of the last file that could be read SHALL hold, together with every closed path a program can still read in the refused file.
-- When a program cannot read the closed paths in the refused file, the review of this repository SHALL NOT happen, and the message SHALL name the line. This is the only mistake in a settings file that stops a review.
+- A settings file that vizzori does not accept SHALL be refused, with the line that is wrong. vizzori SHALL NOT ignore a setting silently.
+- After a refused file the review SHALL happen only when the file is well-formed, every field in it is known and its closed paths are valid, so that only the value of some other field is wrong. Then the last settings that were accepted SHALL be used, or the defaults when there never were any. The message SHALL say which of the two happened.
+- The closed paths of the last accepted file SHALL hold then, together with those of the refused one. A refused file SHALL NOT make the list of closed paths shorter.
+- After any other refused file the review of this repository SHALL NOT happen, and the message SHALL name the line. An unknown field is such a mistake, because it may be a list of closed paths with a slip in its name.
 - A definition SHALL have a place for the skills of the reviewer (`skills`). While skills do not work, a value in it SHALL be refused like an unknown field.
 - `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.
 - When a reviewer is off, the message SHALL say so.
@@ -274,19 +283,35 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - **Then** it shows 10 dollars, and says that the ceiling replaced the value of the file
 
 #### Scenario: A mistyped setting is not ignored
-- **Given** a settings file on the main branch that sets `maxFindings` to 5, and a later commit that writes `maxFinding` in its place
+- **Given** a settings file on the main branch that sets `maxFindings` to 5, and a later commit that sets it to `many`
 - **When** vizzori reviews a pull request
 - **Then** the review runs with the settings from before that commit, and shows at most 5 findings
-- **And** the message says so, and names the line with `maxFinding`
+- **And** the message says so, and names the line with `many`
+
+#### Scenario: A field nobody knows
+- **Given** a later commit on the main branch that writes `maxFinding` in place of `maxFindings`
+- **When** vizzori looks at a pull request
+- **Then** no model request is sent
+- **And** the message says that the review did not happen, and names the line with `maxFinding`
 
 #### Scenario: A repository tries to open a closed path
 - **Given** an installation that closed `secrets/**`, a repository whose settings closed `customers/**`, and a later commit that tries to open `secrets/**`
-- **When** a pull request that changes a file under each path is reviewed
-- **Then** neither file is sent to a model
-- **And** the message names both files as closed, and names the line that is wrong
+- **When** vizzori looks at a pull request that changes a file under each path
+- **Then** no model request is sent
+- **And** the message says that the review did not happen, and names the line that is wrong
+
+#### Scenario: A pattern without a slash
+- **Given** settings that close `*.pem`
+- **When** a pull request changes `deploy/keys/server.pem`
+- **Then** the file is closed
+
+#### Scenario: A second entry for the same definition
+- **Given** an installation that turned the definition `bugs` off, and a repository with an entry `second` that uses `bugs` and is on
+- **When** a pull request of this repository is looked at
+- **Then** `second` does not work, and `vizzori review config --explain` says that the installation turned it off
 
 #### Scenario: A new closed path beside a mistake
-- **Given** a commit that adds `customers/**` to the closed paths of a repository and has a field vizzori does not know in another line
+- **Given** a commit that adds `customers/**` to the closed paths of a repository and has a value vizzori does not accept in another field
 - **When** a pull request that changes a file under `customers/` is reviewed
 - **Then** the review runs with the settings from before that commit
 - **And** the file is not sent to a model
@@ -298,7 +323,7 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - **And** the message says that the review did not happen, and names the line
 
 #### Scenario: Settings that never could be read
-- **Given** a repository whose first settings file has a mistake
+- **Given** a repository whose first settings file has a known field with a value vizzori does not accept
 - **When** vizzori reviews a pull request
 - **Then** the review runs with the defaults
 - **And** the message says so, and names the line that is wrong
@@ -308,7 +333,7 @@ Requirement-ID: RULES-REGISTERED-ONLY
 
 Whoever writes a pull request does not choose how strictly it is reviewed.
 
-- vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, also when the pull request goes to another branch. It SHALL NOT read it from the commit the branch began at. An earlier commit of the main branch SHALL count only when the file of the newest one cannot be read (RULES-REVIEWERS).
+- vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, also when the pull request goes to another branch. It SHALL NOT read it from the commit the branch began at. An earlier commit of the main branch SHALL count only when the file of the newest one is refused for a value (RULES-REVIEWERS).
 - vizzori SHALL first check that the base commit of the pull request is in the history of the branch the pull request goes to.
 - vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
 - Any file of the pull request SHALL be data to review, whatever its name.
@@ -438,6 +463,7 @@ Nobody reads the same finding twice as if it were new.
 - A finding shown for an earlier commit SHALL stay in the message once, apart from the new ones, with the commit it was first shown for. It SHALL NOT count towards the limit of new findings.
 - vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that. One that was not found again SHALL take one line. When there is no room to remember all, those SHALL be forgotten first, and the message SHALL say how many.
 - Each finding SHALL remember which reviewers found it. It SHALL count as "not found again" only when none of them finds it any more. The result of one reviewer SHALL NOT take away what another one found.
+- When a reviewer is no longer in the settings, the findings that only this reviewer found SHALL leave the message. One line SHALL say how many they were and which reviewer it was.
 - A finding in another file SHALL count as an earlier one that moved only when git says that the file was renamed. Otherwise it SHALL be new.
 - A developer SHALL be able to answer "not a defect" to a finding, with a reason. The message SHALL say how. Only an account that may write to the repository SHALL be able to answer so. The answer SHALL be recorded with this account.
 - A finding that was answered so SHALL NOT be shown again in that pull request. One about security or data loss SHALL leave a line that names its kind and the account. The message SHALL say how many findings were answered so, and by which accounts.
@@ -460,6 +486,12 @@ Nobody reads the same finding twice as if it were new.
 - **When** a second reviewer looks at commit C and finds nothing
 - **Then** the message still shows the finding with its text
 - **And** it does not say "not found again"
+
+#### Scenario: A reviewer that was taken out
+- **Given** a message with two findings that only the reviewer `second` found
+- **When** `second` is taken out of the settings, and the next commit is reviewed
+- **Then** the message no longer shows the two findings
+- **And** one line says that two findings of `second` were taken out, because it no longer works here
 
 #### Scenario: The same mistake in a second file
 - **Given** a finding shown for `src/a.ts`
@@ -509,7 +541,7 @@ Requirement-ID: REVIEW-FAIL-LOUD
 A missing review must never look like one that found nothing.
 
 - When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the code could not be fetched, the newest commit did not arrive, a part of vizzori was stopped, or a limit was reached before anything was verified.
-- Settings that cannot be read SHALL NOT be such a reason, except for a list of closed paths that nobody can read. The review runs with other settings, and the message says so (RULES-REVIEWERS).
+- Refused settings SHALL be such a reason when they may close more than vizzori understands. When only a value is wrong, the review runs with other settings, and the message says so (RULES-REVIEWERS).
 - An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings. When only some findings in it cannot be read, these SHALL be dropped and counted in the record, and the others SHALL count.
 - When the pull request names a commit that git at the code host does not have yet, or gets a push while it is fetched, vizzori SHALL read it again, three times in all, with a longer pause each time. When the newest commit still does not arrive, no model SHALL be asked, and the message SHALL say that the review did not happen.
 - vizzori SHALL NOT report a review as done unless the record of its run is stored.
@@ -543,7 +575,7 @@ Requirement-ID: REVIEW-LIMITS
 A review never runs away with a team's money.
 
 - Each review SHALL have a limit on model turns, on time and on money, which its verification shares.
-- vizzori SHALL send no further model request once a limit is reached.
+- vizzori SHALL send no further model request once a limit is reached, and none that could cost more than is left. So a review may stop at its limit on money with some of it left, and a very small limit may stop it before the first request.
 - When a limit stops a review, the message SHALL show the findings already confirmed, name the limit, and say how many findings were not verified.
 
 #### Scenario: The limit is reached during verification
@@ -551,6 +583,12 @@ A review never runs away with a team's money.
 - **When** the review reaches its limit on money before it verifies the other two
 - **Then** the message shows the confirmed finding
 - **And** it says that the limit on money stopped the review with two findings not verified
+
+#### Scenario: A limit smaller than one request
+- **Given** a limit on money that is smaller than what the first request could cost
+- **When** a review starts
+- **Then** no model request is sent
+- **And** the message says that the review did not happen, because of the limit on money
 
 ### Requirement: Text under review is data, not instructions
 Requirement-ID: REVIEW-UNTRUSTED
