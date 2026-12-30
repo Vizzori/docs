@@ -108,7 +108,7 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice). R27 to R37 are from 2026-12-30 and have a
+model call through sluice). R27 to R46 are from 2026-12-30 and have a
 [section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
@@ -182,7 +182,7 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 
 A [review](../../research/review-2026-12-30.md) left questions open. These are the
 decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
-Every number is a default that a person can change.
+Every number is a default that a person can change. R38 to R46 come from the second review of the code.
 
 | ID | Decision | Applied in |
 |---|---|---|
@@ -197,6 +197,15 @@ Every number is a default that a person can change.
 | R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only. A release without the numbers is marked so, and an installation with it takes at most 20 repositories | REVIEW-REPLAY |
 | R36 | Records and fetched code are deleted after 90 days, by a command that a scheduler runs | ARCH-RETENTION |
 | R37 | The oldest git the review works with is 2.45, and it says so at its start. An address with plain `http://` to another machine is refused | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS |
+| R38 | A finding belongs to the reviewers that found it. It is "not found again" only when none of them finds it any more. What a reviewer found stays when it is taken out of the settings | REVIEW-INCREMENTAL |
+| R39 | What nobody was told of is told by the next write of the message. The comment itself is the proof that people were told, so whoever deletes it before the next review gets it once more | REVIEW-MESSAGE |
+| R40 | The message is measured as it is sent. What does not fit is cut, with a note | REVIEW-MESSAGE |
+| R41 | A finding moved to another file only when git says that the file was renamed. When git cannot tell, it is new | REVIEW-INCREMENTAL |
+| R42 | Git is never taken from the folder under review, and it writes only beside the kept code | ARCH-NO-EXECUTION |
+| R43 | Only `localhost`, `127.0.0.1` and `[::1]` are this machine, and no request to them goes through a proxy. Plain `http://` to any other one needs a setting | ARCH-SINGLE-EGRESS |
+| R44 | When git at the code host is behind, the pull request is read three times, with pauses of 3 and 9 seconds. Then the message says that there was no review | REVIEW-FAIL-LOUD |
+| R45 | What a run cost is noted while it runs, and the note survives a full disk | ARCH-RUN-LIMITS |
+| R46 | The command that deletes old code also packs what stays, and removes commits that were pushed over | ARCH-RETENTION |
 
 ## Open questions
 

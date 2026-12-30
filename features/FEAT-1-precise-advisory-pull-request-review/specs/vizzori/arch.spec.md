@@ -55,6 +55,8 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 - The oldest git the review works with is 2.45. With an older one no review SHALL take place, and vizzori SHALL say at its start which version it needs and which one it found.
+- vizzori SHALL start git by its whole path. It SHALL NOT take a git from the folder it was started in or from the repository under review. When there is no other one, no review SHALL take place, and vizzori SHALL say so.
+- Git SHALL write only beside the kept code. A program of vizzori SHALL bring in what was fetched once it is whole. So a git that outlived its review SHALL NOT change what others read.
 
 Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vizzori.code, svc_vizzori.think.tools -> svc_vizzori.code, svc_vizzori.think.finder -> svc_vizzori.think.tools, svc_vizzori.think.verifier -> svc_vizzori.think.tools
 
@@ -86,6 +88,11 @@ Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vi
 - **Then** no model request is sent
 - **And** the command says that the review did not happen, that it needs git 2.45 or newer, and that this is 2.39
 
+#### Scenario: A branch that brings a git of its own
+- **Given** a branch with a program in it that is named like git, checked out in the current folder
+- **When** a person reviews this branch
+- **Then** the git of the computer is used, and the program of the branch is not started
+
 ### Requirement: One way to a model, and it leads to sluice
 Requirement-ID: ARCH-SINGLE-EGRESS
 
@@ -97,7 +104,8 @@ There is one place to look when somebody asks where the code under review was se
 - A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
 - Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold how many were masked, and not their text.
 - The model client SHALL NOT switch to another model or another address.
-- An address with plain `http://` that leads to another machine SHALL be refused before anything is sent there. This holds for the code host, too.
+- An address with plain `http://` that leads to another machine SHALL be refused before anything is sent there, unless whoever runs vizzori allowed it with a setting. This holds for the code host, too.
+- Only `localhost`, `127.0.0.1` and `[::1]` SHALL count as this machine. A request to one of them SHALL NOT go through a proxy, whatever the settings of the proxy say.
 
 Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_sluice, svc_vizzori.think.finder -> svc_vizzori.think.modelClient, svc_vizzori.think.verifier -> svc_vizzori.think.modelClient
 
@@ -122,6 +130,11 @@ Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_slui
 - **Given** the address of sluice on another machine, written with `http://`
 - **When** a review starts
 - **Then** it stops with an error that names the setting, and nothing is sent
+
+#### Scenario: A model on this machine and a proxy
+- **Given** a computer whose settings name a proxy, and a model at `http://localhost:4010`
+- **When** a review starts
+- **Then** its requests go to the model directly, and the proxy sees none of them
 
 ### Requirement: Only what can pass is tried again
 Requirement-ID: ARCH-GATEWAY-RETRIES
@@ -178,10 +191,11 @@ vizzori counts for itself and does not wait for sluice to refuse.
 
 - The runner SHALL count the turns, the time and the money of a run, and SHALL check them before every model request.
 - The price SHALL be computed from the tokens the answer reports, cache reads and writes included, and from the prices that whoever runs the service names for the allowed models. An answer that broke off SHALL count with the most it can cost.
+- The runner SHALL write down what each request cost while the run goes on. This note SHALL stay when the run is killed and when its record cannot be stored.
 - The verifier SHALL spend from the same limits as the reviewer.
 - The Decider SHALL open each pass with the limit on money of its run, so that sluice stops a run the runner did not.
 
-Covers: svc_vizzori.think.runner, svc_vizzori.think.runner -> svc_vizzori.think.finder, svc_vizzori.think.runner -> svc_vizzori.think.verifier, svc_vizzori.decider -> svc_sluice
+Covers: svc_vizzori.think.runner, svc_vizzori.think.runner -> svc_vizzori.think.finder, svc_vizzori.think.runner -> svc_vizzori.think.verifier, svc_vizzori.think.runner -> svc_vizzori.runs, svc_vizzori.decider -> svc_sluice
 
 #### Scenario: A run at its limit sends nothing more
 - **Given** a run whose spending has reached its limit
@@ -329,6 +343,7 @@ Covers: svc_vizzori.runs, svc_vizzori.think.runner -> svc_vizzori.runs
 - **Given** a disk with no room left
 - **When** a run ends with one confirmed finding
 - **Then** the message says that the review did not happen, because its record could not be stored
+- **And** the note of what the run cost is still there
 
 ### Requirement: What is kept is deleted after a time
 Requirement-ID: ARCH-RETENTION
@@ -337,7 +352,8 @@ Records hold words of models and names of files, and fetched code is a copy of s
 
 - One command SHALL delete the records of runs that are older than 90 days and the fetched code of repositories that nobody fetched for 90 days. The number of days SHALL be a setting of the command.
 - A scheduler SHALL run this command. The page on how to start the service SHALL say so, because nothing is deleted without it.
-- The command SHALL NOT delete code that a review under way reads.
+- The command SHALL NOT delete code that a review under way reads. It SHALL say how many repositories it left alone for this reason.
+- What stays SHALL be packed anew. Commits that no branch and no pull request leads to any more SHALL go, and so SHALL what a stopped fetch left behind. This needs room for a second copy of one repository, and the page on how to start the service SHALL say so.
 
 Covers: svc_vizzori.runs, svc_vizzori.code, svc_vizzori.cli
 
@@ -345,6 +361,11 @@ Covers: svc_vizzori.runs, svc_vizzori.code, svc_vizzori.cli
 - **Given** one record that is 91 days old and one that is 5 days old, and the code of a repository that was fetched yesterday
 - **When** the scheduler runs the command
 - **Then** only the record that is 91 days old is deleted
+
+#### Scenario: A commit that was pushed over
+- **Given** a branch whose author replaced a commit with another one, and a repository that was fetched again since then
+- **When** the scheduler runs the command a day later
+- **Then** the kept code no longer holds the replaced commit
 
 ### Requirement: The command and the service run the same review
 Requirement-ID: ARCH-SAME-REVIEW

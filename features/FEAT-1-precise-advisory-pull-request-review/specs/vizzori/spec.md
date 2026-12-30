@@ -28,6 +28,7 @@ A developer gets a review of a branch before anyone else sees it, with no server
 - Given a pull request instead of a branch, the same command SHALL review it and write the message (REVIEW-MESSAGE).
 - The command SHALL print how many of the changed files were read, which of them were closed, how many keys were masked, the model, the price and the time.
 - A changed file SHALL count as read only when every line the change adds or removes in it reached the model. A binary file, and one that is not in UTF-8, SHALL NOT count as read.
+- Files that the settings leave out SHALL count among those that changed, in what the command prints and in the message.
 - The command SHALL exit with an error when the review did not happen, and without one when it did, whether or not it found anything.
 
 #### Scenario: A branch with a planted bug
@@ -139,10 +140,12 @@ A pull request gets one place to look at, however many times it is pushed to.
 
 - vizzori SHALL write one message in a pull request and SHALL update that same message after every later push. The first message SHALL be written also when nothing was found.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
+- The length of the message SHALL be measured as it is sent, with its lines already broken. A text that does not fit SHALL be cut, with a note that the rest is in the record.
 - Its first line SHALL say that an AI wrote it, and that it is advice that blocks nothing. The settings SHALL choose the language of its fixed text among those the release carries, English by default. Findings SHALL be written in the language the definition of their reviewer names.
 - Findings SHALL be text with links to their lines, and not one block of code. The marks a program needs SHALL stand at the end of the message.
 - When a later review has nothing new, or only new findings that are medium or low, the message SHALL be changed in place, and nobody SHALL be told. When it has a new finding that is high, the highest severity, a new comment SHALL say so in one line and link to the message. A further try of the same review SHALL count like a later review.
 - When a result takes the place of a message that had none, a new comment of one line SHALL say that the review is done. At most one comment of these kinds SHALL stand: the earlier one SHALL be deleted when a new one is written.
+- The message SHALL remember what nobody was told of yet. When a comment could not be written, or another review wrote at the same time, the next write of the message SHALL tell it. The same record written twice SHALL give the same message.
 - The message SHALL name the changed files that were closed, and SHALL say how many other closed files an agent asked for. It SHALL say how many keys were masked. For a key in the change it SHALL name the file and the line, and never the text.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
 - A link SHALL lead to the lines in the commit they were found in, and not to a branch. Removed lines are shown in the commit the branch began at. When the name of a file cannot stand in a link safely, or looks like a key, the message SHALL say that there is no link.
@@ -198,6 +201,18 @@ A pull request gets one place to look at, however many times it is pushed to.
 - **Given** a pull request with a comment of one line about a new finding of commit D
 - **When** the review of commit E has another finding that is high
 - **Then** a new comment is written and the earlier one is deleted
+
+#### Scenario: A comment that could not be written
+- **Given** a review with a new finding that is high, whose message was written and whose comment the code host refused
+- **When** the message is written the next time, from the same record or after another review
+- **Then** the comment about this finding is written
+- **And** written from the same record, the message still shows the finding as new
+
+#### Scenario: A finding with very long lines
+- **Given** a confirmed finding whose text is longer than the code host takes in one message
+- **When** vizzori writes the message
+- **Then** the code host takes it
+- **And** the text of the finding ends with a note that the rest is in the record
 
 #### Scenario: A closed file and a key
 - **Given** a change to four files, of which one is on the list of paths that are never sent and another one holds a token
@@ -421,7 +436,9 @@ Nobody reads the same finding twice as if it were new.
 
 - vizzori SHALL NOT show as new a finding it already showed in the same pull request.
 - A finding shown for an earlier commit SHALL stay in the message once, apart from the new ones, with the commit it was first shown for. It SHALL NOT count towards the limit of new findings.
-- vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that. One that was not found again SHALL take one line.
+- vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that. One that was not found again SHALL take one line. When there is no room to remember all, those SHALL be forgotten first, and the message SHALL say how many.
+- Each finding SHALL remember which reviewers found it. It SHALL count as "not found again" only when none of them finds it any more. The result of one reviewer SHALL NOT take away what another one found.
+- A finding in another file SHALL count as an earlier one that moved only when git says that the file was renamed. Otherwise it SHALL be new.
 - A developer SHALL be able to answer "not a defect" to a finding, with a reason. The message SHALL say how. Only an account that may write to the repository SHALL be able to answer so. The answer SHALL be recorded with this account.
 - A finding that was answered so SHALL NOT be shown again in that pull request. One about security or data loss SHALL leave a line that names its kind and the account. The message SHALL say how many findings were answered so, and by which accounts.
 - A program SHALL read this answer, and no model SHALL get it or learn from it. The number of such answers SHALL be one of the numbers of the service.
@@ -437,6 +454,22 @@ Nobody reads the same finding twice as if it were new.
 - **When** the review of commit D does not report it
 - **Then** the message still lists it among the earlier ones, and says that it was not found again
 - **And** the message does not call it fixed
+
+#### Scenario: Two reviewers of one commit
+- **Given** a finding that the reviewer `bugs` found in commit C
+- **When** a second reviewer looks at commit C and finds nothing
+- **Then** the message still shows the finding with its text
+- **And** it does not say "not found again"
+
+#### Scenario: The same mistake in a second file
+- **Given** a finding shown for `src/a.ts`
+- **When** a later push mends it there and adds the same wrong lines in a new file `src/b.ts`
+- **Then** the finding in `src/b.ts` is shown as new
+
+#### Scenario: A file gets another name
+- **Given** a finding shown for `src/a.ts`
+- **When** a later push renames this file to `src/b.ts`, and the review finds the defect there
+- **Then** the message lists it once, among the earlier ones, and says that it was found again
 
 #### Scenario: A developer says that it is not a defect
 - **Given** a finding about error handling that a developer answered with "not a defect" and a reason
@@ -475,9 +508,10 @@ Requirement-ID: REVIEW-FAIL-LOUD
 
 A missing review must never look like one that found nothing.
 
-- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the code could not be fetched, a part of vizzori was stopped, or a limit was reached before anything was verified.
+- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the code could not be fetched, the newest commit did not arrive, a part of vizzori was stopped, or a limit was reached before anything was verified.
 - Settings that cannot be read SHALL NOT be such a reason, except for a list of closed paths that nobody can read. The review runs with other settings, and the message says so (RULES-REVIEWERS).
 - An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings. When only some findings in it cannot be read, these SHALL be dropped and counted in the record, and the others SHALL count.
+- When the pull request names a commit that git at the code host does not have yet, or gets a push while it is fetched, vizzori SHALL read it again, three times in all, with a longer pause each time. When the newest commit still does not arrive, no model SHALL be asked, and the message SHALL say that the review did not happen.
 - vizzori SHALL NOT report a review as done unless the record of its run is stored.
 
 #### Scenario: The money ran out
@@ -496,6 +530,12 @@ A missing review must never look like one that found nothing.
 - **When** vizzori reads the answer
 - **Then** the other two are verified
 - **And** the record names the third as dropped
+
+#### Scenario: Git at the code host is behind
+- **Given** a push that the pull request shows already and git at the code host does not
+- **When** git has the commit a few seconds later
+- **Then** the review of that commit happens
+- **And** when it never has it, no model request is sent, and the message says that the review did not happen
 
 ### Requirement: Hard limits on cost and time
 Requirement-ID: REVIEW-LIMITS
