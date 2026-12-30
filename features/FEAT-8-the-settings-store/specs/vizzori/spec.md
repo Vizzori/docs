@@ -48,7 +48,7 @@ Requirement-ID: SETTINGS-LOCKS
 - An administrator SHALL be able to lock a value of the company.
 - A lock on a number SHALL be a ceiling: a lower level can go below it and not above. A lock on anything else SHALL mean exactly that value.
 - A lock on a definition SHALL hold for every entry that uses it, whatever the name of the entry: what is locked as off stays off, a ceiling and a locked model hold, and a path that was left out stays out. A lock that keeps a reviewer on SHALL hold for its own entry and for the definition this entry uses.
-- A lock SHALL be removed only at the level where it was set. A lock that comes from the settings of the installation is removed only by whoever runs the service.
+- A lock SHALL be removed only at the level where it was set. A lock that comes from the settings of the installation SHALL be removed only by whoever runs the service.
 - A lock on the set of reviewers SHALL mean that nobody below adds one, or turns one on or off.
 - A change below that goes past a lock SHALL be refused, and the refusal SHALL name the level that has the lock.
 - When a lock comes later than a value below it that goes past it, the lock SHALL win at once. The value below SHALL stay in its version and SHALL be shown as not in force.
@@ -115,7 +115,7 @@ Operations: listSettingsVersions, compareSettings, saveSettings
 - No version SHALL ever be changed or deleted.
 - Two versions of a level SHALL be comparable, value by value.
 - Bringing an old version back SHALL make a new one with the old values. It SHALL pass the same checks as any other change.
-- Brought back on the page, an old version of the company SHALL leave the settings of the installation as they are now, because only whoever runs the service changes them (SETTINGS-WHO).
+- An old version of the company that is brought back, on the page or by the command, SHALL leave the settings of the installation as they are now. They have versions of their own, and only whoever runs the service brings one of those back (SETTINGS-WHO).
 - A change SHALL name the version it was made from. When another version has come into force in between, it SHALL be refused, with what is new.
 
 #### Scenario: Back to last week
@@ -268,7 +268,7 @@ Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-
 Requirement-ID: SETTINGS-IN-FORCE
 
 - A saved change SHALL count for the next review of each repository it reaches, without a restart. One that waits for a second person SHALL count from its confirmation on.
-- A review under way SHALL keep its steps and its rules. What an agent is, its limits and whether it is on SHALL be read again before each of its runs. The text of a skill that lies as a file SHALL stay that of the start of the task (SETTINGS-FILE-OR-STORE).
+- A review under way SHALL keep its steps and its rules. What an agent is, its limits and whether it is on SHALL be read again before each of its runs. The text of a skill that lies as a file SHALL stay that of the start of the task, and one that is named only later is not used in it (SETTINGS-FILE-OR-STORE).
 - The record of a run and the message in the pull request SHALL name the version of each level they were made with.
 
 #### Scenario: Another model
@@ -284,7 +284,7 @@ A review by default values would look like a real one, while a lock had stopped 
 
 - When the settings cannot be read, vizzori SHALL NOT review with defaults or with what it read before. The message SHALL say that the review did not happen, and why.
 - When that happens in the middle of a review, no further run SHALL start. What was finished and verified SHALL be shown, and the message SHALL name what was not reviewed.
-- Settings that cannot be read are a reason that can pass (CORE-TASK of FEAT-6): the task SHALL try again as it says there. After the last try it ends as failed, and the message says why.
+- Settings that cannot be read are a reason that can pass (CORE-TASK of FEAT-6): the task SHALL try again as it says there. After the last try it SHALL end as failed, and the message SHALL say why.
 
 #### Scenario: The store does not answer
 - **Given** a company that has locked `bugs` as on
@@ -323,6 +323,7 @@ Requirement-ID: SETTINGS-FILE-OR-STORE
 - An installation with the store SHALL read settings only from it. A settings file in a repository SHALL then be a file like any other, and `vizzori review config --explain` SHALL say that it is not read.
 - Without the store, a review SHALL read the settings file of the repository as before.
 - A skill that lies as a file in the repository SHALL be read from the main branch as RULES-REGISTERED-ONLY of FEAT-1 says, also with the store: once at the start of a task, and every run of the task SHALL get this text. Without the store it comes from the commit the settings came from. With the store no settings come from a commit, so it SHALL come from the newest commit of the main branch at the start of the task. The record of the run SHALL name the commit.
+- A skill that a definition names only after the task began SHALL NOT be used in this task.
 - What happens when such a file is missing, longer than 4 KB or not text, and the mark of a pull request that changes it, SHALL be the same with the store.
 - A pull request SHALL NOT be able to change what it is reviewed by, in either case.
 

@@ -34,6 +34,7 @@ The same work is never done twice, and one failure does not take the rest with i
 - The message SHALL say which try it was and when the next one comes. After the last try the task SHALL end as failed, and the message SHALL say why.
 - Work that finished in an earlier try SHALL NOT be done or paid again.
 - What cannot pass SHALL end the task at once: refused settings that stop a review (RULES-REVIEWERS of FEAT-1), no reviewer that is on, the money of the task used up, or a person who stopped it. When something was confirmed by then, the message SHALL show it.
+- A reviewer that was stopped by its skill (RULES-REGISTERED-ONLY of FEAT-1) SHALL NOT be tried again within the task, because every run of the task gets the same text. It SHALL NOT end the task while another reviewer is on. The next task SHALL read the file anew.
 - A task whose money ran out only because failed runs were counted with their whole limit SHALL count as failed for a reason that can pass.
 - A task a person asked for again SHALL be paid from what is left of the limit for the day (CORE-BUDGET), and its message SHALL name who asked. When its whole money does not fit into that, the person SHALL be refused with the reason, unless they raise the limit.
 - Whoever runs the service SHALL be able to ask again, with one command, for every commit whose task failed for a reason that can pass in a span of time they name. A commit that is no longer the newest of an open pull request SHALL be passed over.
@@ -43,6 +44,12 @@ The same work is never done twice, and one failure does not take the rest with i
 - **Given** a pull request whose last commit is being reviewed
 - **When** two rounds find it, and a person asks for the same review
 - **Then** one task exists for this commit
+
+#### Scenario: A reviewer without its skill
+- **Given** a task with two reviewers, of which one was stopped because the file of its skill is missing, while the other failed because its model did not answer
+- **When** the second try begins
+- **Then** only the other reviewer is started again
+- **And** a task for the next commit reads the file of the skill anew
 
 #### Scenario: A person's own agent beside the review
 - **Given** a pull request whose last commit is being reviewed, and a trigger of a person that starts an agent of their own

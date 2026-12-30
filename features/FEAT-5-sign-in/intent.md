@@ -59,7 +59,7 @@ the window for each way and for all of them together.
 | The ways can be combined, and one that is down does not stop the rest | SIGNIN-WAYS, ARCH-SIGNIN-ONE-ISSUER | spec.md, arch.spec.md |
 | Combining them lets nobody pass for somebody else | SIGNIN-SEPARATE-PEOPLE, ARCH-STABLE-IDS | spec.md, arch.spec.md |
 | Taking over the page or the closed part yields no passwords | ARCH-PASSWORD-PLACE | arch.spec.md |
-| A stolen password is not enough to change how a company reviews | SIGNIN-SECOND-FACTOR | spec.md |
+| A stolen password is not enough to make a review weaker | SIGNIN-SECOND-FACTOR | spec.md |
 | Signing in and having a right are two things | SIGNIN-NO-RIGHT-BY-DEFAULT | spec.md |
 | A person who left loses access, and guessing does not help | ARCH-SESSION, SIGNIN-REFUSAL | arch.spec.md, spec.md |
 | A person begins at their own start page | SIGNIN-START | spec.md |

@@ -171,7 +171,7 @@ Who somebody is and what they may do are two questions.
 ### Requirement: An administrator has a second factor
 Requirement-ID: SIGNIN-SECOND-FACTOR
 
-A stolen password alone must not be enough to change how a company reviews.
+A stolen password alone is not enough to make a review weaker.
 
 - An administrator SHALL have a second factor, whichever way they come. A way that cannot show that one was used SHALL NOT give the right to make a setting weaker, and the settings of sign-in SHALL say so.
 - For everyone else an administrator SHALL be able to turn a second factor on.

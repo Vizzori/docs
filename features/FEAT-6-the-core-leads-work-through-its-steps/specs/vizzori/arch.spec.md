@@ -330,7 +330,7 @@ Covers: svc_vizzori.prepare, svc_vizzori.code, svc_vizzori.prepare -> svc_vizzor
 Requirement-ID: ARCH-CORE-VERSIONS
 
 - The steps and the rules of a task SHALL stay as they were when it began.
-- The definition of an agent, its limits and its rights SHALL be read again before each run, so that a right that was taken away does not count any longer. The text of a skill that lies as a file in a repository SHALL stay that of the start of the task (RULES-REGISTERED-ONLY of FEAT-1).
+- The definition of an agent, its limits and its rights SHALL be read again before each run, so that a right that was taken away does not count any longer. The text of a skill that lies as a file in a repository SHALL stay that of the start of the task, and one that is named only later SHALL NOT be used in it (RULES-REGISTERED-ONLY of FEAT-1).
 - The journal SHALL name the version of everything a run was started with.
 - The journal SHALL name the flow of a task and its version. Before the core leads a task further, it SHALL compare them with the flows its release carries, and SHALL NOT lead the task by other steps or rules than it began with.
 - A release MAY carry several versions of a flow. It SHALL carry at least the one before its own for as long as tasks of that one are under way.

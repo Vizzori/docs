@@ -106,6 +106,7 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T6 | The page is the graph and nothing else. Details open when a card is clicked | PAGE-HARNESS, PAGE-AGENT-CARD |
 | T7 | How long the words of agents are kept is a setting, 90 days after the pull request is closed by default | RULES-LAYERS |
 | T9 | Which teams there are and which repositories belong to them is a setting of the installation (CO5 and CO12 in FEAT-9). A repository without a team belongs to "no team" and has the company above it | RULES-LAYERS |
+| T10 | A command on the server needs no fresh sign-in. Whoever can run it is trusted like whoever runs the service (CO18 in FEAT-9) | SETTINGS-COMMANDS |
 | T11 | A weaker setting made on the page needs a second person as well, at every level (CO7 and CO19 in FEAT-9). The fresh sign-in does not stand in for that person | SETTINGS-CONFIRM |
 | T13 | The settings of the installation are values of the company that no level below sets. Only whoever runs the service changes them, by the command. The page shows them to an administrator, read only | SETTINGS-WHO, RULES-LAYERS, PAGE-INSTALLATION |
 | T14 | A skill that lies as a file in a repository is read from the main branch also when the settings are in the store | SETTINGS-FILE-OR-STORE |
@@ -120,6 +121,7 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T25 | A change, a confirmation or a refusal counts as made on the server only when it comes in by a way that no other machine can reach. The account comes from the operating system of the server. Every call with a session counts as made on the page | ARCH-SETTINGS-ONE-GUARD |
 | T26 | Who has the right of an administrator is a setting of the company. Giving it is a weaker one, and waits like every other (CO38 in FEAT-9) | RULES-LAYERS, SETTINGS-FRESH-SIGN-IN |
 | T27 | A version that no longer passes the checks when it is confirmed is refused and goes on waiting until it ends | SETTINGS-CONFIRM |
+| T28 | A skill that a definition names only after the task began is not used in this task. A version of the company that is brought back leaves the settings of the installation alone, on the page and by the command | SETTINGS-FILE-OR-STORE, SETTINGS-VERSIONS |
 | T24 | While the repositories, the models or the limit for a month are missing, the page says so to an administrator, and that whoever runs the service sets them by the command | PAGE-SETTINGS-NOTICE |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9
@@ -156,7 +158,6 @@ Work can begin without the answers. The last column is what is built until someb
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
-| T8 | Which settings does a person see who is not an administrator? | SETTINGS-WHO | vizzori owner | Those of the company. Who may read which repository is not known before the roles are decided, and the name of a private repository is not shown to everybody |
-| T10 | Does a command on the server need a fresh sign-in, too? | SETTINGS-COMMANDS | vizzori owner | No. Whoever may run it can already reach the database. For the same reason a weaker setting made there needs no second person (T16) |
+| T8 | Which settings does a person see who is not an administrator? | SETTINGS-WHO | vizzori owner | Those of the company, without the settings of the installation and without who is an administrator. Who may read which repository is not known before the roles are decided, and the name of a private repository is not shown to everybody |
 | T12 | How long may a review that waits go on with settings that cannot be read? | SETTINGS-NOT-READ | vizzori owner | Not at all. What has not started does not start, the message says so, and the task tries again (T20) |
 | T22 | May an administrator later raise the limit of a team for a month on the page? | SETTINGS-WHO, PAGE-INSTALLATION | vizzori owner | No. Whoever runs the service raises it by the command, and the page shows it |

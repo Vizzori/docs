@@ -340,6 +340,7 @@ Whoever writes a pull request does not choose how strictly it is reviewed.
 - A skill that lies as a file in the repository SHALL be read before every start, from the same commit of the main branch that the settings are read from, also when that is an earlier one. It SHALL NOT be read from the branch of the pull request under review.
 - A start is the start of a task (FEAT-6): every run of a task, in every try, SHALL get the text of the commit its settings came from.
 - When the file is missing there, is longer than 4 KB or is not text, the reviewer that names it SHALL NOT work. The others SHALL. The message SHALL name the skill, the reviewer and the reason. When no reviewer is left, the review did not happen.
+- A skill that a definition names only after the task began SHALL NOT be used in this task. A reviewer stopped by its skill SHALL NOT be tried again within the task (CORE-TASK of FEAT-6).
 - A pull request that changes a file that a definition names as a skill SHALL carry the mark "changed the check" (REVIEW-CHECK-CHANGED).
 - Any file of the pull request SHALL be data to review, whatever its name.
 
