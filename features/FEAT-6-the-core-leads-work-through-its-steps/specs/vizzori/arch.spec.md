@@ -43,8 +43,8 @@ Requirement-ID: ARCH-CORE-JOURNAL
 - A step SHALL take a result only from its newest run. The pass of an older run SHALL be closed before the next one starts.
 - Entries SHALL be added and read. Nothing SHALL change or delete one while its task is kept.
 - An entry about a run SHALL name the runs it grew out of, the reason, and the rule with its place in the list. An entry SHALL also say what was not started, and why.
-- The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, what the task is about, and what started it.
-- An entry SHALL name a person only by an identifier that says nothing about the person. The name, and the account an answer came from, SHALL be kept outside the journal, where they can be changed and deleted.
+- The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, what the task is about, what started it, and the team. The field of the team SHALL stay empty until there are teams.
+- An entry SHALL name a person only by an identifier that says nothing about the person. The name, and the account an answer came from, SHALL be kept in a table of their own, where they can be changed and emptied.
 - The time of every entry SHALL be read back from the journal, so that a limit of time and a wait for a person go on after a restart and do not begin anew. Time while the service did not run SHALL NOT count against a limit of working time.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
@@ -65,6 +65,12 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **When** the service is started again
 - **Then** the next person is asked four hours later, and not a day later
 
+#### Scenario: The name of a person is emptied
+- **Given** a journal in which a person answered a question
+- **When** the name of this person is emptied
+- **Then** no entry has changed, and none holds the name
+- **And** the graph still shows that a person answered, and when
+
 ### Requirement: The journal lives in the closed part's one database
 Requirement-ID: ARCH-CORE-DATABASE
 
@@ -74,10 +80,15 @@ One Postgres database serves the core, the settings and the page, and none of th
 - That account SHALL NOT be able to change or delete an entry.
 - The journal SHALL NOT hold a key, a pass, code under review, the name of a file in it, or text an agent wrote. It SHALL name the record where they are, with its hash. So they can be deleted later, and the graph stays.
 - When the database does not answer, nothing new SHALL start. A run under way may end.
-- One core SHALL work at a time. A second one that is started SHALL wait.
+- One core SHALL work at a time. A second one that is started SHALL wait. The time one core leads is a shift, and every shift SHALL have a number.
+- Every write to the journal SHALL check the number of the shift inside the same transaction.
+- A core that learns that another one took its place SHALL stop leading. It SHALL NOT stop a run, because the runs belong to the newer core.
+- Inside a process, a task SHALL have one leader at a time.
+- When the service sits behind a connection pooler that cannot hold a lock for a session, it SHALL say so at its start, and SHALL NOT start.
 - Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state.
-- A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know.
-- A task whose journal cannot be read SHALL be set aside and shown, and SHALL NOT keep the others from going on.
+- An entry SHALL carry the version of its form. A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know.
+- Until the first release the tables and the form of an entry MAY change without a way for old data. The numbered file that changes them SHALL say so.
+- A kind of entry or a value this release does not know SHALL set the task aside, with a line for whoever runs the service. So SHALL a journal that cannot be read. The other tasks SHALL go on.
 - The core SHALL NOT give a run a name that sluice already knows, also after the database was restored from a copy.
 - `vizzori review` on a laptop SHALL need no database.
 
@@ -95,10 +106,26 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **And** it starts after the database answers again, without anyone asking
 
 #### Scenario: An entry nobody can read
-- **Given** three tasks under way, one of them with an entry this release cannot read
+- **Given** three tasks under way, one of them with an entry of a kind this release does not know
 - **When** the service starts
 - **Then** the other two go on
 - **And** `vizzori tasks` shows the third as set aside, with the reason
+
+#### Scenario: A field of a later release
+- **Given** a task with an entry that has a field this release does not know
+- **When** the service starts
+- **Then** the task goes on, and the field is passed over
+
+#### Scenario: A core that was replaced
+- **Given** a core that lost its connection, and a second one that leads since then
+- **When** the first one tries to write an entry
+- **Then** the entry is refused, and the first one stops leading
+- **And** the runs under way go on, led by the second one
+
+#### Scenario: A pooler that cannot hold a lock
+- **Given** a database that is reached through a pooler which gives each transaction another connection
+- **When** the service starts
+- **Then** it stops with an error that names the reason
 
 ### Requirement: After a restart, what is not known is asked and not assumed
 Requirement-ID: ARCH-CORE-RESTART
@@ -107,8 +134,9 @@ Requirement-ID: ARCH-CORE-RESTART
 - A light agent whose process ended with the service SHALL count as interrupted: its pass is closed, its cost is counted, and the work starts under the next number.
 - A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
 - A question to a person SHALL stay open, and SHALL NOT be asked a second time.
-- When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time. Only then SHALL it end them.
+- When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time, ten minutes by default. Only then SHALL it end them.
 - A run that restarts of the service interrupted a configured number of times in a row, three by default, SHALL count as failed and SHALL NOT start again by itself. The message SHALL say why.
+- A run that was lost three times in a row SHALL NOT be started a fourth time, neither by a rule nor by a further try of the task.
 
 Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 
@@ -122,6 +150,12 @@ Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 - **When** the service is told to end, and a new release is started
 - **Then** a run that ended within the configured time is not started again
 - **And** each one that did not is started once more, and the graph says why
+
+#### Scenario: A run that is lost again and again
+- **Given** rules that start a lost run again, and a run that was lost three times in a row
+- **When** the core reacts to the third loss
+- **Then** the run is not started a fourth time
+- **And** the message says that it did not happen, and why
 
 ### Requirement: An agent answers, and what it says is kept apart from what was measured
 Requirement-ID: ARCH-CORE-ANSWER
@@ -144,10 +178,11 @@ Covers: svc_vizzori.decider.door -> svc_vizzori.think
 ### Requirement: Money is set aside before a run
 Requirement-ID: ARCH-CORE-MONEY
 
-- Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit.
+- Before a run the core SHALL set its whole limit aside from the money of the task and from the limit of the pull request for the day, and SHALL open the pass with exactly this limit.
 - After a run the core SHALL count what sluice says it cost. When sluice cannot say, the whole limit SHALL count as spent.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
+- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, and time spent waiting for a person, SHALL NOT count.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 
@@ -155,6 +190,12 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **Given** a change in four parts, and money that is enough for three limits
 - **When** the review starts
 - **Then** three runs start, and the fourth starts after one of them has cost less than its limit
+
+#### Scenario: A task that takes too long
+- **Given** a task with a limit of sixty minutes that worked for fifty, and a service that then did not run for an hour
+- **When** the service is started again, and the task works for ten minutes more
+- **Then** the core ends the task only then
+- **And** the message says that the limit on time was reached
 
 ### Requirement: Every doer stands behind the same door
 Requirement-ID: ARCH-CORE-DOOR
@@ -205,7 +246,9 @@ Requirement-ID: ARCH-CORE-VERSIONS
 - The steps and the rules of a task SHALL stay as they were when it began.
 - The definition of an agent, its limits and its rights SHALL be read again before each run, so that a right that was taken away does not count any longer.
 - The journal SHALL name the version of everything a run was started with.
-- The journal SHALL name the flow of a task and its version. Before the core leads a task further, it SHALL compare them with the flow it has, and SHALL NOT lead the task by other steps or rules than it began with.
+- The journal SHALL name the flow of a task and its version. Before the core leads a task further, it SHALL compare them with the flows its release carries, and SHALL NOT lead the task by other steps or rules than it began with.
+- A release MAY carry several versions of a flow. It SHALL carry at least the one before its own for as long as tasks of that one are under way.
+- A task whose version the release does not carry SHALL end with the cause "vizzori was updated", and its message SHALL say so. The commit SHALL get a new task under the new flow. What the finished runs of the old one cost SHALL stay counted against the limit of the pull request for the day.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.journal
 
@@ -214,11 +257,16 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.journal
 - **When** the waiting one is turned off in the settings
 - **Then** it does not start, and the graph says why
 
-#### Scenario: A release with another flow
+#### Scenario: A release that still carries the earlier flow
 - **Given** a task that began with one version of the flow
-- **When** a release with another version of it takes the task up
-- **Then** the task is not led by the new steps
-- **And** `vizzori tasks` shows it as set aside, with the reason
+- **When** a release takes it up that carries this version and a newer one
+- **Then** the task goes on by the steps it began with
+
+#### Scenario: A release that no longer carries the flow
+- **Given** a task that began with a version of the flow, and one finished run in it that cost 1 dollar
+- **When** a release takes it up that does not carry this version
+- **Then** the task ends, and its message says that vizzori was updated
+- **And** the commit gets a new task under the new flow, and the 1 dollar stays counted for the day
 
 ### Requirement: Whoever runs the service sees how it is doing
 Requirement-ID: ARCH-CORE-WATCHED

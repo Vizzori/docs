@@ -21,15 +21,55 @@ Requirement-ID: CORE-TASK
 
 The same work is never done twice, and one failure does not take the rest with it.
 
-- The core SHALL lead at most one task for a commit of a pull request, however often it is asked.
+- However often rounds and triggers ask for a commit of a pull request, it SHALL get one task.
+- A second task for the same commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a commit SHALL be under way.
+- A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
 - It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
 - A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
-- A newer commit SHALL end the task of the older one.
+- When work of a task failed for a reason that can pass, the task SHALL NOT end. It SHALL wait and try the failed work again: at most three tries in all by default, with at least ten minutes between two. Such a reason is a model, sluice or a code host that did not answer, a database that was away, or a run that was lost.
+- The message SHALL say which try it was and when the next one comes. After the last try the task SHALL end as failed, and the message SHALL say why.
+- Work that finished in an earlier try SHALL NOT be done or paid again.
+- A failure that cannot pass SHALL end the task at once: settings no review can be done with, no reviewer that is on, the money of the task used up, or a person who stopped it.
+- A task a person asked for again SHALL be paid from what the pull request may still spend that day (CORE-BUDGET), and its message SHALL name who asked.
+- A newer commit SHALL end the task of the older one. Closing or merging the pull request SHALL end its task, too.
 
 #### Scenario: Asked twice
 - **Given** a pull request whose last commit is being reviewed
 - **When** two rounds find it, and a person asks for the same review
 - **Then** one task exists for this commit
+
+#### Scenario: Five pushes in a row
+- **Given** a quiet time of three minutes
+- **When** five commits are pushed to a pull request, one a minute
+- **Then** only the last one gets a task, three minutes after it was pushed
+
+#### Scenario: The model answers at the second try
+- **Given** two reviewers, of which one has finished, and a model that stopped answering the other one
+- **When** the first try ends
+- **Then** the message shows the findings of the first reviewer, and says that this was try one of three and when the next one comes
+- **And** the second try starts only the reviewer that had not finished
+
+#### Scenario: Three tries and no answer
+- **Given** a model that does not answer
+- **When** the third try ends
+- **Then** the task ends as failed, and the message says why
+- **And** no round starts another task for this commit
+
+#### Scenario: A failure that cannot pass
+- **Given** settings in which every reviewer is off
+- **When** a commit is taken into work
+- **Then** its task ends at once, without a second try, and the message says why
+
+#### Scenario: A person asks for the commit again
+- **Given** a commit whose task ended as failed
+- **When** a person asks for its review again
+- **Then** a new task is made for this commit
+- **And** its message names the person who asked
+
+#### Scenario: The pull request is merged during the review
+- **Given** a review with two runs under way
+- **When** the pull request is merged
+- **Then** its task ends, and nothing more is started for it
 
 #### Scenario: One of three reviewers fails
 - **Given** three reviewers, of which one never answers
@@ -42,17 +82,24 @@ Requirement-ID: CORE-REVIEWER-SET
 
 How many reviewers work is the number of those that are on.
 
-- The settings SHALL name the reviewers that work, their order, one verifier for all of them, the money and time for a pull request, and how many findings are shown.
+- The settings SHALL name the reviewers that work, their order, one verifier for all of them, the time of a task, a sum for its money when a person typed one, and how many findings are shown.
+- An entry for a reviewer SHALL have a name of its own, the definition it uses and, when a person wants another one, a model. The same definition SHALL be able to work twice, under two names. The message, the graph and the money SHALL use the name of the entry.
 - The settings SHALL say whether every new commit is reviewed by itself, which is the default, or only when a person asks.
 - A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL stay in the record and SHALL NOT be in the message. By default they SHALL be verified like all others. A setting SHALL turn this off, and then they SHALL be recorded as not verified. Such a reviewer SHALL be paid only from what the reviewers that are on have left, their verifying included.
 - When the money is not enough for all, reviewers SHALL be paid in the order of the settings.
-- Settings that name an unknown reviewer, a reviewer twice, or more than eight SHALL be refused, with the line that is wrong.
+- Settings that use an unknown definition, give two reviewers the same name, or name more than eight SHALL be refused, with the line that is wrong. The review SHALL then use the last settings that could be read, as REVIEW-FAIL-LOUD of FEAT-1 says.
 - Findings of several reviewers about the same lines and of the same kind SHALL be shown once.
 
 #### Scenario: From two reviewers to three
 - **Given** a repository with two reviewers that are on
 - **When** a person turns a third one on in the settings of the main branch
 - **Then** the next review is done by three, and the program is not changed
+
+#### Scenario: One definition on two models
+- **Given** settings with the entries `bugs` and `bugs-second`, which use the same definition on two models
+- **When** a pull request is reviewed
+- **Then** two reviewers work, one on each model
+- **And** the message and the graph show each under the name of its entry, with what it cost
 
 #### Scenario: A reviewer in shadow and little money
 - **Given** a reviewer that is on, one in shadow, and money that is just enough for the first one and its verifying
@@ -157,7 +204,7 @@ Requirement-ID: CORE-STRONGER-AGENT
 
 - When a reviewer says that it needs the whole repository, the core SHALL start a more expensive run by itself, at most once for a pull request.
 - The stronger agent SHALL get a report that a program wrote: the work, what the first agent found, what it was missing, and why it was not enough.
-- This run SHALL be paid from the money of the same pull request. When there is not enough, it SHALL NOT start, and the message SHALL say what was asked for and that nobody did it.
+- This run SHALL be paid from the money of the same task. When there is not enough, it SHALL NOT start, and the message SHALL say what was asked for and that nobody did it.
 - When a model refuses to answer, no other model SHALL be asked in its place.
 - A person SHALL be able to turn this off, or to name another stronger agent.
 
@@ -167,7 +214,7 @@ Requirement-ID: CORE-STRONGER-AGENT
 - **Then** one more expensive run starts, for the one that comes first in the settings
 
 #### Scenario: No money left for it
-- **Given** a pull request with less money left than the more expensive run may cost
+- **Given** a task with less money left than the more expensive run may cost
 - **When** a reviewer says that it needs the whole repository
 - **Then** no such run starts
 - **And** the message says that the whole repository was asked for and nobody read it
@@ -181,7 +228,7 @@ The first agent that builds something, and the first one a program can judge, wr
 - A program SHALL check the plan: that the named files exist, that each step has a check, that no step is bigger than allowed.
 - A plan that is rejected SHALL go back to the same agent with the remarks of the program, once by default. After that a stronger agent SHALL start from the beginning, with a report. After that a person SHALL be asked.
 - When the agent makes the same mistake twice in a row, the stronger one SHALL take over at once.
-- A person SHALL approve the plan, or send it back with remarks. Their remarks SHALL always be followed, within the money of the task.
+- A person SHALL approve the plan, or send it back with remarks. The plan SHALL wait for the approval, and silence SHALL never count as one (CORE-PERSON). Their remarks SHALL always be followed, within the money of the task.
 
 #### Scenario: The stronger agent succeeds
 - **Given** a cheap agent whose plan names a file that does not exist, again and again
@@ -203,8 +250,8 @@ One form serves every agent: what happened, about what, and what to do, in order
 - Where nobody wrote a rule, the documented default SHALL hold. `vizzori review config --explain` SHALL print every rule in force and where it came from.
 - `vizzori flow show` SHALL print one description of the steps: who does each, every answer it can give, where each answer leads, where that comes from, and what is fixed. The core SHALL lead the work by the same description.
 - A rule that names a kind of finding SHALL go before one that does not.
-- Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong.
-- No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than the money of the pull request, or give an agent a right.
+- Settings with a rule that has no end, names an unknown agent or fact, or uses a reaction that does not work yet SHALL be refused, with the line that is wrong. The review SHALL then go on with the last settings that could be read.
+- No rule SHALL be able to show an unconfirmed finding as a defect, hide the line of CORE-SECOND-OPINION, spend more than the money of the task, or give an agent a right.
 - No setting SHALL be able to remove a step of the review or change their order. Every finding of a reviewer that is on is verified, and a message is always written.
 - Rules SHALL be read from the main branch, together with the other settings of the review. A pull request SHALL NOT change the rules it is reviewed by.
 
@@ -214,9 +261,10 @@ One form serves every agent: what happened, about what, and what to do, in order
 - **Then** two more verifiers look at the first, and none at the second
 
 #### Scenario: A rule without an end
-- **Given** a settings file with a rule whose last reaction is to ask one more agent
+- **Given** a settings file with a rule whose last reaction is to ask one more agent, and an earlier version of it without a mistake
 - **When** a review of a pull request starts
-- **Then** it does not happen, and the message names the line
+- **Then** the rules of the earlier version hold
+- **And** the message says so, and names the line that is wrong
 
 ### Requirement: A person sees what a rule would do before it counts
 Requirement-ID: CORE-TRY
@@ -243,13 +291,29 @@ Nobody has to wait for an unsure verifier to learn what their rule does.
 ### Requirement: A review stays within its money
 Requirement-ID: CORE-BUDGET
 
-- The core SHALL start a run only when the most it may cost still fits into the money of the task.
-- A part of the money SHALL be kept for verifying, a third by default, so that what was found is also checked.
-- A change that was split SHALL have a limit of its own.
+Two limits hold. Each task has money of its own. Over all tasks of one pull request there is one more limit, for a day.
+
+- The core SHALL start a run only when the most it may cost still fits into the money of the task and into what is left of the limit for the day.
+- By default a run of a reviewer SHALL cost at most 2 dollars, a run of a verifier 0.50 dollars, and a run of an agent on one part of a split change 1 dollar.
+- The money of a task SHALL be counted from the settings: the limits of the reviewers that are on, plus half of that for verifying. A person SHALL be able to type a sum in its place.
+- A part of the money SHALL be kept for verifying, a third of the whole by default, so that what was found is also checked.
+- A change that was split SHALL have a sum of its own in place of the counted one, 10 dollars by default.
+- The limit for a day SHALL be three times the money of a task by default. When it is used up, the message SHALL say so, and the review SHALL go on the next day, or as soon as a person raises the limit.
 - What did not start for lack of money SHALL be named in the message, with the files that nobody reviewed.
 - No agent and no rule SHALL enlarge the money of a task. A person can.
-- When a reviewer that is on can never start with the settings, the message SHALL name both sums, and the reviewers that fit SHALL still work. `vizzori review config --explain` SHALL say so before any review.
-- The limits of the reviewers a release turns on, added up, SHALL fit into the money of a pull request less the part kept for verifying.
+- When a reviewer that is on can never start with a sum a person typed, the message SHALL name both sums, and the reviewers that fit SHALL still work. `vizzori review config --explain` SHALL say so before any review.
+- The limits of the reviewers a release turns on, added up, SHALL fit into the money of a task less the part kept for verifying.
+
+#### Scenario: Money that nobody typed
+- **Given** two reviewers that are on, with a limit of 2 dollars each, and settings without a sum
+- **When** a person runs `vizzori review config --explain`
+- **Then** it shows 6 dollars for a task, and that 2 of them are kept for verifying
+
+#### Scenario: The limit for a day is used up
+- **Given** a pull request whose tasks of today have used up its limit for a day
+- **When** a new commit is pushed
+- **Then** no run starts for it today, and the message says why
+- **And** its review starts the next day without anyone asking
 
 #### Scenario: Money for two parts of four
 - **Given** a change in four parts, and money for two of them
@@ -258,7 +322,7 @@ Requirement-ID: CORE-BUDGET
 - **And** it names the files of the other two as not reviewed, for lack of money
 
 #### Scenario: A limit of one run that does not fit
-- **Given** two reviewers that are on, and settings where the limit of one run of the first is bigger than the money of a pull request less the part kept for verifying
+- **Given** two reviewers that are on, and a typed sum that, less the part kept for verifying, is smaller than the limit of one run of the first
 - **When** a review of a pull request ends
 - **Then** the second reviewer worked
 - **And** the message says that the first could not start, with both sums
@@ -293,16 +357,20 @@ When eight agents worked, a person sees eight, and not one reviewer.
 ### Requirement: A person is asked, and only their answer counts
 Requirement-ID: CORE-PERSON
 
-- A rule or a step SHALL be able to ask one named person one question, and the task SHALL wait for the answer, for days if it has to.
+- A rule or a step SHALL be able to ask one named person one question, and the task SHALL wait for the answer, for days if it has to, but not for ever.
+- A question about findings SHALL end after four hours by default. The message SHALL then show what was confirmed.
+- Every other question, the approval of a plan among them, SHALL end after seven days by default. The task SHALL then end with "nobody answered".
+- Silence SHALL never approve anything.
+- A newer commit, and closing or merging the pull request, SHALL end the questions of the task together with it.
 - `vizzori tasks` SHALL list what waits, for whom and since when. `vizzori answer` SHALL take the answer.
-- For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer: wait, ask the next person, or do what was laid down before.
+- For each kind of question the settings SHALL say who is asked, by when, and what happens without an answer until the question ends: wait, ask the next person, or do what was laid down before.
 - A team SHALL be able to have a person look at the findings of a review before the message shows them. The person can leave findings out. One about security or data loss that was left out SHALL still have its line in the message, with the name of the person.
 - A person who is asked about an unsure finding SHALL be able to say that it is a defect, that it is none, or that they do not know. The answer SHALL be in the record with their name.
 - When they say that it is a defect, the message SHALL show it as one, with their name. After any other answer it SHALL NOT be shown as a defect.
 - An answer SHALL count only from the person who was asked, or from the next one the settings name.
 - An approval SHALL hold only for the exact text that was shown. When the text changes, the person SHALL be asked again.
 - Time spent waiting for a person SHALL NOT count as working time.
-- Questions about security, data loss, money, rights and changed checks SHALL wait for a person, whatever the settings say about other questions.
+- Only a person SHALL answer a question about security, data loss, money, rights or changed checks. No setting SHALL put an answer in their place. When such a question ends without an answer, a finding about security or data loss that still waited SHALL keep its line in the message, marked as not confirmed.
 - Until people can sign in, `vizzori answer` SHALL also keep the account of the server it was run from, and the message SHALL say that the name was not proved.
 - The name of a person SHALL be cleaned like text of a model before a pull request shows it.
 
@@ -311,6 +379,22 @@ Requirement-ID: CORE-PERSON
 - **When** the person who was asked says that it is a defect
 - **Then** the message shows it among the defects, as confirmed by this person
 - **And** the graph shows both unsure answers and the answer of the person
+
+#### Scenario: Nobody answers a question about findings
+- **Given** two confirmed findings, one unsure finding about security, and a question about them to a person
+- **When** four hours pass without an answer
+- **Then** the message shows the two confirmed findings
+- **And** it has a line that one security finding was not confirmed
+
+#### Scenario: Nobody approves a plan
+- **Given** a plan that waits for the approval of a person
+- **When** seven days pass without an answer
+- **Then** the task ends with "nobody answered", and the next step does not start
+
+#### Scenario: A push while a question waits
+- **Given** a question about findings of a commit
+- **When** a newer commit is pushed
+- **Then** the question ends, and `vizzori tasks` does not list it as waiting any more
 
 #### Scenario: Somebody else answers
 - **Given** a question to one person
