@@ -827,7 +827,7 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 6. A run takes a part of a change, has a limit for its session, and returns what it did not get to, measured. This is planned there already.
 7. For the joints it takes a list of names and places instead of a part. Agreed, in its step 2.
 8. The message says how many runs worked, and names the files nobody reviewed.
-9. The limit of a reviewer no longer covers its verification. Agreed, from its step 6 on, when the verifier becomes a run of its own. Until then it is 3 dollars for both, and a third of that is kept for verifying. So the core gives `look` the whole limit and has no step `verify` until then.
+9. The limit of a reviewer no longer covers its verification. Agreed, from its step 6 on, when the verifier becomes a run of its own. Until then it is 3 dollars for both, and a third of that is kept for verifying. So the core gives `look` the whole limit and has no step `verify` until then. From step 6 on a run of a reviewer has 2 dollars and one of the verifier 0.50 (decided on 2026-12-30, C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)).
 10. FEAT-1 says that only confirmed findings are shown (REVIEW-VERIFIED). Only the owner can change that. Until then the end `show` is refused as one that does not work yet.
 11. The review plan says in step 5 that it is built as steps 1 to 4 here.
 
@@ -895,7 +895,7 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 
 1. A failed branch does not stop a flow, and a failed step does, except for steps marked `always`.
 2. The default lists of section 3.4, and their limits: twice at most, and one `raise` in a task for what an agent said about itself.
-3. A part has at most 40,000 tokens of the change, a change at most 8 parts, and the joints are looked at by `bugs` only. A pull request that was split may cost up to 10 dollars, any other 4. By the estimate of the reviewer's side three or four parts cost 2.6 to 3.4 dollars for one reviewer, before verifying.
+3. A part has at most 40,000 tokens of the change, a change at most 8 parts, and the joints are looked at by `bugs` only. A change that was split may cost up to 10 dollars. For any other the money is counted from the reviewers that are on, 6 dollars with two of them (C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). By the estimate of the reviewer's side three or four parts cost 2.6 to 3.4 dollars for one reviewer, before verifying.
 4. An agent that builds something is tried out with the planner: a program can check its result, it is light, and the heavy agent needs it next.
 5. A person at the end of a list has four choices: give a hint, add money, take the work over, drop it. Until the page exists they answer by a command on the server.
 6. After a stop a process gets 15 seconds to save what it has, as in the code today, and a machine a minute.

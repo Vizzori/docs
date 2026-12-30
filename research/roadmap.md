@@ -51,7 +51,7 @@ Decided 2026-12-23: agents appear in order of what they can do. A simple agent c
 **Agent 1. Simple: the `bugs` reviewer.**
 - **Can.** Reads the diff with read-only tools, asks the model through sluice and writes one message in the PR through check and publish. Many run at once in the trusted service. `naming` joins in shadow mode in 1b, GitLab in 1c.
 - **Cannot yet.** Remember anything between PRs, answer people, call a person, write code.
-- **Built.** R1: the light harness, the profile schema with places for `ladder` and `skills`, `bugs`, `review replay`. R2: the service, the round every couple of minutes, check and publish, then GitLab. R3: sluice up to its gate.
+- **Built.** R1: the light harness, the profile schema with a place for `skills`, `bugs`, `review replay`. R2: the service, the round every couple of minutes, check and publish, then GitLab. R3: sluice up to its gate.
 - **Gate.** As 1a in the table: sluice passed its gate, the replay found at least 6 of 7 known bugs, at least a third of the findings are worth fixing, and every harmful PR was stopped.
 
 **Agent 2. Learns: the reviewer that listens to people.**
@@ -124,7 +124,7 @@ A stronger model helps in only one case of four:
 
 ### 3.4. Profile sketch
 
-The `escalates` field on a reviewer means "may call a person". To avoid confusion, we call the ladder `ladder`. The field names are a proposal. We reserve the place in the schema in 1a; the ladder works from stage 3.
+The `escalates` field on a reviewer means "may call a person". To avoid confusion, we call the ladder `ladder`. The field names are a proposal. Since 2026-12-30 the profile has no place for it: the ladder is a rule of the core (above). The sketch stays as the first proposal; its form today is in the [plan for building the core](core-plan.md), section 3.4.
 
 ```yaml
 ladder:
@@ -152,7 +152,7 @@ Anthropic's documentation advises measuring the strong model at lower effort bef
 
 ### 3.6. By piece
 
-- **1a.** The profile schema has `ladder`. Review itself does not need the ladder yet: `bugs` is on Opus already.
+- **1a.** The profile has no `ladder`: it is a rule of the core. Review itself does not need the ladder yet: `bugs` is on Opus already.
 - **3a.** The owner runs the ladder by hand: a restart on a different rung, with the reason in the work record. We replay a set of 10–20 of our own tasks on Haiku, Sonnet and Opus with effort low and medium. We count the share of finished tasks and the price of a finished task, and choose the rungs by these numbers. We check how Claude Code takes effort per run.
 - **3b.** A pass for the rung's model; this is a change to sluice. A handoff report. The stop reason in the work record: smarts, decision, rights or infrastructure.
 - **3c.** The closed part runs the ladder. The last rung is a question to a person, the same way as in review.
