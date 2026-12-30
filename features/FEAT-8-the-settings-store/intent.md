@@ -23,7 +23,7 @@ a repository change what they may, and a person does it on a page, on the graph 
 - the settings of a review at three levels, company, team and repository, over what comes with the
   release;
 - locks: what a company fixed, nobody below changes;
-- a second person who confirms a weaker setting, with the rule that
+- a second person who confirms a weaker setting made on the page, with the rule that
   [FEAT-9](../FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md) gives;
 - versions: who changed what, when and why, and the way back;
 - the commands on the server, and the calls for the page;
@@ -77,10 +77,11 @@ full, so it shows more than this feature.
 | What the company fixed stays fixed | SETTINGS-LOCKS, ARCH-SETTINGS-ONE-GUARD | vizzori spec.md, arch.spec.md |
 | People see how a review works, and where a value comes from | SETTINGS-HARNESS, SETTINGS-SOURCE, PAGE-LEVELS | vizzori spec.md, vizzori-page spec.md |
 | Nothing is lost, and every change can be taken back | SETTINGS-VERSIONS, ARCH-SETTINGS-TABLES, PAGE-HISTORY | vizzori spec.md, arch.spec.md, vizzori-page spec.md |
-| Only administrators change anything | SETTINGS-WHO, ARCH-SETTINGS-ONE-GUARD | vizzori spec.md, arch.spec.md |
+| Only administrators change anything on the page | SETTINGS-WHO, ARCH-SETTINGS-ONE-GUARD | vizzori spec.md, arch.spec.md |
 | A mistake is found when it is saved, and nothing typed is lost | SETTINGS-REFUSED, PAGE-SAVE | vizzori spec.md, vizzori-page spec.md |
 | A stolen session cannot raise a limit | SETTINGS-FRESH-SIGN-IN | vizzori spec.md |
-| Nobody makes a review weaker alone | SETTINGS-CONFIRM, PAGE-SAVE, PAGE-HISTORY | vizzori spec.md, vizzori-page spec.md |
+| On the page nobody makes a review weaker alone, and what was changed on the server is marked | SETTINGS-CONFIRM, PAGE-SAVE, PAGE-HISTORY | vizzori spec.md, vizzori-page spec.md |
+| No change waits for ever, and whoever can confirm it hears of it | SETTINGS-CONFIRM, PAGE-SETTINGS-NOTICE | vizzori spec.md, vizzori-page spec.md |
 | A change works from the next review on | SETTINGS-IN-FORCE, ARCH-SETTINGS-READ | vizzori spec.md, arch.spec.md |
 | A lock never stops working silently | SETTINGS-NOT-READ | vizzori spec.md |
 | It works on a phone and without a mouse | PAGE-HARNESS-LIST | vizzori-page spec.md |
@@ -96,17 +97,20 @@ Decided on 2026-12-30. The wording is not accepted yet.
 
 | ID | Decision | Applied in |
 |---|---|---|
-| T1 | Everyone signs in. Administrators change all three levels, except the settings of the installation | SETTINGS-WHO |
+| T1 | Everyone signs in. Administrators change all three levels on the page, except the settings of the installation | SETTINGS-WHO |
 | T2 | A lock on a number is a ceiling. A lock on a mode or a model means exactly that value | SETTINGS-LOCKS |
-| T3 | A weaker setting needs a fresh sign-in: a limit is raised, a lock is removed, a reviewer is turned off or put in shadow, and whatever else FEAT-9 counts as weaker | SETTINGS-FRESH-SIGN-IN |
+| T3 | A weaker setting made on the page needs a fresh sign-in: a limit is raised, a lock is removed, a reviewer is turned off or put in shadow, and whatever else FEAT-9 counts as weaker | SETTINGS-FRESH-SIGN-IN |
 | T4 | Reviewers differ by task and by model, and one task may run on two models. The second one starts in shadow mode | PAGE-HARNESS |
 | T5 | The number of reviewers is the size of the set, those in shadow mode or off included | PAGE-HARNESS |
 | T6 | The page is the graph and nothing else. Details open when a card is clicked | PAGE-HARNESS, PAGE-AGENT-CARD |
 | T7 | How long the words of agents are kept is a setting, 90 days after the pull request is closed by default | RULES-LAYERS |
 | T9 | Which teams there are and which repositories belong to them is a setting of the installation (CO5 and CO12 in FEAT-9). A repository without a team belongs to "no team" and has the company above it | RULES-LAYERS |
-| T11 | A weaker setting needs a second person as well, at every level (CO7 in FEAT-9). The fresh sign-in does not stand in for that person | SETTINGS-CONFIRM |
+| T11 | A weaker setting made on the page needs a second person as well, at every level (CO7 and CO19 in FEAT-9). The fresh sign-in does not stand in for that person | SETTINGS-CONFIRM |
 | T13 | The settings of the installation are values of the company that no level below sets. Only whoever runs the service changes them, by the command. The page shows them | SETTINGS-WHO, RULES-LAYERS |
 | T14 | A skill that lies as a file in a repository is read from the main branch also when the settings are in the store | SETTINGS-FILE-OR-STORE |
+| T16 | The second person is another administrator on the page, or whoever runs the service by the command on the server (CO18 and CO19 in FEAT-9). What is changed by a command on the server is in force at once, at every level, and the history marks it. One person who has both an account of the page and one of the server can confirm their own change. This is accepted, and the history shows it | SETTINGS-CONFIRM, SETTINGS-COMMANDS, SETTINGS-WHO, ARCH-SETTINGS-ONE-GUARD, PAGE-SAVE, PAGE-HISTORY |
+| T17 | A version that waits ends as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or after seven days. An administrator is told how many wait and at which level | SETTINGS-CONFIRM, PAGE-HISTORY, PAGE-SETTINGS-NOTICE |
+| T18 | Of two changes made from the same version at most one comes into force. A version that waits does not count until it is confirmed | SETTINGS-VERSIONS, ARCH-SETTINGS-ONE-GUARD |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9
 
@@ -124,11 +128,11 @@ column holds.
 | FEAT-1, the mark "changed the check": it also stands for a change of the settings file | A change of that file changes nothing, and gets no mark (SETTINGS-FILE-OR-STORE) |
 | FEAT-6, CORE-RULES: rules are read from the main branch | From the store, together with the other settings (SETTINGS-IN-FORCE) |
 | FEAT-6, CORE-REVIEWER-SET: wrong settings are refused, with the line | They are refused when somebody saves them, with the field (SETTINGS-REFUSED) |
-| FEAT-9, COMPANY-SECOND-PERSON: in the database a weaker setting needs a second person | The same. Here is how it is asked and given (SETTINGS-CONFIRM) |
+| FEAT-9, COMPANY-SECOND-PERSON: a weaker setting made on the page needs a second person | The same. Here is how it is asked and given (SETTINGS-CONFIRM) |
 | FEAT-9, ARCH-COMPANY-SETTINGS: what the installation set for a definition holds for every entry that uses it | It is a [lock](glossary/lock.md) of the company, and a lock holds for every such entry (SETTINGS-LOCKS) |
 | FEAT-9, ARCH-COMPANY-SETTINGS: only `vizzori settings import` changes the settings of the installation | The same command, and it names the level it is for. Without a name it takes over the settings of the installation, as before (SETTINGS-COMMANDS) |
 | FEAT-9, COMPANY-WEAKER: `vizzori settings history` lists what became weaker | It lists every version, and marks what became weaker (SETTINGS-COMMANDS) |
-| FEAT-9, the store of the settings of the installation | Its tables become part of the settings, with the same guard and the same history. The Decider then asks the closed part for them, too (ARCH-SETTINGS-ONE-GUARD, ARCH-SETTINGS-READ) |
+| FEAT-9, the store of the settings of the installation | Its tables become part of the settings, with the same history. They are still changed only by the command on the server, and need no second person. The Decider then asks the closed part for them, too (ARCH-SETTINGS-ONE-GUARD, ARCH-SETTINGS-READ) |
 
 FEAT-1, FEAT-6 and [FEAT-7](../FEAT-7-the-start-page/intent.md) are archived first; the page and its
 first calls come from the last one. FEAT-9 is archived after this feature, because its second person and
@@ -143,6 +147,6 @@ Work can begin without the answers. The last column is what is built until someb
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
 | T8 | Which settings does a person see who is not an administrator? | SETTINGS-WHO | vizzori owner | Those of the company. Who may read which repository is not known before the roles are decided, and the name of a private repository is not shown to everybody |
-| T10 | Does a command on the server need a fresh sign-in, too? | SETTINGS-COMMANDS | vizzori owner | No. Whoever may run it can already reach the database. A weaker setting waits for a second person all the same |
+| T10 | Does a command on the server need a fresh sign-in, too? | SETTINGS-COMMANDS | vizzori owner | No. Whoever may run it can already reach the database. For the same reason a weaker setting made there needs no second person (T16) |
 | T12 | How long may a review that waits go on with settings that cannot be read? | SETTINGS-NOT-READ | vizzori owner | Not at all. What has not started does not start, and the message says so |
 | T15 | Does the person who confirms a weaker setting on the page need a fresh sign-in, too? | SETTINGS-CONFIRM | vizzori owner | Yes, like the person who made it |

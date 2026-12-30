@@ -240,7 +240,7 @@ Whoever is judged by an agent can also want it to look away. That is allowed, an
 - For each of them the record SHALL hold who made it, when, the value before and the value after.
 - Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
 - A weaker setting that reached the main branch without a pull request SHALL be recorded as such.
-- Where the settings are a file on the server, the record SHALL name the account of the server that took them over.
+- What is changed by a command on the server, the settings of the installation among them, SHALL take effect at once and SHALL need no second person. The record SHALL mark it as made on the server and SHALL name the account of the server that did it.
 - `vizzori settings history` SHALL list these changes for a repository, a team and the installation.
 
 #### Scenario: A reviewer is turned off by a pull request
@@ -254,34 +254,48 @@ Whoever is judged by an agent can also want it to look away. That is allowed, an
 - **When** somebody turns it off with a push to the main branch, without a pull request
 - **Then** `vizzori settings history` lists the change, and says that no pull request brought it
 
+#### Scenario: One repository more
+- **Given** an installation with ten repositories on its list
+- **When** whoever runs the service takes over a list with an eleventh
+- **Then** it is in force at once, and nobody has to confirm it
+- **And** `vizzori settings history` lists it as a weaker setting made on the server, with the account
+
 #### Scenario: A stricter setting
 - **Given** a repository with one reviewer
 - **When** a second reviewer is turned on
 - **Then** `vizzori settings history` does not list it as a weaker setting
 
-### Requirement: In the database a weaker setting needs a second person
+### Requirement: A weaker setting made on the page needs a second person
 Requirement-ID: COMPANY-SECOND-PERSON
 
 A change in a file is seen by whoever reviews it. A change in a database is seen by nobody, unless somebody has to confirm it.
 
-- Where the settings live in the database, a weaker setting SHALL take effect only after a second person who may administer there has confirmed it.
-- The second person SHALL be another one than the person who made the change.
+- A weaker setting that an administrator makes on the page SHALL take effect only after a second person has confirmed it: another administrator on the page, or whoever runs the service by the command on the server.
+- On the page the second person SHALL be another one than the person who made the change. An account of the server SHALL count as another person than every account of the page. So one person who has both can confirm their own change. This is accepted, and the record shows it.
+- What is changed by a command on the server SHALL need no second person (COMPANY-WEAKER).
+- The page SHALL say next to a change that waits who can confirm it, with the command written out.
 - Until then the settings before it SHALL hold, whole. A version that is weaker in one place and stricter in another SHALL wait as one.
-- A confirmation SHALL hold only for the exact version that was shown.
+- A confirmation SHALL hold only for the exact version that was shown. A version that waits SHALL NOT wait for ever: how it ends is in SETTINGS-CONFIRM of FEAT-8.
 - A version that makes nothing weaker SHALL take effect at once.
-- The record SHALL name both people.
+- The record SHALL name both people, and SHALL say when the confirmation came by the command.
 - Stopping work SHALL need no second person.
 
 #### Scenario: One person alone
-- **Given** settings in the database, and a person who may administer a team
-- **When** they turn a reviewer off and then try to confirm it themselves
+- **Given** an administrator
+- **When** they turn a reviewer off on the page, and then try to confirm it there themselves
 - **Then** the confirmation is refused, and the reviewer still works
 
 #### Scenario: A second person confirms
-- **Given** a change that raises a limit and waits for a second person
-- **When** another person who may administer the team confirms it
+- **Given** a change that raises the limit of a reviewer and waits for a second person
+- **When** another administrator confirms it
 - **Then** the next task is started with the new limit
 - **And** `vizzori settings history` names both people
+
+#### Scenario: The first day with one administrator
+- **Given** a new installation whose first and only administrator puts a reviewer in shadow on the page
+- **When** whoever runs the service confirms this version by the command on the server
+- **Then** the reviewer is in shadow from the next task on
+- **And** `vizzori settings history` names the administrator and the account of the server, and marks the confirmation as made by the command
 
 ### Requirement: So many runs go on at once, and no more
 Requirement-ID: COMPANY-AT-ONCE

@@ -18,11 +18,11 @@ What is missing or cannot be read stops new work. It never opens the way.
 ### Requirement: The settings of the installation have one way in
 Requirement-ID: ARCH-COMPANY-SETTINGS
 
-- Only `vizzori settings import`, run on the server, SHALL change the settings of the installation. A file that was edited and not taken over SHALL have no effect. A later way in, such as a page, SHALL make a version by the same check and with the same record.
+- Only `vizzori settings import`, run on the server, SHALL change the settings of the installation. A file that was edited and not taken over SHALL have no effect. A later way in, such as a page, SHALL make a version by the same check and with the same record, and there a weaker setting SHALL wait for a second person.
 - The command SHALL check the whole file first. A file with a wrong line SHALL be refused whole, with that line, and the version before it SHALL stay in force.
 - Every version SHALL be kept with its time and the account that took it over. No version SHALL be changed or deleted.
 - An entry about a task or a run SHALL name the version of the settings of the installation it was started with.
-- A new version SHALL hold from the next start of a task or a run. It SHALL need no restart of the service.
+- A new version SHALL hold from the next start of a task or a run. It SHALL need no restart of the service and no second person, also when it makes something weaker. The history SHALL mark it as made on the server.
 - When the repositories, the allowed models or the limit for a month are missing, or the settings cannot be read, nothing new SHALL start. The service SHALL name each thing that is missing in its answer to whether it can work.
 - At its start and at every new version of the settings the service SHALL name, in the same answer, each agent that is on by default and whose model is not on the list. For a review these are its reviewers and its verifier.
 - What the installation set for a definition SHALL hold for every entry of a repository that uses it, whatever its name: off stays off, a limit is not raised, and a path that was left out stays out. Once the settings store is there (FEAT-8), each of these values SHALL be a locked value of the company.

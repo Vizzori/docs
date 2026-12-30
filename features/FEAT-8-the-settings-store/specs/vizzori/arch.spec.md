@@ -35,10 +35,10 @@ Covers: svc_vizzori.closedPart.settings, vizzori-page -> vizzori
 ### Requirement: One guard for every way in
 Requirement-ID: ARCH-SETTINGS-ONE-GUARD
 
-- The closed part SHALL check the right, the fresh sign-in, the second person, the locks, the ceilings and the version a change was made from, all in one place, and in the same step in which it saves.
+- The closed part SHALL check the right, the locks, the ceilings and the version a change was made from, and for a change from the page the fresh sign-in and the second person as well. It SHALL do so all in one place, and in the same step in which it saves or confirms.
 - The page, a command and an import SHALL all pass that place. No other part SHALL check any of it instead.
-- The settings of the installation SHALL pass the same place, once the store is there. Their rules in ARCH-COMPANY-SETTINGS of FEAT-9 SHALL go on holding.
-- Of two changes made from the same version, at most one SHALL be saved, also when both arrive at the same moment.
+- The settings of the installation SHALL come in only by the command on the server, also once the store is there, and SHALL need no second person. Their rules in ARCH-COMPANY-SETTINGS of FEAT-9 SHALL go on holding.
+- Of two changes made from the same version, at most one SHALL come into force, also when both arrive at the same moment. A version that waits for a second person does not count here until it is confirmed.
 
 Covers: vizzori, svc_vizzori.closedPart, svc_vizzori.closedPart.settings, vizzori-page -> vizzori, svc_vizzori.cli -> svc_vizzori.closedPart.settings
 
@@ -48,16 +48,21 @@ Covers: vizzori, svc_vizzori.closedPart, svc_vizzori.closedPart.settings, vizzor
 - **Then** both are refused, with the same codes the page gets
 
 #### Scenario: At the same moment
-- **Given** two changes made from version 12 that arrive together
-- **When** both are saved
-- **Then** one is version 13, and the other is refused
+- **Given** two changes made from version 12 that arrive together and make nothing weaker
+- **When** both are sent to be saved
+- **Then** one is in force as version 13, and the other is refused
+
+#### Scenario: Two that wait, confirmed at the same moment
+- **Given** the versions 13 and 14, which were both made from version 12 and wait for a second person
+- **When** both are confirmed at the same moment
+- **Then** one is in force, and the confirmation of the other is refused
 
 ### Requirement: The tables of the settings only grow
 Requirement-ID: ARCH-SETTINGS-TABLES
 
 - The settings SHALL have tables of their own in the one database of the closed part, and an account of their own that can read and add rows there. It SHALL NOT be able to change or delete one, or to reach the tables of another part.
 - Only the closed part SHALL have that account. No agent and no agent's machine SHALL be able to reach the database.
-- A confirmation SHALL be a row of its own, and SHALL change no version.
+- A confirmation, a refusal and a taking back SHALL each be a row of its own, and SHALL change no version.
 - The tables SHALL hold no key, no pass and no password.
 - The kind of a thing stored SHALL be a value, not a table, so that agents, skills and harnesses need no second store.
 - A version SHALL have a name that is never given twice, also after the database was restored from a copy.

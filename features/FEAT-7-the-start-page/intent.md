@@ -31,7 +31,8 @@ who is looking at it.
 **Not in this feature:**
 
 - signing in itself. That is [FEAT-5](../FEAT-5-sign-in/intent.md);
-- the review settings and their graph. That is [FEAT-8](../FEAT-8-the-settings-store/intent.md);
+- the review settings and their graph, and what the start page tells an administrator about them.
+  That is [FEAT-8](../FEAT-8-the-settings-store/intent.md);
 - **the list of a person's pull requests.** It comes first on the start page once it exists. It
   waits for the roles, and for how a person is matched with their login at the code host. Step 6 of
   the [plan](../../research/admin-plan.md) says what is decided about it already, and

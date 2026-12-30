@@ -102,6 +102,14 @@ model {
     #FEAT-8
     metadata { op 'confirmSettings' }
   }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Refuses a weaker setting as the second person' {
+    #FEAT-8
+    metadata { op 'refuseSettings' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Takes back a version that waits' {
+    #FEAT-8
+    metadata { op 'takeBackSettings' }
+  }
   svc_page.app -[calls]-> svc_vizzori.closedPart 'Asks which models can be chosen' {
     #FEAT-8
     metadata { op 'listModels' }
@@ -117,7 +125,7 @@ model {
   svc_vizzori.decider -[calls]-> svc_vizzori.closedPart.settings 'Asks for the settings of a repository, when a task begins and before each run' {
     #FEAT-8
   }
-  svc_vizzori.cli -[calls]-> svc_vizzori.closedPart.settings 'Shows and changes settings, exports and imports a level' {
+  svc_vizzori.cli -[calls]-> svc_vizzori.closedPart.settings 'Shows and changes settings, confirms or refuses what waits, exports and imports a level' {
     #FEAT-8
   }
   svc_vizzori.closedPart.settings -[readsWrites]-> svc_vizzori.settingsTables 'Adds a version, reads the versions in force' {

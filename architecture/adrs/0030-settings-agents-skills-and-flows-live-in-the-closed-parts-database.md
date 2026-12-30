@@ -41,10 +41,19 @@ what its run needs: its task, its profile's skills and the learned rules of its 
 
 | Level | Who changes it | Who sees it | What lives there |
 |---|---|---|---|
-| Company | Administrators only. Raising a limit or rights takes a second person | Administrators. A team sees the values that apply to it | Locks: the security level, money and limits, rights, networks, images, models. The floor of the question policy |
+| Company | Administrators. The settings of the installation only whoever runs the service | Administrators. A team sees the values that apply to it | Locks: the security level, money and limits, rights, networks, images, models. The floor of the question policy |
 | Team | The team's owners | The team | Shared agents and skills, flows, where the glossary lies, style, learned rules widened to the team |
 | Repository | People with write access to that repository on the host | People who can read that repository | Settings for this repository and rules learned from its pull requests |
 | Person | The person | The person. Administrators see that an item exists and what it spent | The person's own agents, skills and flows |
+
+The store begins with the first three levels ([FEAT-8](../../features/FEAT-8-the-settings-store/intent.md)),
+and there administrators change all three. The level of a person opens at stage 4. What comes with the
+release lies under all of them and is no level.
+
+**A weaker setting and the second person.** What an administrator changes on the page, and what makes
+a review weaker, waits at every level until another administrator confirms it on the page, or whoever
+runs the service by a command on the server. What is changed by a command on the server takes effect at
+once, and the history marks it: whoever has the server can change everything there anyway.
 
 A lower level adds or narrows; it never lifts what a higher level locked. Under all of them stays
 the floor in code: security, data loss, breaking, raising limits or rights and editing checks
@@ -83,9 +92,9 @@ records the commit it read.
   ([FEAT-9](../../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md)). These are
   values of the company level, and only whoever runs the service changes them.
 - Stage 1, right after the review service: the store, for the settings of a review only. Company,
-  team and repository levels, locks and versions. An administrator changes all three by a command on
-  the server or on the page; everyone else looks. A setting that makes a review weaker waits for a
-  second person at every level. A team's file is imported once
+  team and repository levels, locks and versions. An administrator changes all three on the
+  page, and whoever runs the service by a command on the server; everyone else looks. The second person
+  is there from the start. A team's file is imported once
   ([FEAT-8](../../features/FEAT-8-the-settings-store/intent.md)).
 - Then flows that people draw from light agents, and the triggers that start them, as soon as the
   core can lead them.

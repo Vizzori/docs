@@ -6,4 +6,6 @@ list of repositories or of allowed models gets longer, a closed path is taken aw
 [lock](../../FEAT-8-the-settings-store/glossary/lock.md) is removed.
 
 A program tells it by comparing the settings before and after. A change that makes nothing weaker takes
-effect at once. A weaker one is always recorded with the person who made it.
+effect at once. A weaker one is always recorded with the person who made it. One that is made on the
+page waits for a second person. One that is made by a command on the server takes effect at once, and
+the history marks it.

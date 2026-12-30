@@ -72,8 +72,8 @@ Requirement-ID: PAGE-SAVE
 - Saving SHALL ask for a reason. One save SHALL be one call.
 - When a save is refused, the page SHALL say why at the field that is wrong, and SHALL lose nothing that was typed.
 - When a fresh sign-in is needed, the page SHALL say for which changes, and send the person to the sign-in window. After it they SHALL find their change as they left it, and SHALL save it themselves.
-- When a change makes something weaker, the page SHALL say what, and that it waits for a second person. It SHALL NOT say that such a change is in force.
-- When somebody else has saved in between, the page SHALL show both changes side by side, and SHALL overwrite nothing by itself.
+- When a change makes something weaker, the page SHALL say what, and that it waits for a second person. It SHALL NOT say that such a change is in force. It SHALL say who can confirm it: another administrator on the page, or whoever runs the service by the command on the server, with that command written out.
+- When another version has come into force in between, the page SHALL show both changes side by side, and SHALL overwrite nothing by itself.
 
 #### Scenario: A limit is raised
 - **Given** an administrator who has raised a limit and changed a model, and signed in an hour ago
@@ -81,18 +81,34 @@ Requirement-ID: PAGE-SAVE
 - **Then** the page says that the limit asks for a new sign-in
 - **And** after it both changes are still there, with the reason they had typed
 - **And** when they save again, the page says that the change waits for a second person
+- **And** it shows the command by which it can be confirmed on the server
 
 ### Requirement: An administrator can see what was changed, and when
 Requirement-ID: PAGE-HISTORY
 
 - For each level the page SHALL list the versions with who, when and why, and SHALL show what one changed.
-- A version that waits for a second person SHALL be marked. Another administrator SHALL be able to confirm it there, after seeing what it changes.
+- A version that waits for a second person SHALL be marked, with the day on which it ends by itself and who can confirm it, as in PAGE-SAVE. Another administrator SHALL be able to confirm or refuse it there, after seeing what it changes. The person who made it SHALL be able to take it back.
+- A version that was made or confirmed on the server SHALL be marked as such, with the account of the server. One that was never in force SHALL say why.
 - An administrator SHALL be able to bring an old version back, after seeing what that changes.
 
 #### Scenario: Since when is it so
 - **Given** a reviewer that was turned off three weeks ago
 - **When** an administrator opens the versions of that level
 - **Then** they find who turned it off, on which day and for what reason
+
+### Requirement: The start page tells an administrator what the settings need
+Requirement-ID: PAGE-SETTINGS-NOTICE
+
+Nobody opens the history of two hundred repositories to find the one change that waits.
+
+- The start page SHALL tell an administrator how many versions of the settings wait for a second person and at which levels, and SHALL lead to each of them.
+- When none waits, it SHALL say nothing about it. When this could not be read, it SHALL say so.
+
+#### Scenario: One change waits
+- **Given** a repository with a version that another administrator made and that waits
+- **When** an administrator opens the start page
+- **Then** it says that one version waits, and names the repository
+- **And** from there they reach the version and can confirm or refuse it
 
 ### Requirement: The same harness can be read as a list
 Requirement-ID: PAGE-HARNESS-LIST

@@ -8,8 +8,8 @@ owner: ybotok
 
 How reviews work is kept in a store of vizzori's own. A company sets what holds for all, a team and a
 repository adjust it, and a lock keeps a value where the company put it. Every change is a version
-with a name and a reason, and none is ever lost. A change that makes a review weaker waits until a
-second person has confirmed it.
+with a name and a reason, and none is ever lost. A change on the page that makes a review weaker
+waits until a second person has confirmed it.
 
 The next review works by the change. When the settings cannot be read, there is no review, and
 vizzori says so, because a review by the wrong settings would look like a right one.
@@ -103,7 +103,8 @@ Operations: listSettingsVersions, compareSettings, saveSettings
 - No version SHALL ever be changed or deleted.
 - Two versions of a level SHALL be comparable, value by value.
 - Bringing an old version back SHALL make a new one with the old values. It SHALL pass the same checks as any other change.
-- A change SHALL name the version it was made from. When somebody has saved in between, it SHALL be refused, with what is new.
+- Brought back on the page, an old version of the company SHALL leave the settings of the installation as they are now, because only whoever runs the service changes them (SETTINGS-WHO).
+- A change SHALL name the version it was made from. When another version has come into force in between, it SHALL be refused, with what is new.
 
 #### Scenario: Back to last week
 - **Given** a level with the versions 11 and 12
@@ -112,7 +113,7 @@ Operations: listSettingsVersions, compareSettings, saveSettings
 - **And** version 12 can still be read
 
 #### Scenario: Two people at the same time
-- **Given** two administrators who both opened version 12
+- **Given** two administrators who both opened version 12, and whose changes make nothing weaker
 - **When** the first one saves, and then the second one
 - **Then** the second change is refused
 - **And** the refusal shows what the first one changed
@@ -144,8 +145,8 @@ Nobody finds out from a failed review that a name was mistyped.
 Requirement-ID: SETTINGS-WHO
 Operations: listPlaces, getSettings, saveSettings
 
-- Only an administrator SHALL be able to change settings, at every level, and to see who changed them and why.
-- The settings of the installation SHALL be an exception: only whoever runs the service SHALL be able to change them, by a command on the server. An administrator SHALL see them.
+- On the page only an administrator SHALL be able to change settings, at every level, and to see who changed them and why. Whoever runs the service SHALL be able to do the same by the commands on the server.
+- The settings of the installation SHALL be an exception: only whoever runs the service SHALL be able to change them, by a command on the server. Such a change SHALL take effect at once and SHALL need no second person. An administrator SHALL see these settings.
 - Every other person SHALL see the settings of the company, and SHALL NOT learn the names of repositories or teams from them.
 - An agent SHALL never see or change a setting of another level than what its run was given.
 
@@ -166,8 +167,8 @@ Operations: saveSettings, startFreshSignIn
 
 A session left open on a desk is not enough to raise a limit.
 
-- A weaker setting SHALL need a sign-in with the second factor from the last five minutes. Which settings are weaker is said by COMPANY-WEAKER of FEAT-9: among others a limit is raised, a lock is removed, a reviewer is turned off or put in shadow.
-- It SHALL count as such a change also when it comes from bringing back an old version, from an import, or from setting a value back to that of the level above.
+- A weaker setting made on the page SHALL need a sign-in with the second factor from the last five minutes. Which settings are weaker is said by COMPANY-WEAKER of FEAT-9: among others a limit is raised, a lock is removed, a reviewer is turned off or put in shadow.
+- It SHALL count as such a change also when it comes from bringing back an old version or from setting a value back to that of the level above.
 - Without a fresh sign-in the change SHALL be refused, with the changes that ask for it. All other changes SHALL need none.
 - vizzori SHALL ask for the password and the second factor only in its sign-in window.
 
@@ -184,15 +185,19 @@ A session left open on a desk is not enough to raise a limit.
 
 ### Requirement: A weaker setting waits for a second person
 Requirement-ID: SETTINGS-CONFIRM
-Operations: saveSettings, confirmSettings
+Operations: saveSettings, confirmSettings, refuseSettings, takeBackSettings, listPlaces, listSettingsVersions
 
-Which change is weaker and who may be the second person is said in FEAT-9 (COMPANY-WEAKER, COMPANY-SECOND-PERSON). Here is how it goes.
+Which change is weaker and who the second person is, is said in FEAT-9 (COMPANY-WEAKER, COMPANY-SECOND-PERSON, decision CO19). Here is how it goes.
 
-- A version that makes something weaker SHALL be saved and SHALL NOT be in force. vizzori SHALL say so at once, with the settings that became weaker. Until it is confirmed, the version before it SHALL hold whole.
-- Another person who may change this level SHALL be able to confirm it, on the page or by a command. The person who made it SHALL be refused.
-- A confirmation SHALL name the exact version. It SHALL be refused when the version this one was made from is not in force any more.
+- A version from the page that makes something weaker SHALL be saved and SHALL NOT be in force. vizzori SHALL say so at once, with the settings that became weaker and who can confirm it. Until it is confirmed, the version before it SHALL hold whole.
+- Another administrator SHALL be able to confirm it on the page, and whoever runs the service by the command on the server. The account of the page that made it SHALL be refused.
+- An account of the server SHALL count as another person than every account of the page. The history SHALL mark a confirmation by the command as such, with the account of the server. So one person who has both can confirm their own change. This is accepted, and the history shows it.
+- A version that is made by a command on the server SHALL be in force at once, also when it makes something weaker. The history SHALL mark it as made on the server.
+- A confirmation SHALL name the exact version. It SHALL be refused when another version has come into force since that one was made.
 - A version that waits SHALL hold up no other change of this level.
-- The history SHALL show which versions wait, which were confirmed and by whom, and which were never in force.
+- A version that waits SHALL end as never in force when another version of its level comes into force, when the person who made it takes it back, when the second person refuses it, or seven days after it was saved. Taking back and refusing SHALL need no fresh sign-in, because they make nothing weaker.
+- The list of places, the start page of an administrator and `vizzori settings history` SHALL say how many versions wait and at which level.
+- The history SHALL show which versions wait, which were confirmed and by whom, and which were never in force and why.
 
 #### Scenario: Confirmed by somebody else
 - **Given** an administrator who has raised a limit, so that version 13 waits
@@ -200,10 +205,34 @@ Which change is weaker and who may be the second person is said in FEAT-9 (COMPA
 - **Then** the next review works by version 13
 - **And** the history names both people
 
-#### Scenario: Something else was saved in between
-- **Given** version 13, which waits and was made from version 12, and version 14, which was made from version 12 as well and is in force
-- **When** somebody confirms version 13
-- **Then** it is refused, and the refusal names version 14
+#### Scenario: Confirmed on the server
+- **Given** an installation with one administrator, who has raised a limit on the page, so that version 13 waits
+- **When** whoever runs the service confirms version 13 by the command
+- **Then** the next review works by version 13
+- **And** the history names the administrator, and says that it was confirmed on the server and by which account there
+
+#### Scenario: Another version came into force in between
+- **Given** version 13, which waits and was made from version 12
+- **When** version 14, which was made from version 12 as well and makes nothing weaker, is saved, and then somebody confirms version 13
+- **Then** version 14 is in force, and version 13 has ended as never in force
+- **And** the confirmation is refused, and the refusal names version 14
+
+#### Scenario: Nobody confirms
+- **Given** version 13, which waits, while version 12 is in force
+- **When** seven days pass and nobody confirms or refuses it
+- **Then** version 13 has ended as never in force, and version 12 still holds
+- **And** the list of places no longer counts it
+
+#### Scenario: The second person says no
+- **Given** version 13, which waits
+- **When** another administrator refuses it
+- **Then** it is never in force, and the history names who refused it
+
+#### Scenario: A weaker setting made on the server
+- **Given** a team whose reviewer `bugs` is on
+- **When** whoever runs the service turns it off by the command
+- **Then** the next review of this team works without it, and nobody had to confirm
+- **And** the history marks the version as weaker and as made on the server
 
 ### Requirement: The next review works by the change
 Requirement-ID: SETTINGS-IN-FORCE
@@ -236,7 +265,7 @@ A review by default values would look like a real one, while a lock had stopped 
 ### Requirement: Everything can be done by commands
 Requirement-ID: SETTINGS-COMMANDS
 
-- `vizzori settings` SHALL show, set, lock, unlock, confirm, compare, bring back, export and import. `vizzori settings history` SHALL list the versions and SHALL mark what became weaker. A change by a command SHALL pass the same checks as one from the page, except the fresh sign-in, and SHALL name the account on the server as its author.
+- `vizzori settings` SHALL show, set, lock, unlock, confirm, refuse, compare, bring back, export and import. `vizzori settings history` SHALL list the versions and SHALL mark what became weaker and what was made or confirmed on the server. A change by a command SHALL pass the same checks as one from the page, except the fresh sign-in and the second person, and SHALL name the account on the server as its author.
 - `export` SHALL write a level as files that a person can read. `import` SHALL show what would change and SHALL save only after a yes.
 - Importing what was just exported SHALL change nothing.
 - `import` SHALL name the level it is for. Without a name it SHALL take over the settings of the installation (ARCH-COMPANY-SETTINGS of FEAT-9).
@@ -249,7 +278,7 @@ Requirement-ID: SETTINGS-COMMANDS
 
 #### Scenario: A file that was used before
 - **Given** a repository with a `.vizzori/review.yaml` on its main branch
-- **When** an administrator imports it and says yes
+- **When** whoever runs the service imports it and says yes
 - **Then** the next review of this repository works by the same values as before
 
 ### Requirement: Either the file or the store, never both

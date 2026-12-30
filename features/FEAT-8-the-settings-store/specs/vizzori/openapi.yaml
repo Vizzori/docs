@@ -52,7 +52,9 @@ paths:
       summary: The company, the teams and the repositories whose settings the person may see
       responses:
         "200":
-          description: In the order company, teams, repositories. Whoever is no administrator gets the company only.
+          description: |
+            In the order company, teams, repositories. Whoever is no administrator gets the company only,
+            without `waiting`.
           content:
             application/json:
               schema:
@@ -178,8 +180,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: |
-            `version-is-old`: `madeFrom` is not in force any more. `newest` names the version to compare
-            with. `breaks-below`: the change makes settings of the places in `places` impossible, and it
+            `version-is-old`: `madeFrom` is not in force any more. `newest` names the version that is, to
+            compare with. A version that only waits does not count here. `breaks-below`: the change makes settings of the places in `places` impossible, and it
             is saved only when `evenIfItBreaks` names them.
           content:
             application/json:
@@ -197,14 +199,11 @@ paths:
     post:
       operationId: confirmSettings
       summary: Confirm a version that makes something weaker, as the second person
+      description: |
+        For another administrator. Whoever runs the service does the same by a command on the server.
       parameters:
         - $ref: "#/components/parameters/Place"
-        - name: version
-          in: path
-          required: true
-          description: The exact version that was shown.
-          schema:
-            type: string
+        - $ref: "#/components/parameters/Version"
       responses:
         "200":
           description: Confirmed, and in force for the next review.
@@ -226,12 +225,77 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: |
-            `not-waiting`: the version waits for nobody. `version-is-old`: the version it was made from is
-            not in force any more, and `newest` names the one that is.
+            `version-is-old`: another version has come into force since this one was made, so this one has
+            ended. `newest` names the one in force. `not-waiting`: the version waits for nobody for any
+            other reason. It is in force or was, was taken back or refused, or its seven days are over.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Refusal"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/settings/versions/{version}/refusal:
+    post:
+      operationId: refuseSettings
+      summary: Refuse a version that waits, as the second person
+      description: |
+        It ends as never in force. No fresh sign-in is needed, because nothing becomes weaker.
+      parameters:
+        - $ref: "#/components/parameters/Place"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Refused, and never in force.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          description: |
+            `not-allowed`: the person may not change settings. `same-person`: they made this version
+            themselves and can take it back. `foreign-origin` as for `saveSettings`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/NotWaiting"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/settings/versions/{version}/withdrawal:
+    post:
+      operationId: takeBackSettings
+      summary: Take back a version of one's own that waits
+      description: |
+        It ends as never in force. No fresh sign-in is needed, because nothing becomes weaker.
+      parameters:
+        - $ref: "#/components/parameters/Place"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "200":
+          description: Taken back, and never in force.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          description: |
+            `not-allowed`: the person may not change settings. `other-person`: somebody else made this
+            version. `foreign-origin` as for `saveSettings`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/NotWaiting"
         "503":
           $ref: "#/components/responses/NotRead"
   /api/v1/places/{place}/settings/comparison:
@@ -322,6 +386,13 @@ components:
       description: An `id` from `listPlaces`.
       schema:
         type: string
+    Version:
+      name: version
+      in: path
+      required: true
+      description: The exact version that was shown.
+      schema:
+        type: string
   responses:
     NotSignedIn:
       description: No session, or one that has ended.
@@ -337,6 +408,12 @@ components:
             $ref: "#/components/schemas/Refusal"
     NotFound:
       description: "`place-unknown`: there is no such place, or the person may not see it. Which of the two is not said."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    NotWaiting:
+      description: "`not-waiting`: the version does not wait any more, or never did."
       content:
         application/json:
           schema:
@@ -362,6 +439,10 @@ components:
         above:
           type: string
           description: The `id` of the place above. Missing for the company.
+        waiting:
+          type: integer
+          minimum: 0
+          description: How many versions of this place wait for a second person. Only for an administrator.
     Settings:
       type: object
       required: [place, version, fields]
@@ -466,10 +547,32 @@ components:
         by:
           type: string
           enum: [page, command, import]
+          description: |
+            The way it was made. `command` and `import` were made on the server: `author` is then the
+            account there, and the version was in force at once, also when it made something weaker.
         state:
           type: string
           enum: [in-force, waits, was-in-force, never-in-force]
-          description: Whether this version holds now, waits for a second person, held once, or never did.
+          description: |
+            Whether this version holds now, waits for a second person, held once, or never did. One that
+            waits becomes `never-in-force` in the four cases of `endedBecause`.
+        waitsUntil:
+          type: string
+          format: date-time
+          description: When a version that waits ends by itself, seven days after it was saved. Only while it waits.
+        confirmCommand:
+          type: string
+          description: The command by which whoever runs the service confirms this version on the server. Only while it waits.
+        endedBecause:
+          type: string
+          enum: [newer-in-force, taken-back, refused, too-late]
+          description: Why a version was never in force. Only with the state `never-in-force`.
+        refusedBy:
+          type: string
+          description: The second person who refused it. An account of the server when `refusedThrough` is `command`.
+        refusedThrough:
+          type: string
+          enum: [page, command]
         weaker:
           type: array
           description: The settings that this version makes weaker.
@@ -477,7 +580,13 @@ components:
             type: string
         confirmedBy:
           type: string
-          description: The second person. Missing when none was needed, or none has confirmed.
+          description: |
+            The second person. Missing when none was needed, or none has confirmed. An account of the
+            server when `confirmedThrough` is `command`.
+        confirmedThrough:
+          type: string
+          enum: [page, command]
+          description: The way it was confirmed.
     Flow:
       type: object
       required: [flow, version, steps]

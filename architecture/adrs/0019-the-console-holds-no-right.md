@@ -33,7 +33,8 @@ holds the keys of the providers ([0029](0029-every-model-call-goes-through-sluic
   closed part checks it, and the page never draws the window that asks. More changes join this list
   when people make agents and harnesses of their own. The list is that of the
   [weaker settings](../../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/glossary/weaker-setting.md),
-  and each of them also waits for a second person.
+  and each of them also waits for a second person: another administrator on the page, or whoever runs
+  the service by a command on the server.
 - **What could not be read is never shown as zero.** The page says that it does not know. A number
   that changes says when it was read ([0011](0011-fail-closed.md)).
 - **Words of agents are plain text,** whatever they contain.

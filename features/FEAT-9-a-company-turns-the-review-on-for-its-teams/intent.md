@@ -37,7 +37,7 @@ will happen on the first day and what a month can cost at most.
 - who sets the list of paths that are never sent to a model;
 - one team for each repository, limits for a month, a warning before they are used up, and what a pull
   request says when they are;
-- the record of every weaker setting, and a second person where the settings live in the database;
+- the record of every weaker setting, and a second person for one that is made on the page;
 - numbers for runs at once, and a pause that holds for one key;
 - the load the service is built for, and the trial that shows it.
 
@@ -85,6 +85,18 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 | Before the first company | | ARCH-COMPANY-LOAD |
 | The [settings store](../../research/admin-plan.md), right after the review service | COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED for each team. COMPANY-SECOND-PERSON | ARCH-COMPANY-WEAKER for the database |
 
+## The first day
+
+1. Whoever runs the service takes over the settings of the installation by the command: the repositories,
+   the models, the limit for a month. Until all three are there, nothing starts (ARCH-COMPANY-SETTINGS).
+   They take effect at once.
+2. What is open in these repositories stays as it is. The next push gets the first task
+   (COMPANY-FROM-NOW-ON).
+3. Once there is the page, whoever runs the service makes the first administrator by a command
+   ([FEAT-5](../FEAT-5-sign-in/intent.md)). What this administrator changes first is often weaker: a
+   reviewer in shadow for the first week, a higher limit for a run. There is no second administrator yet,
+   so whoever runs the service confirms it by the command on the server (COMPANY-SECOND-PERSON).
+
 ## Business requirements and what keeps them
 
 | Business requirement | Kept by | Where |
@@ -111,9 +123,11 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO4 | Whoever runs the service names the allowed models. A repository chooses among them, and another one is refused with the line that is wrong | COMPANY-MODELS |
 | CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
 | CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
-| CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from the day the settings store is there | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
+| CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". On the page it needs a second person, from the day the settings store is there (CO19). By a command on the server it takes effect at once (CO36) | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
 | CO8 | At most 60 runs at once in the installation, 12 in a repository and 4 for one piece of work, which for a review is one pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
 | CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 60 runs at once and 200 repositories. It passes a trial on the fake model before the first company, and the numbers of the trial are kept with the release. No commit waits longer than 30 minutes for its first run. Until then 60 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, and one with a split change 60. With a quarter of split changes that is about 42 at once on average, and the rest is for the busy hours | ARCH-COMPANY-LOAD |
+| CO18 | An account of the server counts as another person than every account of the page. Whoever can run the command is trusted like whoever runs the service. The history marks a confirmation by the command as such, with the account of the server. So one person who has both can confirm their own change. This is accepted, and the history shows it | COMPANY-SECOND-PERSON |
+| CO19 | A weaker setting that an administrator makes on the page waits until another administrator confirms it on the page, or whoever runs the service confirms it by the command on the server. With one administrator, on the first day too, the command is the way. The page says next to the change who can confirm it, and writes the command out. Stopping work needs nobody | COMPANY-SECOND-PERSON |
 | CO24 | Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and can take none away | COMPANY-CLOSED-PATHS |
 | CO25 | A task that waits for money longer than an hour says so. After a raise or a new month only pull requests with a push in the last seven days start by themselves | COMPANY-MONTH |
 | CO26 | The limit of the installation for a month is not higher than the one sluice holds for the provider key | COMPANY-MONTH |
@@ -124,6 +138,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO33 | What the installation set for a definition holds for every entry that uses it. The file with its settings lies outside every repository on the list | ARCH-COMPANY-SETTINGS |
 | CO34 | The settings of the installation are values of the company level of the settings store that no level below can set. What they fix for a definition is a lock of the company | ARCH-COMPANY-SETTINGS |
 | CO35 | Removing a lock is a weaker setting | COMPANY-WEAKER |
+| CO36 | The settings of the installation, and whatever else is changed by a command on the server, take effect at once and need no second person, because whoever has the server can change everything there anyway. Each such change is recorded and marked as made on the server | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-SETTINGS |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -159,8 +174,8 @@ they are, this feature is the newer one where they differ.
 | FEAT-6, ARCH-CORE-WATCHED: whether the service can work, and its numbers | The list, the models and the limit are among what can be missing. The money of a month is among the numbers |
 | ADR 29 and the roadmap: the share of a team in the money comes with stage 5 | A team has a limit for a month once the settings store is there (COMPANY-MONTH). The share of machines stays at stage 5 |
 | ADR 30: the company level comes with the settings store, right after the review service | Its values for repositories, models, closed paths, money and runs at once are built at stage 1a as the settings of the installation, in the tables the store takes over |
-| FEAT-8, SETTINGS-FRESH-SIGN-IN: a weaker setting needs a fresh sign-in | Both hold. The person who makes the change signs in afresh, and a second person confirms it (COMPANY-SECOND-PERSON) |
-| FEAT-8, SETTINGS-CONFIRM: how a second person confirms | Leaned on |
+| FEAT-8, SETTINGS-FRESH-SIGN-IN: a weaker setting made on the page needs a fresh sign-in | Both hold. The person who makes the change signs in afresh, and a second person confirms it (COMPANY-SECOND-PERSON) |
+| FEAT-8, SETTINGS-CONFIRM: how a second person confirms, and how a version that waits ends | Leaned on |
 
 FEAT-1 is archived first, then FEAT-6, then FEAT-5, FEAT-7 and FEAT-8, then this feature: its second
 person and its limits for each team need the settings store. The parts for stage 1a are built before
@@ -173,8 +188,6 @@ Work can begin without the answers. The last column is what is built until someb
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
 | CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads. The warning also stands in `vizzori spend` and in the answer to whether the service can work. Messages to people come with the reminders of stage 2 |
-| CO18 | How does a second person prove who they are when they use a command and not the page? | COMPANY-SECOND-PERSON | vizzori owner | On the page by signing in (FEAT-5). With a command by their own account of the server. Two people who share one account count as one |
-| CO19 | What happens in a team where only one person may administer? | COMPANY-SECOND-PERSON | vizzori owner | A weaker setting waits until a second person is named. Whoever runs the service may be the second one. Stopping work needs nobody |
 | CO20 | Which other changes are weaker: another model, `start` by hand only, a rule that lets doubtful findings go? | COMPANY-WEAKER, ARCH-COMPANY-WEAKER | vizzori owner | None of these. The store keeps them as versions like every change, and they need no second person |
 | CO21 | Does the command on a laptop obey the list of repositories, the models, the month and the closed paths of the installation? It needs no server, so it cannot ask | COMPANY-REPOSITORIES, COMPANY-MODELS, COMPANY-CLOSED-PATHS | vizzori owner, with whoever builds sluice | No. It obeys the closed paths in the file of the repository, and prints that the list of the installation was not applied. It reaches a model only through sluice, and what sluice allows for the person is what holds there |
 | CO22 | How many provider keys does the review get? With one, a pause holds for every review | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE | Whoever runs the service | One, apart from the key of other agents, as in ADR 29 |
