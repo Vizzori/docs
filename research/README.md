@@ -86,7 +86,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 - **The page of a run:** findings that are not in the pull request are shown in the person's cabinet, and texts are kept 90 days after the pull request is closed, as a setting ([The page of one pull request and its run](run-page.md)).
 - **Eleven reviews by agents looked at all of this the same day.** What they found and what was changed at once is in the [Review of 2026-12-30](review-2026-12-30.md).
 - **What the review left open is decided, on the owner's word.** The owner has not read the wording yet, and every number is a default. In [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C19 to C30:
-  - a review that failed for a reason that can pass is tried again, three times in all, and a person can ask for a commit again;
+  - a review that failed for a reason that can pass is tried again, after ten minutes and after one hour more. A person can ask for a commit again, and one command asks for all that failed in an outage;
   - a release carries the flow before its own while tasks of it are under way;
   - the money of a task is counted from the reviewers that are on, 6 dollars with two, and a pull request has one more limit for a day;
   - a commit waits three quiet minutes before its review starts;
@@ -98,7 +98,8 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - the answer "not a defect", and a label that skips a review;
   - a mistake in the settings does not stop the review;
   - other base branches by a list of patterns;
-  - closed paths hold for the tools, and keys are masked before a request;
+  - closed paths are set for the installation, a repository can only add some, and they hold for the tools, too;
+  - keys are masked before a request;
   - more files count as "the check", and a second team needs a bigger measurement of the reviewer.
 - In FEAT-9, "A company turns the review on for its teams": which repositories are reviewed, which models are allowed, who pays, who may make a review weaker, and for which load it is built.
 
