@@ -6,3 +6,5 @@ in all, with a longer pause before the last one.
 
 A try starts only what did not finish before. It is not the same as a [reaction](reaction.md): a
 reaction starts a run again at once and by a rule, inside one try. It is no new task either.
+
+The requirement CORE-TRY is about something else: there a person plays a case to see what a rule does.
