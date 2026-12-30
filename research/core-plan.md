@@ -295,7 +295,7 @@ When the host no longer has that commit, or we never saw an earlier one, it stay
 
 ### 3.5. The settings of the core
 
-They stand beside those of the reviewers: in `.vizzori/review.yaml` first, later in the store with its four levels ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). What a reviewer is made of is described by the reviewer's side and not here.
+They stand beside those of the reviewers: in `.vizzori/review.yaml` first, later in the store with its levels: company, team and repository first, and that of a person at stage 4 ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). What a reviewer is made of is described by the reviewer's side and not here.
 
 ```yaml
 start: every-commit           # or by-hand
@@ -407,7 +407,7 @@ The closed part has one Postgres database ([ADR 30](../architecture/adrs/0030-se
 | What | Who writes it |
 |---|---|
 | The journal of tasks and runs | The core. Entries are added and read, never changed |
-| Settings on four levels, the settings of every person among them; locks; rules | The settings store, as versions |
+| Settings on their levels, the settings of every person among them from stage 4 on; locks; rules | The settings store, as versions |
 | Profiles of agents, skills, flows, and the descriptions of harnesses: the program, its image by digest, its configuration, how a group of agents inside it is set up | The settings store, as versions |
 | What the page needs: who signed in, sessions | The page's part of the closed part |
 
@@ -795,7 +795,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 
 - `supply` for a file and for the previous version, `ask` and `raise` for a light agent.
 - A second verifier as a profile of its own, so that a team can give it another model.
-- The settings of section 3.5 with their checks, read from `.vizzori/review.yaml` in the main branch. The merge takes a list of levels from the start, because the store has four.
+- The settings of section 3.5 with their checks, read from `.vizzori/review.yaml` in the main branch. The merge takes a list of levels from the start, because the store has several.
 - `config --explain` prints each rule with where it came from, and what stands in the code.
 - `vizzori flow play` takes proposed settings, for the page and the command (section 3.10).
 - It needs from the reviewer's side: `missing` in the answer, and a run that takes added material.

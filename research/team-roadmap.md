@@ -309,7 +309,7 @@ These dependencies are hard. Everything else can move.
 - Sign-in through the company's directory (LDAP, FreeIPA), a provider such as Keycloak, accounts of our own, or several of them together ([FEAT-5](../features/FEAT-5-sign-in/intent.md)). The page never sees a password.
 - What waits for you specifically: questions about both PRs and agent tasks.
 - Review: each reviewer's line, its usefulness and its price. From stage 4 these are stored in Postgres ([Reviewers](reviewers.md), section 12).
-- Review settings. An edit takes effect at once: the closed part writes a new version into the settings store. You can see who made a change, and a change can be reverted.
+- Review settings. An edit takes effect at once, unless it makes something weaker, which waits for a second person: the closed part writes a new version into the settings store. You can see who made a change, and a change can be reverted.
 - Agent tasks, all work on one feature, even from different repositories. A message to the agent, "stop" and "continue", including from a phone.
 - A pause for the work of a person who has left, and for schedules when nobody has looked at three results in a row.
 - When shepherd does not answer, the page says "we don't know", not "working". A number that could not be read is not shown as zero.

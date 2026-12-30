@@ -184,7 +184,7 @@ those come back. FEAT-0 still cites several of them; that goes with the change i
 
 A [review](../../research/review-2026-12-30.md) left questions open. These are the
 decisions about the review of one pull request. Decided on 2026-12-30. The wording is not accepted yet.
-Every number is a default that a person can change. R38 to R58 come from the second review of the code. R59 and R60 come from the work on
+Every number is a default that a person can change. R38 to R54 come from the second review of the code, and R55 to R58 from the check of the fixes. R59 and R60 come from the work on
 what a reviewer [leaves to the core](../../research/reviewer-contract.md), R61 from the note about
 [agents and triggers](../../research/agents-and-triggers.md), and R62 from a review of the documents.
 

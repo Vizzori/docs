@@ -158,6 +158,7 @@ Operations: listPlaces, getSettings, saveSettings
 
 - On the page only an administrator SHALL be able to change settings, at every level, and to see who changed them and why. Whoever runs the service SHALL be able to do the same by the commands on the server.
 - The settings of the installation SHALL be an exception: only whoever runs the service SHALL be able to change them, by a command on the server. Such a change SHALL take effect at once and SHALL need no second person. An administrator SHALL see these settings.
+- While the repositories, the models or the limit for a month are missing, vizzori SHALL tell an administrator which of them, together with the list of places.
 - Until there are more roles, a person who administers a team in FEAT-9 is any administrator.
 - Every other person SHALL see the settings of the company, and SHALL NOT learn the names of repositories or teams from them.
 - An agent SHALL never see or change a setting of another level than what its run was given.

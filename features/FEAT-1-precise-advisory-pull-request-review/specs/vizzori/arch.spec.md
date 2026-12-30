@@ -249,7 +249,7 @@ Requirement-ID: ARCH-FINDING-IDENTITY
 Not repeating a finding depends on knowing that two findings are the same one.
 
 - The identity of a finding SHALL be computed from its file, its kind and the text of its lines without their spacing. The wording of the finding and the name of the reviewer SHALL NOT be part of it.
-- A finding with another identity SHALL still count as the earlier one when it has the same file and kind and shares at least half of the lines of the longer of the two, compared by their text. One earlier finding SHALL NOT be taken for two new ones. A file that git says was renamed is the same file here (REVIEW-INCREMENTAL).
+- A finding with another identity SHALL still count as the earlier one when it has the same file and kind and shares at least half of the lines of the longer of the two, compared by their text. Laid over each other, the two SHALL agree on every line they have in common. A line without a letter or a digit SHALL NOT count towards the half. A finding of more than 60 lines SHALL be known again only by its identity. One earlier finding SHALL NOT be taken for two new ones. A file that git says was renamed is the same file here (REVIEW-INCREMENTAL).
 - The record in the message SHALL hold the identity of every finding shown in the pull request, with the commit it was first shown for.
 - The record SHALL be the only source from which vizzori knows what it already showed.
 
@@ -265,6 +265,11 @@ Covers: svc_vizzori.think.selection, svc_vizzori.publish
 - **Given** a finding shown for lines 6 to 8 of a file
 - **When** the review of a later push reports a finding of the same kind for lines 5 to 8, and nobody wrote these lines anew
 - **Then** the message lists it once, among the earlier ones, and says that it was found again
+
+#### Scenario: Only braces in common
+- **Given** a finding shown for four lines of a file, of which two are only a brace
+- **When** a later push brings a finding of the same kind whose lines have only the braces in common with it
+- **Then** the message shows it as new
 
 ### Requirement: Settings are read at the base commit
 Requirement-ID: ARCH-SETTINGS-AT-BASE

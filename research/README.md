@@ -106,7 +106,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
   - more files count as "the check", and a second team needs a bigger measurement of the reviewer.
 - In [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md), "A company turns the review on for its teams": which repositories are reviewed, which models are allowed, who pays, who may make a review weaker, and for which load it is built.
 - **The first piece of the page comes right after the review service:** sign-in, a start page of one's own, and the graph of a review with the settings store behind it. The [plan](admin-plan.md) is accepted. The requirements are in [FEAT-5](../features/FEAT-5-sign-in/intent.md), [FEAT-7](../features/FEAT-7-the-start-page/intent.md) and [FEAT-8](../features/FEAT-8-the-settings-store/intent.md), and ADRs 19 and 21 are rewritten.
-- **A commit has one task for each trigger, and exactly one trigger may write into the pull request** (C40 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). **A skill that lies as a file is read from the main branch before every start,** never from the pull request (R61 in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md)).
+- **A commit has one task for each trigger, and exactly one trigger may write into the pull request** (C40 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). **A skill that lies as a file is read from the main branch once at the start of a task,** never from the pull request (R61 and R62 in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md)).
 
 ## Next
 

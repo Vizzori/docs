@@ -76,6 +76,8 @@ paths:
                       enum: [repositories, models, month-limit]
         "401":
           $ref: "#/components/responses/NotSignedIn"
+        "503":
+          $ref: "#/components/responses/NotRead"
   /api/v1/places/{place}/settings:
     get:
       operationId: getSettings
@@ -180,7 +182,9 @@ paths:
         "403":
           description: |
             `not-allowed`: the person may not change settings. `foreign-origin`: another site sent the
-            call. `fresh-sign-in-needed`: `fields` names the changes that ask for it.
+            call. `fresh-sign-in-needed`: `fields` names the changes that ask for it. `no-second-factor`:
+            the way the person came by cannot show that a second factor was used, and `fields` names the
+            changes that ask for it.
           content:
             application/json:
               schema:
@@ -190,8 +194,9 @@ paths:
         "409":
           description: |
             `version-is-old`: `madeFrom` is not in force any more. `newest` names the version that is, to
-            compare with. A version that only waits does not count here. `breaks-below`: the change makes settings of the places in `places` impossible, and it
-            is saved only when `evenIfItBreaks` names them.
+            compare with. A version that only waits does not count here. `breaks-below`: the change makes
+            settings of the places in `places` impossible, and it is saved only when `evenIfItBreaks`
+            names them.
           content:
             application/json:
               schema:
@@ -225,7 +230,8 @@ paths:
         "403":
           description: |
             `not-allowed`: the person may not change settings. `same-person`: they made this version
-            themselves. `fresh-sign-in-needed` and `foreign-origin` as for `saveSettings`.
+            themselves. `fresh-sign-in-needed`, `no-second-factor` and `foreign-origin` as for
+            `saveSettings`.
           content:
             application/json:
               schema:

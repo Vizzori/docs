@@ -18,7 +18,7 @@ What is missing or cannot be read stops new work. It never opens the way.
 ### Requirement: The settings of the installation have one way in
 Requirement-ID: ARCH-COMPANY-SETTINGS
 
-- Only `vizzori settings import`, run on the server, SHALL change the settings of the installation. A file that was edited and not taken over SHALL have no effect. A later way in, such as a page, SHALL make a version by the same check and with the same record, and there a weaker setting SHALL wait for a second person.
+- Only `vizzori settings import`, run on the server, SHALL change the settings of the installation. A file that was edited and not taken over SHALL have no effect. A later way in SHALL make a version by the same check and with the same record.
 - The command SHALL check the whole file first. A file with a wrong line SHALL be refused whole, with that line, and the version before it SHALL stay in force.
 - Every version SHALL be kept with its time and the account that took it over. No version SHALL be changed or deleted.
 - An entry about a task or a run SHALL name the version of the settings of the installation it was started with.
