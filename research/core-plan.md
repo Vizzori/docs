@@ -4,7 +4,7 @@ Date: 2026-12-30. **The main points were accepted by the owner on 2026-12-30** (
 
 **Requirement, 2026-12-30.** Work on the core starts now. It runs plans in which different agents do the steps: light ones first, heavy ones when shepherd can start machines. The main agent is light. How many reviewers work and which model each one uses is configurable.
 
-**Decided 2026-12-30.** An agent only answers. When something was missing, it says what. The core decides what follows, by rules that a person configures. If the diff with the previous commit was missing, the core finds that commit and gives it. If the whole repository is needed, that is an escalation. What follows when a verifier is unsure is such a rule as well. What a reviewer does and leaves to the core is described on the reviewer's side, in a note of its own that is not merged yet.
+**Decided 2026-12-30.** An agent only answers. When something was missing, it says what. The core decides what follows, by rules that a person configures. If the diff with the previous commit was missing, the core finds that commit and gives it. If the whole repository is needed, that is an escalation. What follows when a verifier is unsure is such a rule as well. What a reviewer does and leaves to the core is described on the reviewer's side, in a [note of its own](reviewer-contract.md).
 
 **Decided 2026-12-30: a big change is split.** The core measures a change before the first run. A small one goes to a reviewer whole. A big one is split by files that belong together, with a light agent for each part and one more pass over the joints between the parts. A person sets the thresholds. A heavy harness is for what cannot be split sensibly, or has to be run.
 
@@ -142,7 +142,7 @@ The names are proposals. Until flows come from the store, a flow is a typed valu
 | `show` | The step whose result the person sees. The answer holds for exactly this result, by its hash |
 | `ask` | Another addressee than the policy names: a role such as `author` or `codeowners`, or a name |
 | `deadline` | Another deadline than the policy names |
-| `on-timeout` | `wait`, `next` (ask the next person) or `default` (do what was laid down before, and say that nobody answered). Security, data loss, money, rights and changed checks are always `wait` |
+| `on-timeout` | `wait`, `next` (ask the next person) or `default` (do what was laid down before, and say that nobody answered). Security, data loss, money, rights and changed checks are always `wait`. Waiting has an end too: four hours for a question about findings, seven days for every other one. Then the task ends without an approval (CORE-PERSON) |
 
 What a person can answer follows from the kind, and is no field:
 
@@ -263,7 +263,7 @@ Until step 8 `person` does not work yet. A rule with a reaction that does not wo
 
 1. End without an end, or with one that hides something. An unconfirmed finding about security or data loss always leaves its line in the message.
 2. Show a refuted or unsure finding as a defect.
-3. Go above a ceiling or a lock, grant a right, or enlarge the budget. A `raise` may give a run more than the profile does, but every run that a rule adds is paid from the budget of the task.
+3. Go above a ceiling or a lock, grant a right, or enlarge the budget. A `raise` may give a run more than the profile does, but every run that a rule adds is paid from the budget of the task. The one exception is the more expensive run for the whole repository, which is paid from the limit of the pull request for the day.
 4. Do more than twice `repeat`, `rest`, `supply`, `ask` or `raise` in one list, or `back` more than twice in a row.
 5. Give an agent much for its word. It has read a stranger's text, and that text may ask for everything. What an agent says it is missing leads to one `supply` for a branch by default, and to one `raise` for a whole task. Another repository is never opened that way.
 6. Come from a pull request. Rules are read like all settings, from the main branch.
@@ -291,6 +291,8 @@ When the host no longer has that commit, or we never saw an earlier one, it stay
 
 **Two layers repeat, and they do not mix.** The model client repeats one request inside a run ([FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), ARCH-GATEWAY-RETRIES). Only the core repeats a run.
 
+**The core repeats in two ways.** A rule starts a run again at once. When the task still failed for a reason that can pass, it stays open and tries again: three tries in all, the second after ten minutes and the third one hour later (CORE-TASK in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C19). After three losses in a row no rule starts a run again in the same try.
+
 ### 3.5. The settings of the core
 
 They stand beside those of the reviewers: in `.vizzori/review.yaml` first, later in the store with its four levels ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). What a reviewer is made of is described by the reviewer's side and not here.
@@ -298,7 +300,7 @@ They stand beside those of the reviewers: in `.vizzori/review.yaml` first, later
 ```yaml
 start: every-commit           # or by-hand
 reviewers:                    # which ones work. Their own fields stand in the same entries
-  bugs:   { mode: on }
+  bugs:   { mode: on }        # the name of the entry. `uses` names its definition when that is another one
   naming: { mode: shadow }
 order: [bugs, naming]         # who is paid first
 verifier: verify              # one for all of them
@@ -312,7 +314,7 @@ rules:
 | Field | How levels are merged | What a lock on it means |
 |---|---|---|
 | `start` | The nearer one wins. `every-commit`: the round reviews each new commit. `by-hand`: only when a person asks | It stays |
-| `reviewers` | By `id`, value by value; the nearer one wins. One that comes from above can be turned off, not removed. "How many" is no field: it is the number of those that are on. At most 8 | Nobody below adds a reviewer or turns one on or off |
+| `reviewers` | By `id`, value by value; the nearer one wins. One that comes from above can be turned off, not removed. "How many" is no field: it is the number of those that are on. At most 8. An entry has a name of its own and names the definition it uses, so one definition can work twice | Nobody below adds a reviewer or turns one on or off |
 | `order` | The nearer list replaces the whole list. A reviewer it does not name comes after those it names | The order stays |
 | `verifier` | The nearer one wins. There is one for all reviewers, because a finding of two reviewers is verified once | It stays |
 | `verifyShadow` | The nearer one wins. `true` when nobody says anything | It stays |
@@ -340,11 +342,11 @@ A step of a person between `select` and `message`, with the question `findings`,
 
 ### 3.6. Money and time
 
-1. Before a run the core sets its limit aside from the task's budget. It opens the pass with exactly this limit. A run whose limit does not fit waits as long as other runs of the task are going, because most cost less than was set aside for them. When none is left and it still does not fit, it does not start.
+1. When a task begins, the core sets its whole budget aside from the limit of the pull request for a day. A task that does not fit does not begin, and the round asks again later. This limit stops no task that has begun. Before a run the core sets the limit of the run aside from the task's budget. It opens the pass with exactly this limit. A run whose limit does not fit waits as long as other runs of the task are going, because most cost less than was set aside for them. When none is left and it still does not fit, it does not start.
 2. Branches are paid in the order of the settings: the parts of the first reviewer, its pass over the joints, then the next reviewer. Reviewers in shadow come after everything else, the verifying of the others included. What did not start is shown as "skipped: budget", with the files nobody read.
 3. A step may `keep` a part of the budget for itself. In a review it is a third for verifying, as in the code today: a finding that nobody verifies is not shown, and a review that spent everything on finding is paid for in vain.
-4. After a run, sluice says what it cost. If sluice cannot say, the whole limit counts as spent.
-5. No agent, no rule and no program enlarges the budget. A person does.
+4. After a run, sluice says what it cost. If sluice answers and cannot say, the whole limit counts as spent. If sluice does not answer, or the run failed or was cancelled without a price, the core asks again for a day at most, also after the task has ended. Then the whole limit counts (ARCH-CORE-MONEY).
+5. No agent, no rule and no program enlarges the budget. A person does. One run is not paid from it: the more expensive one for the whole repository counts against the limit for the day (CORE-STRONGER-AGENT).
 6. A run is timed twice: inside, by whoever does it, and outside, by the core, a little later. The outer clock only ends what hangs.
 
 ### 3.7. Stop, restart, "we do not know"
@@ -355,7 +357,7 @@ A step of a person between `select` and `message`, with the question `findings`,
 
 **Stop** has one order: the entry, then sluice closes the pass, then the doer is told, then the core waits a short while for what it can still save. A newer commit stops the task of the older one in the same way.
 
-**After a restart** the core asks about each run that has no end:
+**After a restart** the core asks about each run that has no end. Three restarts in a row in one try are final for a run, whoever does it:
 
 | The run was | What happens |
 |---|---|
@@ -368,7 +370,7 @@ A step of a person between `select` and `message`, with the question `findings`,
 
 The service keeps the journal in Postgres from its first day. When the database is off, nothing new starts, and what is running may end. A command on a laptop needs no database: its journal is in memory, and a run that was interrupted begins again.
 
-**Which version applies.** The flow is fixed for a task. Its rules are fixed too, so a list keeps its places. Profile, limits and rights are read again for each run, so a right that was granted counts at once.
+**Which version applies.** The flow is fixed for a task. When a new release does not carry it any more, the task ends with "vizzori was updated", and its commit gets a new one (ARCH-CORE-VERSIONS). Its rules are fixed too, so a list keeps its places. Profile, limits and rights are read again for each run, so a right that was granted counts at once.
 
 ### 3.8. The graph of a task
 
@@ -413,6 +415,10 @@ The closed part has one Postgres database ([ADR 30](../architecture/adrs/0030-se
 - **Not in it:** keys of providers and of the code host, passes, images, code under review, and what an agent wrote. Records of runs stay files, and the journal says where they are.
 - **sluice keeps a database of its own,** because it is a product of its own.
 - The first change of the tables comes with step 2, together with the way later ones are made: numbered files, applied in order, each tried on a real Postgres. The page's plan uses the same way.
+- **How another part adds its tables:** a new file in `review/tables/` of the code, with the next number. One row of files serves all parts, so two branches that add one at the same time have to agree on the numbers. A file that was applied anywhere is never edited: the program refuses a database whose file is another one, and a database that is newer than itself.
+- **Accounts:** one owns the tables and applies the files. The core has `vizzori_core`, which can add to the tables of the journal and read them. Beside that it can only leave its sign of life, and keep the names of people in a table of their own, which can be emptied. Whoever installs vizzori makes the accounts, because a password cannot be in a file.
+- **One core leads at a time,** by the same connection that writes. When it loses the connection and another core led in between, it writes nothing any more and has to begin anew. It stops no run, because the runs belong to the newer core.
+- The tests run on Postgres 16, like those of sluice. The tables work on 18 as well.
 - It is backed up as ADR 30 says. A restored journal may be older than sluice: a run it does not know the end of is asked about like after a restart.
 
 ### 3.10. "What happens if"
@@ -533,7 +539,7 @@ Verifying is a step, and the verifier is an agent of its own. It comes after the
 | One part of a big change fails | The findings of the others are shown, and the message names the files of that part as not reviewed |
 | All three fail | Nothing to verify. The message says that the review did not happen |
 | A newer push | The passes are closed, the runs stopped, and a new task starts for the new commit |
-| The gateway asks for a pause of a minute | No agent starts, in any pull request. The host is not affected, so messages are still written |
+| The gateway asks for a pause of a minute | No agent starts on the key that got the pause. While the review has one key, that is every pull request. The host is not affected, so messages are still written |
 | Two of five findings are verified, and the money is gone | The message shows what was confirmed, and says that three were not verified |
 | The service is killed | It goes on from the journal. Reviewers that had finished are not paid again |
 
@@ -565,8 +571,8 @@ The message shows one finding. If the other was about security, a line says that
 | What else can happen | What the core does |
 |---|---|
 | `bugs` says it needs the whole repository | `raise`: the same reviewer with more effort and more turns, and a report of what it had found and what it was missing. Once shepherd is there, the list can name a heavy agent |
-| The budget has no room for that run | `no-money`: it goes on, and the message says that the whole repository was asked for and why nobody read it |
-| A text in the pull request makes the agent ask for everything | One `supply` with a cap on its size, one `raise` in the task, all from the same budget |
+| What is left for the day has no room for that run | `no-money`: it goes on, and the message says that the whole repository was asked for and why nobody read it |
+| A text in the pull request makes the agent ask for everything | One `supply` with a cap on its size, one `raise` in the task, all within the limits of section 3.6 |
 | A second verifier refuses to answer | `refused`: no other model is tried for this run. The finding counts as not confirmed |
 
 **What a person can write for an unsure verifier instead:**
@@ -584,7 +590,7 @@ The message shows one finding. If the other was about security, a line says that
 flow: plan
 on: { command: plan }
 owner: whoever asked
-budget: { money: 8usd, time: 1h }
+budget: { money: 2usd, time: 60m }  # C22 in FEAT-6
 steps:
   - id: code
     tool: vizzori/collect
@@ -594,7 +600,7 @@ steps:
       - when: red                   # the ladder
         do:
           - back
-          - raise: { model: strong, effort: medium, limits: { money: 2usd, turns: 40 } }
+          - raise: { model: strong, effort: medium, limits: { money: 1usd, turns: 40 } }
           - back
           - person
   - id: check
@@ -756,7 +762,7 @@ Written on 2026-12-30: [FEAT-6](../features/FEAT-6-the-core-leads-work-through-i
 - It needs the verifier as a run of its own, from the reviewer's side. If that comes later, `look` verifies inside for so long, and the step `verify` is added to the flow afterwards.
 - Added on 2026-12-30: the tries, the quiet time and the command after an outage (CORE-TASK), the versions of a flow (ARCH-CORE-VERSIONS), the list of repositories with the note of what was open (COMPANY-REPOSITORIES, COMPANY-FROM-NOW-ON), the allowed models and the closed paths (COMPANY-MODELS, COMPANY-CLOSED-PATHS). These are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md) and [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md).
 - Whoever connects the review to the core has to do this, too:
-  - apply the new tables, files 0003 to 0005, before the core starts. It does not start with older ones;
+  - apply the new tables, every file from 0003 on, before the core starts. It does not start with older ones;
   - lead the tasks in `open().unpriced` as well as those in `open().tasks`. They are over, and only ask what their runs cost. Otherwise nobody asks after a restart;
   - write the identity of a finding as `f-` and 32 digits, and a repository as its number or its UUID. The journal refuses any other form;
   - keep a result below 500,000 characters. A longer one counts as one that cannot be read;
@@ -830,7 +836,7 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 **The reviewer's work.** These are wishes and no edits: FEAT-1, ADR 24, [Reviewers](reviewers.md) and the [review plan](review-plan.md) belong to it.
 
 1. `ladder` leaves the definition of a reviewer (FEAT-1, RULES-REVIEWERS), and later `escalates` as well.
-2. The answer has `missing`, with the reviewer's list of words. Written on 2026-12-30, not committed there: the requirement is REVIEW-MISSING, and the record of a run has the field too. A record from before that has no such field, which means "not known" and not "nothing". Of an agent's words the core reads `what` and `path`; `why` is for a person. An agent that verifies returns `verdict` and `missing`. The list is shared by all agents.
+2. The answer has `missing`, with the reviewer's list of words. Written on 2026-12-30: the requirement is REVIEW-MISSING in [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), and the record of a run has the field too. A record from before that has no such field, which means "not known" and not "nothing". Of an agent's words the core reads `what` and `path`; `why` is for a person. An agent that verifies returns `verdict` and `missing`. The list is shared by all agents.
 3. A run takes added material, and verifying one finding is a run of its own with its own limits. What was added for the reviewer is given to the verifier too.
 4. Finding, checking, merging, verifying and selecting stay separate functions, with a run record for each run. A record says by itself whether its result is whole or partial.
 5. What "the previous version" means. Agreed on 2026-12-30 (section 3.4).
@@ -919,7 +925,7 @@ All on 2026-12-30.
 
 1. Step 5 of the [review plan](review-plan.md) is built as the first piece of the core.
 2. When a verifier is unsure and nobody configured anything else, one more verifier is asked. If that one is unsure too, the finding stays in the record.
-3. When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within its budget.
+3. When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what the pull request may still spend that day.
 4. Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses.
 5. The contract with shepherd is agreed now, by section 5, before its code is written.
 6. Findings of a reviewer in shadow are verified, and a setting turns this off.
@@ -929,19 +935,20 @@ All on 2026-12-30.
 9. The core does not know what a review is. A trigger has a name and says which flow or which agent it starts (section 12).
 10. An answer of an agent that nobody checked never goes into a pull request, and no setting changes that.
 11. A person can be asked to review a pull request in two ways: by the flow, and by hand with a button.
+12. At first vizzori only reads what became of a pipeline. Starting one is added later (section 12.4).
 
 What is open is in section 12.6. The numbers in section 9 can be changed at any time.
 
 ## 11. What to trust with caution
 
-- Of the core only step 1 is written, on a branch that is not merged. Of the four examples only the first one was played, without splitting and without a second verifier. The others were checked on paper.
-- **With the sums of today several strong reviewers do not fit.** One review with its verification may cost up to 3 dollars and a pull request 4. Three on a strong model need up to 9, or two of the three a cheaper model. On a big change each of them works on several parts. All these sums are placeholders until the first real measurement.
+- Of the core only steps 1 and 2 are written, on a branch that is not merged. No service uses them yet, and the database has only held played reviews. Of the four examples only the first one was played, without splitting and without a second verifier. The others were checked on paper.
+- **The money grows with the reviewers.** It is counted from those that are on: 6 dollars for a task with two, 9 with three, and a change that was split may cost up to 30 (C22 in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md)). Whether one run of a strong model manages with 2 dollars is not measured. All these sums are placeholders until the first real measurement.
 - Whether a split change is reviewed better than a whole one is not measured. Which files belong together is guessed from folders and names, and a defect between two parts is the weak place.
 - That 40,000 tokens are the right size of a part is our guess. How big changes are was counted in one repository.
 - We do not know how often a model says that something was missing, or whether it notices. The core reacts only to what is said or measured.
 - A second verifier on the same model may be unsure for the same reason. Whether asking it is worth the money is not measured.
 - shepherd does not exist. Section 5 is our side of a contract that nobody else has read.
-- What a reviewer answers is a proposal of the reviewer's side, and it is being written right now. We read it on 2026-12-30.
+- What a reviewer answers is a proposal of the reviewer's side, and only a part of it is written ([its note](reviewer-contract.md), section 8). We read it on 2026-12-30.
 - sluice cannot yet limit a pass to one model, and no request has gone through it to a real model.
 - How the page's plan stores and serves settings is a proposal as well, on a branch that is not merged. We read its draft of 2026-12-30.
 - That a cheap model with a strong one behind it is worth it is not measured. The planner's check sees a file that does not exist, and not a plan that is plainly bad. That is left to the person.
@@ -994,6 +1001,7 @@ A word of an agent chooses only among the ways its author drew. It gives no righ
 A step with a tool of our own, `vizzori/pipeline`. It reads at the code host what became of the pipelines of this commit, and starts none. It runs with the key that only reads, like Collect.
 
 - **It gives one of four answers:** green, red, not finished in time, or none there. None of them stops the review. The agents of the next step are told which one it is, and get the output of what failed.
+- **Starting one comes later,** as a switch on this step: "start it when it was not started". A pipeline gets no trigger of its own. The flow starts it when it reaches the step, and only when this commit has no run yet. That needs a right to write at the host, and at GitHub a start takes a branch or a tag, not a commit.
 - **Waiting costs nothing.** It takes none of the places for runs at the same time and is no working time. After a restart the host is asked again. A newer commit ends it.
 - **The output is text of a stranger.** Whoever opens a pull request decides what their tests print. So it is cut to a length, cleaned of keys, handed over as untrusted, and kept out of the journal.
 - **Green proves little when the same change touches the tests or the pipeline.** The mark "changed the check" of FEAT-1 is handed over with it.
@@ -1004,11 +1012,12 @@ A step with a tool of our own, `vizzori/pipeline`. It reads at the code host wha
 
 A step of a person with a new `question`, `review`. The person can approve or send back, and does it at the code host under their own account. vizzori reads the answer and never gives one, so FEAT-1 holds.
 
-- **It stands after `message`,** so the author has the findings at once. The task stays open until the answer, for days, without money. A newer commit ends it.
+- **It stands after `message`,** so the author has the findings at once. The task stays open until the answer, for seven days at most, without money. A newer commit ends it.
 - **The answer counts for one commit and from one person.** So the core has to know which account at the host belongs to whom. The author of the pull request cannot be asked.
 - **Asking is writing.** Publish does it, with the function of the host that requests a review. A mention in the message is not possible: FEAT-1 forbids it.
 - **By hand, after the task has ended:** a closed journal takes no more entries. The button starts a task of its own with this one step. Its first entry names the run it grew out of, `T42/message/1`, and who pressed the button. The page follows `from` and draws both as one graph. The same holds while the task is still under way. Asking the same person twice about the same commit gives one task.
-- **Without an answer** the question policy holds: a reminder, then waiting. Nobody approves by staying silent.
+- **Without an answer** the question policy holds: a reminder, then waiting. After seven days the question ends with "nobody answered" (CORE-PERSON). Nobody approves by staying silent.
+- **Taking it back.** Whoever asked by hand can take the request back as long as there is no answer. That is a "stop" of this one task: first the entry with their name, then Publish withdraws the request at the host. A request that was there before ours, for example from the rules of the repository, is left alone.
 
 It also becomes a step that can be added to the flow `review`, beside the question `findings` of section 3.5.
 
@@ -1016,12 +1025,21 @@ It also becomes a step that can be added to the flow `review`, beside the questi
 
 | Question | Default |
 |---|---|
-| May vizzori start a pipeline itself? | No. It needs a right to write at the host, and the pipeline runs a stranger's code. A run of tests of our own waits for shepherd |
 | Does the flow that comes with the release wait for the pipeline? | Not by itself. A team turns it on |
 | Does it ask a person to review? | Not by itself. A team turns it on. When the flow also waits for the pipeline, the person is asked only when it is green. After any other answer nobody is asked, and the graph says why. An author can take this condition away |
 | May an agent's code go out as a pull request when only the checks have judged it? | Yes. Its words may not |
 | How long | 30 minutes for a pipeline, a reminder to a person after a day. Both are numbers of the page's plan |
 
-**Not checked:** which rights a key needs at GitHub and at GitLab to read pipelines and their output, to request a review and to read the answer; and whether the host says for which commit a person approved.
+**Rights at the code host.** Read in the documentation on 2026-12-30, and not tried:
+
+| What | GitHub App | GitLab token |
+|---|---|---|
+| The result of a pipeline | Checks, read | `read_api` |
+| The output of a test that failed | Actions, read | `read_api` |
+| The answer of a person | Pull requests, read | `read_api` |
+| Request a review, or withdraw the request | Pull requests, write | `api` |
+
+- The scopes at GitLab are concluded from their descriptions. A CI that reports to GitHub only by the older commit statuses may need one more right.
+- **At GitHub a review names its commit. The documented answer about approvals at GitLab does not.** There the core has to compare the time of the approval with the time the last commit came. When it cannot tell, the approval does not count and the person is asked again. Whether this works has to be tried.
 
 **What changes elsewhere, once this is accepted.** In FEAT-6: CORE-TASK and CORE-REVIEWER-SET become promises of the flow `review`, and there are new requirements for triggers, for section 12.2, for the pipeline and for the review by a person. ADR 26 and ADR 28 get the trigger with a name. Whether a request for a review fits FEAT-1 is for the reviewer's side to say.
