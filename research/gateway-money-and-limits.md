@@ -1,6 +1,6 @@
 # The gateway: money, limits and any model source
 
-Date: 2026-12-25, rewritten 2026-12-28, last changed 2026-12-30. This note is a proposal for the sluice gateway: how it counts money, keeps limits and reaches any model. What its author asked for and chose on 2026-12-25 and 2026-12-28 is marked **[A]**. The owner has decided nothing here yet.
+Date: 2026-12-25, rewritten 2026-12-28, last changed 2026-12-30. This note is a proposal for the sluice gateway: how it counts money, keeps limits and reaches any model. What its author asked for and chose on 2026-12-25, 2026-12-28 and 2026-12-30 is marked **[A]**. The owner has decided nothing here yet.
 
 The drawing is the sketch [The gateway from the inside](gateway-sketch/gateway.likec4).
 
@@ -24,11 +24,11 @@ What the review of this note found and nobody has settled is listed in section 1
 1. the rules for money (section 4);
 2. the address, the key and the monthly limit of a source in a file on the server (section 7);
 3. prices that update by themselves, in one list that the gateway keeps; by the old requirements a person reviews every change (section 7);
-4. Copilot tried first behind the gateway, by a check that needs an exception to ADR 29 and to the owner's decision of 2026-12-28 (section 8);
+4. Copilot not needed for the first version; when it is wanted, it is first tried behind the gateway, by a check that needs an exception to ADR 29 and to the owner's decision of 2026-12-28 (section 8);
 5. the parts, the first version and its gate (section 10);
 6. the changes to other documents in the first two tables of section 12.
 
-Questions 1 to 9 of section 13 need an answer too. Of the list below them, say only which points the first version cannot do without. The whole note takes more than an hour to read. For these answers about fifty minutes are enough: this page, sections 1, 4, 5, 7, 8 and 10, the first two tables of section 12, and in section 13 questions 1 to 9 and the list for the first version.
+Questions 1 to 8 of section 13 need an answer too. Of the list below them, say only which points the first version cannot do without. The whole note takes more than an hour to read. For these answers about fifty minutes are enough: this page, sections 1, 4, 5, 7, 8 and 10, the first two tables of section 12, and in section 13 questions 1 to 8 and the list for the first version.
 
 Where this note differs from another document, it proposes a change to it. Section 12 lists these changes, except for two kinds: the two exceptions for the length of the check of Copilot (section 8), and what changes only if that check fails (the end of section 13). None is made yet. Until the owner agrees, the other documents hold.
 
@@ -51,7 +51,7 @@ Where this note differs from another document, it proposes a change to it. Secti
 
 **Money set aside is not money spent.** If a request does not fit only because other requests hold the money, the gateway lets it wait. It refuses a request for good only when the money would not be enough even after the others end (section 4).
 
-**A task has a money limit, and the agent stops when it is reached.** This is the main wish behind the note [A]. The core gives each run a limit out of the money of its task, and the gateway keeps the limit of the run (sections 5 and 6). Where the requests pass the gateway, this limit is hard. Copilot's requests can probably pass it too, and we check that first (section 8). Only where requests cannot pass does the gateway keep the limit by the agent's reports, and then the requests in progress can go over.
+**A task has a money limit, and the agent stops when it is reached.** This is the main wish behind the note [A]. The core gives each run a limit out of the money of its task, and the gateway keeps the limit of the run (sections 5 and 6). Where the requests pass the gateway, this limit is hard. Copilot's requests can probably pass it too, and we check that before anything is built for Copilot (section 8). Only where requests cannot pass does the gateway keep the limit by the agent's reports, and then the requests in progress can go over.
 
 **The gateway has the last word on what a run cost.** Its ledger counts a request the gateway carried and a request an agent only reported. So a run on a local model, one on a provider's API and one on Copilot's credits are counted alike, and the core adds them up for a task, a day and a month.
 
@@ -83,7 +83,7 @@ Where this note differs from another document, it proposes a change to it. Secti
 **Chosen:**
 
 - **Money is set aside for each request,** not the whole run's budget when the run opens. Otherwise 20 runs with a $15 limit each would hold a whole $300 month, and a new run could not start although little was spent. The cost: a run may be refused in the middle of its work when the month's money runs out. Its work can be continued later (piece 3b). This is about the gateway. The core counts in another way since 2026-12-30; section 5 says how the two fit together.
-- **New prices are applied automatically.** We read this together with the guard in section 7: a sharp fall waits for a person. The guard itself is our proposal (section 13, question 5).
+- **New prices are applied automatically,** and the list is refreshed once in 24 hours. We read this together with the guard in section 7: a sharp fall waits for a person. The guard itself is our proposal (section 13, question 5).
 - **Copilot is used on an organization's credits,** and not only as a program with somebody else's model address.
 
 **Not chosen yet:** how the limit for Copilot is kept. On 2026-12-28 we read point 9 as "the gateway keeps the limit by reports". The same day a trial showed that the reason for the reports was wrong: Copilot's program can be pointed at our address. We now propose to try Copilot behind the gateway first and to keep the reports as the fallback (section 8, and question 1 in section 13).
@@ -282,7 +282,9 @@ After 402 Claude Code stopped within 0.1 seconds ([Running our own agents](own-a
 - **Shown by GitHub.** In its own tool for agents in CI a proxy outside the sandbox holds the token, sends the requests on to Copilot's service, and refuses them when the credits of a run are used up. It serves Copilot's program, and also Claude Code in the Messages format.
 - **Not shown.** Our gateway with a real token, and credits really written off. The address of Copilot's service is not in GitHub's public API documentation and can change. We found no rule of GitHub's that forbids a proxy of one's own and none that allows it, so GitHub has to be asked before anything is built on it.
 
-**The check comes first.** Nothing is built for Copilot before it. It needs about 100 real credits ($1) and no gateway yet: a small forwarder takes our pass, puts GitHub's token in its place, adds the two headers that GitHub's own proxy sends (`Copilot-Integration-Id` and `X-Interaction-Id`), and sends the request on. For the length of the check this is an exception to two rules. By [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) only sluice holds such a key. By the owner's decision of 2026-12-28 ([Plan for building the review](review-plan.md), section 1) a real model is used only at integration, after sluice's gate; this check tests GitHub's side and not our code. Whoever runs the check makes the token, with the consent of the administrator of their organization, and puts it in: first a personal one, and then the check is repeated with the token of a GitHub App. The task is "write a DTO", first with Claude Code, because it speaks Messages, the gateway's first format, and then with Copilot's own program. The check has to show that:
+**The first version does not need Copilot [A].** So this check holds up nothing and can wait until somebody wants to spend credits.
+
+**The check comes before the building.** Nothing is built for Copilot before it. It needs about 100 real credits ($1) and no gateway yet: a small forwarder takes our pass, puts GitHub's token in its place, adds the two headers that GitHub's own proxy sends (`Copilot-Integration-Id` and `X-Interaction-Id`), and sends the request on. For the length of the check this is an exception to two rules. By [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) only sluice holds such a key. By the owner's decision of 2026-12-28 ([Plan for building the review](review-plan.md), section 1) a real model is used only at integration, after sluice's gate; this check tests GitHub's side and not our code. Whoever runs the check makes the token, with the consent of the administrator of their organization, and puts it in: first a personal one, and then the check is repeated with the token of a GitHub App. The task is "write a DTO", first with Claude Code, because it speaks Messages, the gateway's first format, and then with Copilot's own program. The check has to show that:
 
 1. the work gets done, with tool calls and helpers;
 2. the answers carry complete token counts;
@@ -433,12 +435,12 @@ The whole gate can be shown with a fake model, so it waits for no key.
 
 **The order of work.** Stages and pieces are those of the [Roadmap](roadmap.md), section 2. By the [Team roadmap](team-roadmap.md), section 2, FEAT-0 and sluice are for one person, role R3. FEAT-1, for role R1, was rewritten on 2026-12-27. Nobody is named yet for the check of Copilot and for most other changes of section 12.
 
-1. The owner answers the six points of the first page and questions 1 to 9 of section 13.
-2. The check of Copilot. It needs a token and a yes to the exceptions that section 8 names.
-3. FEAT-0 is rewritten, together with the places of FEAT-1 that its [decision 0001](../features/FEAT-1-precise-advisory-pull-request-review/adrs/0001-sluice-placed-by-two-features.md) names, and section 12 is done. No rule of sluice is written before that ([Team roadmap](team-roadmap.md), section 4).
-4. The first version up to its gate, with a fake model.
-5. The first real sources. The last step of piece 1a, step 6 of the [plan for building the review](review-plan.md), waits for this gate and needs a paid one. A local model can come first, for Claude Code.
-6. Stage 3: agent machines and personal keys. Later: the subscription to events.
+1. The owner answers the six points of the first page and questions 1 to 8 of section 13.
+2. FEAT-0 is rewritten, together with the places of FEAT-1 that its [decision 0001](../features/FEAT-1-precise-advisory-pull-request-review/adrs/0001-sluice-placed-by-two-features.md) names, and section 12 is done. No rule of sluice is written before that ([Team roadmap](team-roadmap.md), section 4).
+3. The first version up to its gate, with a fake model.
+4. The first real sources. The last step of piece 1a, step 6 of the [plan for building the review](review-plan.md), waits for this gate and needs a paid one. A local model can come first, for Claude Code.
+5. Stage 3: agent machines and personal keys. Later: the subscription to events.
+6. The check of Copilot, at any time, when somebody wants to spend credits. It needs a token and a yes to the exceptions that section 8 names.
 
 ## 11. One record of spend for any agent
 
@@ -541,18 +543,18 @@ What FEAT-1, FEAT-6 and FEAT-9 say of the money of a task, of a day and of a mon
 
 The things listed at the top of this note are the owner's to decide: they change accepted decisions, ADR 11 among them. A default is what we advise. Without an answer nothing is built by it. For a yes to this note the owner also answers:
 
-1. **Is Copilot tried first behind the gateway?** Default: yes (section 8). What comes next if the check fails, the reports or a container of its own, is asked only then.
-2. **Which source pays for the first real runs?** Money is needed only at the last step of piece 1a: everything before it runs on a fake model. That step needs Opus 5.5, and Opus 5.6 to compare with it. One full replay is 10 changes, three times each: about $33 at the notes' sample price of $1.10 for one review with its checks, and at most $90 at the ceiling of $3. The final set of 6 changes comes on top. A limit of $100 a month for this was accepted on 2026-12-27 ([Plan for building the review](review-plan.md), section 7). For the reviews after that FEAT-9 names no sum: whoever runs the service sets it. Default: Copilot credits if the check passes, otherwise an Anthropic key in a workspace of its own.
+1. **Can Copilot wait?** Default: yes, the first version does not need it [A]. When somebody wants to spend credits, the check of section 8 comes before anything is built. What comes next if it fails, the reports or a container of its own, is asked only then.
+2. **Which source pays for the first real runs?** Money is needed only at the last step of piece 1a: everything before it runs on a fake model. That step needs Opus 5.5, and Opus 5.6 to compare with it. One full replay is 10 changes, three times each: about $33 at the notes' sample price of $1.10 for one review with its checks, and at most $90 at the ceiling of $3. The final set of 6 changes comes on top. A limit of $100 a month for this was accepted on 2026-12-27 ([Plan for building the review](review-plan.md), section 7). For the reviews after that FEAT-9 names no sum: whoever runs the service sets it. Default: an Anthropic key in a workspace of its own. Copilot credits can take its place if the check has been made by then and has passed.
 3. **Which source comes first?** Default: a local model, with Claude Code. It proves at once that the gateway is not tied to one provider, and with a nominal price its limit can be shown. It needs a server with a graphics card; without one the paid source of question 2 comes first. Our review program cannot use a local model yet: it takes only names that begin with `anthropic/`.
 4. **Who refreshes the prices and compares the total with the bill?** Default: the vizzori service refreshes the prices, through the settings commands (section 7). A person compares with the bill by hand at first, because the key that reads Anthropic's bill can manage the whole organization.
 5. **The guard for a falling price.** Default: a fall of more than 30% waits for a person.
 6. **The price of a local model.** Default: that of Haiku 5.5, counted for the run and, in the core, for the task. A cap on requests at once belongs next to it, in the gateway: the scarce thing there is the graphics card, and FEAT-9 has no number for one source.
-7. **Where the daily prices come from.** Default: the provider's own list where there is one, then OpenRouter's. LiteLLM's file is a second source to compare with, not the only one.
-8. **May the person who started a task add money to this one task alone?** The rest was settled on 2026-12-30: only whoever runs the service raises the limits for a month, and a limit that is raised on the page waits for a second person (FEAT-9, COMPANY-MONTH and COMPANY-SECOND-PERSON). For the money of one task FEAT-6 says only that a person can enlarge it (CORE-BUDGET). Rule 11 of [Services we need](services-we-need.md), section 5, asks for another person every time. Default: alone up to a ceiling set in advance, another person above it.
-9. **How many credits a month may the agents take, if Copilot is a source?** GitHub cannot limit one app, so the gateway's limit for this source has to hold the share. There is no default: it depends on the organization that pays. Its administrator can say which plan it has, how many credits its seats include, and whether the option to stop is switched on.
+7. **Where the prices come from.** They are refreshed once in 24 hours [A]. Default: the provider's own list where there is one, then OpenRouter's. LiteLLM's file is a second source to compare with, not the only one.
+8. **May the person who started a task add money to this one task alone?** The rest was settled on 2026-12-30: only whoever runs the service raises the limits for a month, and a limit that is raised on the page waits for a second person (FEAT-9, COMPANY-MONTH and COMPANY-SECOND-PERSON). For the money of one task FEAT-6 says only that a person can enlarge it (CORE-BUDGET). Rule 11 of [Services we need](services-we-need.md), section 5, asks for another person every time. Default: yes [A], alone up to a ceiling set in advance, and another person above it.
 
 Later:
 
+9. **How many credits a month may the agents take, if Copilot is a source?** GitHub cannot limit one app, so the gateway's limit for this source has to hold the share. This is asked only when the check has passed. There is no default: the project is open source, so whoever installs it sets the number for the organization that pays. Its administrator can say which plan it has, how many credits its seats include, and whether the option to stop is switched on.
 10. **May a one-hour Copilot token sit in the agent machine?** Asked only if the check of section 8 fails. The token can only spend credits, but the machine's network must then be open to GitHub. It is needed by stage 3, not before.
 11. **May 20 heavy tasks hold a whole month?** The core sets the whole money of a task aside from the month when it begins (section 5). With tasks of $15 a month of $300 is held by 20 of them while little is spent. Default: it stays as FEAT-9 has it until heavy tasks exist, and is looked at again before stage 3.
 12. **Which thresholds raise a notice for a run or a task?** Default: 80% of the limit, and the stop itself. This waits for the subscription. For a month it is decided: the core warns at 80 percent and when the limit is used up (FEAT-9, COMPANY-WARNED).
@@ -579,10 +581,10 @@ For the first version:
 - **The guard for prices.** It is not said where it lives. Several small falls in a row pass it, and a rise ten times too high is applied at once. The price in OpenRouter's list is that of one host, not always of the provider we call. Proposal: the guard is in the gateway, it compares with the last price a person confirmed, and a rise that only one of two lists shows waits.
 - **The request log** shows from stage 3 when each person works. Proposal: the text of requests and answers is never kept, a row carries a number in place of a name, the same as in the core's journal, and rows live 90 days. That is our own number. What each run cost stays in the core's journal.
 - **An update that changes the tables.** The previous version of sluice then refuses to start, because it does not know the new version of the tables. Proposal: a release only adds to the tables, and they name the oldest sluice that may still run on them.
-- **Copilot's token lives for one hour,** and the gateway reads its keys only at start. The last step of piece 1a needs an answer already, if credits pay for it (question 2). Proposal: the gateway holds the private key of the GitHub App and makes a new token before the old one ends.
 
 For later stages:
 
+- **Copilot's token lives for one hour,** and the gateway reads its keys only at start. The last step of piece 1a needs an answer only if credits pay for it (question 2). Proposal: the gateway holds the private key of the GitHub App and makes a new token before the old one ends.
 - **What comes next if the check of section 8 fails.** This note puts the reports first. By reports one wrong report can use up the month for every run, and a run that is paid by reports has no hard limit. Proposal: first Copilot's program in a container of its own, and the reports, with a token in the machine, only after that.
 - **A personal key has only a monthly limit,** so the example of section 2 is not covered on a person's laptop, and no command issues, lists or withdraws such a key. Proposal: a limit for a session and for a day, and the three commands.
 - **Claude Code on people's laptops updates itself** and can send a field that is not on our list. Proposal: the refusal names the field, and people use the stable channel.

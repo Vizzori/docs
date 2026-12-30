@@ -117,7 +117,7 @@ All of it is in the note [The gateway: money, limits and any model source](gatew
 - **What the author of the note asks for.** The gateway takes any provider, a local model and Copilot's AI credits. A money limit stops the agent by itself. Prices update by themselves. One record of spend fits every agent.
 - **The rules for money.** The gateway sets money aside for each request. A request waits while the money is only set aside, and a broken answer costs its known part plus 20%. In trials with a fake model a healthy task then finished with a limit of $1, and one that never ends was stopped.
 - **It follows the core.** The core keeps the money of a task and looks up a model's alias ([FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), [FEAT-9](../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md)). The gateway holds each run to its limit and says what it cost.
-- **Copilot is first tried behind the gateway,** as a source like any other, before anything is built for spend that an agent reports itself.
+- **The first version does not need Copilot.** When it is wanted, it is first tried behind the gateway, as a source like any other, before anything is built for spend that an agent reports itself.
 - **Nothing is changed yet.** Section 12 of the note lists what it would change in accepted documents, [ADR 11](../architecture/adrs/0011-fail-closed.md) and [ADR 29](../architecture/adrs/0029-every-model-call-goes-through-sluice.md) among them.
 
 ## Next
