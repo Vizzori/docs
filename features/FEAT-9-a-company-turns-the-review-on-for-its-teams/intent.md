@@ -94,7 +94,8 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
    (COMPANY-FROM-NOW-ON).
 3. Once there is the page, whoever runs the service makes the first administrator by a command
    ([FEAT-5](../FEAT-5-sign-in/intent.md)). What this administrator changes first is often weaker: a
-   reviewer in shadow for the first week, a higher limit for a run. There is no second administrator yet,
+   reviewer in shadow for the first week, a higher limit for a run, a second administrator. There is no
+   second administrator yet,
    so whoever runs the service confirms it by the command on the server (COMPANY-SECOND-PERSON).
 
 ## Business requirements and what keeps them
@@ -140,6 +141,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO35 | Removing a lock is a weaker setting | COMPANY-WEAKER |
 | CO36 | The settings of the installation, and whatever else is changed by a command on the server, take effect at once and need no second person, because whoever has the server can change everything there anyway. Each such change is recorded and marked as made on the server | COMPANY-WEAKER, COMPANY-SECOND-PERSON, ARCH-COMPANY-SETTINGS |
 | CO37 | Both limits for a month, that of the installation and that of a team, are settings of the installation. Whoever runs the service sets and raises them, and the message in the pull request says so | COMPANY-MONTH, COMPANY-WARNED |
+| CO38 | Giving a person or a group the right of an administrator is a weaker setting. So one administrator cannot make the second person alone | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 

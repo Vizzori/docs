@@ -142,6 +142,8 @@ Who somebody is and what they may do are two questions.
 
 - A person whom nobody gave a right SHALL see their own start page and what applies to them, and SHALL NOT be able to change anything that is shared.
 - Rights SHALL come from groups of the directory or the provider that an administrator named in the settings. For an own account an administrator gives them.
+- Giving a person or a group the right of an administrator SHALL count as a weaker setting (COMPANY-WEAKER of FEAT-9). On the page it SHALL wait for a second person; by the command on the server it counts at once. Until the settings store of FEAT-8 is there, it SHALL be given only by the command.
+- Joining two accounts, of which only one has this right, SHALL count as giving it.
 - A person taken out of such a group SHALL lose the right within the configured time, 15 minutes by default.
 
 #### Scenario: The first visit
@@ -149,6 +151,12 @@ Who somebody is and what they may do are two questions.
 - **When** they sign in for the first time
 - **Then** they see their own start page
 - **And** a request of theirs to change review settings is refused
+
+#### Scenario: A second administrator
+- **Given** an installation with one administrator
+- **When** they create an own account for another person on the page and give it the right of an administrator
+- **Then** the other person can sign in and has no such right yet
+- **And** they have it once whoever runs the service has confirmed it by the command on the server
 
 ### Requirement: An administrator has a second factor
 Requirement-ID: SIGNIN-SECOND-FACTOR

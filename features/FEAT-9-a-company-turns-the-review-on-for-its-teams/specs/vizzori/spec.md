@@ -236,7 +236,7 @@ Requirement-ID: COMPANY-WEAKER
 
 Whoever is judged by an agent can also want it to look away. That is allowed, and it is seen.
 
-- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer, a closed path is taken away, a lock is removed.
+- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer, a closed path is taken away, a lock is removed, or a person or a group is given the right of an administrator.
 - For each of them the record SHALL hold who made it, when, the value before and the value after.
 - Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
 - A weaker setting that reached the main branch without a pull request SHALL be recorded as such.
@@ -290,6 +290,12 @@ A change in a file is seen by whoever reviews it. A change in a database is seen
 - **When** another administrator confirms it
 - **Then** the next task is started with the new limit
 - **And** `vizzori settings history` names both people
+
+#### Scenario: One administrator makes a second one
+- **Given** an installation with one administrator, who has turned a reviewer off on the page, so that this waits for a second person
+- **When** they create another own account on the page and give it the right of an administrator
+- **Then** giving the right waits for a second person, too
+- **And** until whoever runs the service confirms it by the command, the new account can confirm nothing
 
 #### Scenario: The first day with one administrator
 - **Given** a new installation whose first and only administrator puts a reviewer in shadow on the page

@@ -28,6 +28,7 @@ A company decides once, and a team or a repository adjusts what is different the
 - A reviewer that comes from above SHALL be possible to turn off below, and not to remove.
 - The closed paths of all levels and of the release SHALL be added together. No level SHALL be able to take away one that another level closed (COMPANY-CLOSED-PATHS of FEAT-9).
 - The settings of the installation (FEAT-9) SHALL be settable for the company only. Which team a repository belongs to is one of them.
+- Who has the right of an administrator SHALL be set for the company only (SIGNIN-NO-RIGHT-BY-DEFAULT of FEAT-5).
 - How long the words of agents are kept SHALL be set for the company only, 90 days after the pull request is closed by default.
 
 #### Scenario: The company changes a model
@@ -180,7 +181,7 @@ Operations: saveSettings, startFreshSignIn
 
 A session left open on a desk is not enough to raise a limit.
 
-- A weaker setting made on the page SHALL need a sign-in with the second factor from the last five minutes. Which settings are weaker is said by COMPANY-WEAKER of FEAT-9: among others a limit is raised, a lock is removed, a reviewer is turned off or put in shadow.
+- A weaker setting made on the page SHALL need a sign-in with the second factor from the last five minutes. Which settings are weaker is said by COMPANY-WEAKER of FEAT-9: among others a person or a group is given the right of an administrator, a limit is raised, a lock is removed, a reviewer is turned off or put in shadow.
 - It SHALL count as such a change also when it comes from bringing back an old version or from setting a value back to that of the level above.
 - Without a fresh sign-in the change SHALL be refused, with the changes that ask for it. All other changes SHALL need none.
 - vizzori SHALL ask for the password and the second factor only in its sign-in window.

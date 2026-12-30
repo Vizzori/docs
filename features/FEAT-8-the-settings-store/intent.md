@@ -100,7 +100,7 @@ Decided on 2026-12-30. The wording is not accepted yet.
 |---|---|---|
 | T1 | Everyone signs in. Administrators change all three levels on the page, except the settings of the installation | SETTINGS-WHO |
 | T2 | A lock on a number is a ceiling. A lock on a mode or a model means exactly that value | SETTINGS-LOCKS |
-| T3 | A weaker setting made on the page needs a fresh sign-in: a limit is raised, a lock is removed, a reviewer is turned off or put in shadow, and whatever else FEAT-9 counts as weaker | SETTINGS-FRESH-SIGN-IN |
+| T3 | A weaker setting made on the page needs a fresh sign-in: a limit is raised, a lock is removed, a reviewer is turned off or put in shadow, the right of an administrator is given, and whatever else FEAT-9 counts as weaker | SETTINGS-FRESH-SIGN-IN |
 | T4 | Reviewers differ by task and by model, and one task may run on two models. The second one starts in shadow mode | PAGE-HARNESS |
 | T5 | The number of reviewers is the size of the set, those in shadow mode or off included | PAGE-HARNESS |
 | T6 | The page is the graph and nothing else. Details open when a card is clicked | PAGE-HARNESS, PAGE-AGENT-CARD |
@@ -117,6 +117,7 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T21 | Until there are more roles, a person who administers a team in FEAT-9 is any administrator. Both limits for a month, that of the installation and that of a team, are set and raised by whoever runs the service (CO37 in FEAT-9) | SETTINGS-WHO |
 | T23 | A lock that keeps a reviewer on holds for its own entry and for the definition this entry uses. A lock that comes from the settings of the installation is removed only by whoever runs the service | SETTINGS-LOCKS |
 | T25 | A change, a confirmation or a refusal counts as made on the server only when it comes in by a way that no other machine can reach. The account comes from the operating system of the server. Every call with a session counts as made on the page | ARCH-SETTINGS-ONE-GUARD |
+| T26 | Who has the right of an administrator is a setting of the company. Giving it is a weaker one, and waits like every other (CO38 in FEAT-9) | RULES-LAYERS, SETTINGS-FRESH-SIGN-IN |
 | T24 | While the repositories, the models or the limit for a month are missing, the page says so to an administrator, and that whoever runs the service sets them by the command | PAGE-SETTINGS-NOTICE |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9

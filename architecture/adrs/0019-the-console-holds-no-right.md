@@ -29,7 +29,7 @@ holds the keys of the providers ([0029](0029-every-model-call-goes-through-sluic
 - **A change is in force at once,** for the next review, unless it makes something weaker. The closed part writes it as a new version
   with a name and a reason. The page writes into no repository.
 - **A few changes ask who is there once more.** Raising a limit, removing a lock, turning a reviewer
-  off or into shadow mode need a sign-in with the second factor from the last five minutes. The
+  off or into shadow mode, and giving the right of an administrator need a sign-in with the second factor from the last five minutes. The
   closed part checks it, and the page never draws the window that asks. More changes join this list
   when people make agents and harnesses of their own. The list is that of the
   [weaker settings](../../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/glossary/weaker-setting.md),

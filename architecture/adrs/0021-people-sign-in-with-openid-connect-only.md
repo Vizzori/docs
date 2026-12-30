@@ -43,6 +43,8 @@ What Keycloak can do was read in [its manual](https://www.keycloak.org/docs/late
   name can be given to another group, and a login to another person, and the right would go with it.
 - **Accounts from two ways are two people** until somebody has signed in to both, or an administrator
   joins them. An equal e-mail address proves nothing.
+- **Giving the right of an administrator is a weaker setting.** On the page it waits for a second
+  person.
 - **Own accounts are created by an administrator only.** The first one is created by a command on
   the server.
 
