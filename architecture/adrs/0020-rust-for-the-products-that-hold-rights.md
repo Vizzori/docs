@@ -78,7 +78,7 @@ and plow is archived:
 - plow's steps CLI as a static binary that runs in any CI with no language runtime;
 - the console's server in Rust inside plow's workspace
   ([0019](0019-the-console-holds-no-right.md)). The page that takes the console's place is
-  TypeScript, its server included.
+  TypeScript. It has no server of its own ([0019](0019-the-console-holds-no-right.md)).
 
 ## Consequences
 

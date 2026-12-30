@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: vizzori, the closed part
+  version: "0.1.0"
+  description: |
+    The calls of vizzori's closed part. The page is their first user, and a person can make each of
+    them without the page.
+
+    The person is known by the cookie of their session. Every call except `startSignIn` needs one,
+    and is answered 401 `not-signed-in` without it. Each call is decided for that person: 403
+    `not-allowed` means that they are known and may not do it. A call that changes something is
+    refused with 403 `foreign-origin` when another site sent it.
+
+    Every refusal has one body, `Refusal`. Its `code` does not change with the wording.
+paths:
+  /api/v1/sign-in:
+    get:
+      operationId: startSignIn
+      summary: Send a person to the sign-in window
+      description: |
+        A browser is sent here, and not a program. After signing in the person comes back to
+        `returnTo`. An address outside vizzori counts as the start page.
+      security: []
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          description: The path inside vizzori to come back to. The start page when it is missing.
+          schema:
+            type: string
+            default: /
+      responses:
+        "302":
+          description: To the sign-in window.
+          headers:
+            Location:
+              schema:
+                type: string
+        "503":
+          description: The sign-in window does not answer. Nobody new can sign in until it does.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Who is signed in, and what they may do
+      responses:
+        "200":
+          description: The person of this session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+  /api/v1/session:
+    delete:
+      operationId: signOut
+      summary: End this session
+      description: |
+        Ends the session here and in vizzori's own sign-in window. The company's provider is not
+        told. The answer is the same when there is no session.
+      responses:
+        "204":
+          description: There is no session any more.
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: vizzori_session
+      description: Opened by signing in. Scripts of the page cannot read it.
+  responses:
+    NotSignedIn:
+      description: No session, or one that has ended.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    NotAllowed:
+      description: The person is known and may not do this, or another site sent the call.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+  schemas:
+    Me:
+      type: object
+      required: [name, way, sessionEnds, may]
+      properties:
+        name:
+          type: string
+          description: The person's name as the directory, the provider or the own account gives it.
+        way:
+          type: object
+          description: How the person signed in.
+          required: [kind, name]
+          properties:
+            kind:
+              type: string
+              enum: [directory, provider, own]
+            name:
+              type: string
+              description: What the installation calls this way, for example the company's name.
+        sessionEnds:
+          type: string
+          format: date-time
+        may:
+          type: array
+          description: What the person may do at this moment. Empty for somebody who only looks.
+          items:
+            type: string
+            enum: [change-settings]
+    Refusal:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: For example `not-signed-in`, `not-allowed`, `foreign-origin`, `sign-in-unavailable`.
+        message:
+          type: string
+          description: The reason in words, for a person.
+security:
+  - session: []

@@ -99,7 +99,7 @@ flowchart LR
   vm --> packs
 ```
 
-**Where the settings live.** At first the review rules are a file in the main branch. It says which reviewers run, on which models, with which limits, and where the glossary is. From stage 2 they live in the settings store in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)); a team needs no settings repository. Once the page exists, settings are changed there, the closed part writes a new version, and the next review already sees it. It is visible who changed what, and the change can be reverted.
+**Where the settings live.** At first the review rules are a file in the main branch. It says which reviewers run, on which models, with which limits, and where the glossary is. Right after the review service (since 2026-12-30, [plan](admin-plan.md)) they live in the settings store in the closed part's database ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)); a team needs no settings repository. Once the page exists, settings are changed there, the closed part writes a new version, and the next review already sees it. It is visible who changed what, and the change can be reverted.
 
 ## 4. When each part appears
 

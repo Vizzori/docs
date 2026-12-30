@@ -1,0 +1,563 @@
+openapi: 3.1.0
+info:
+  title: vizzori, the closed part
+  version: "0.2.0"
+  description: |
+    The calls of vizzori's closed part. The page is their first user, and a person can make each of
+    them without the page.
+
+    The person is known by the cookie of their session. Every call except `startSignIn` needs one,
+    and is answered 401 `not-signed-in` without it. Each call is decided for that person:
+    403 `not-allowed` means that they are known and may not do it. A call that changes something is
+    refused with 403 `foreign-origin` when another site sent it.
+
+    Every refusal has one body, `Refusal`. Its `code` does not change with the wording.
+
+    A place is one of the things settings belong to: the company, a team or a repository. Its `id` is
+    given by `listPlaces` and has no meaning of its own. The id of the company is `company`.
+paths:
+  /api/v1/sign-in/fresh:
+    get:
+      operationId: startFreshSignIn
+      summary: Send a signed-in person to sign in once more, with the second factor
+      description: |
+        A browser is sent here, and not a program. Afterwards the person comes back to `returnTo`, and
+        for five minutes their risky changes are taken.
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          description: The path inside vizzori to come back to. An address outside counts as the start page.
+          schema:
+            type: string
+            default: /
+      responses:
+        "302":
+          description: To the sign-in window.
+          headers:
+            Location:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "503":
+          description: The sign-in window does not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+  /api/v1/places:
+    get:
+      operationId: listPlaces
+      summary: The company, the teams and the repositories whose settings the person may see
+      responses:
+        "200":
+          description: In the order company, teams, repositories. Whoever is no administrator gets the company only.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [places]
+                properties:
+                  places:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Place"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+  /api/v1/places/{place}/settings:
+    get:
+      operationId: getSettings
+      summary: What holds at this place, and where each value comes from
+      parameters:
+        - $ref: "#/components/parameters/Place"
+      responses:
+        "200":
+          description: Every setting, those nobody has set included.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/flow:
+    get:
+      operationId: getFlow
+      summary: The harness of a review as it works at this place
+      description: |
+        What the page draws. It is made from the flow and the settings of this place by the code that
+        leads the work, and says for each step who does it, every answer it can give, where the answer
+        leads, from which level that comes, and what is fixed.
+      parameters:
+        - $ref: "#/components/parameters/Place"
+      responses:
+        "200":
+          description: The description of the flow.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flow"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/settings/versions:
+    get:
+      operationId: listSettingsVersions
+      summary: Who changed the settings of this place, when and why
+      parameters:
+        - $ref: "#/components/parameters/Place"
+        - name: before
+          in: query
+          required: false
+          description: The version after which the list goes on. The newest come first.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Up to 50 versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions, more]
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Version"
+                  more:
+                    type: boolean
+                    description: Whether there are older ones.
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/NotRead"
+    post:
+      operationId: saveSettings
+      summary: Save a change as a new version
+      description: |
+        Bringing an old version back is this call too, with the values of that version. Either all of
+        the change is saved, or nothing.
+      parameters:
+        - $ref: "#/components/parameters/Place"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Change"
+      responses:
+        "201":
+          description: Saved. In force for the next review, unless `state` says that it waits for a second person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          description: |
+            `not-allowed`: the person may not change settings. `foreign-origin`: another site sent the
+            call. `fresh-sign-in-needed`: `fields` names the changes that ask for it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `version-is-old`: `madeFrom` is not in force any more. `newest` names the version to compare
+            with. `breaks-below`: the change makes settings of the places in `places` impossible, and it
+            is saved only when `evenIfItBreaks` names them.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "422":
+          description: "`settings-wrong`: `fields` names each wrong value and says why. A lock of a higher level is one of the reasons."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/settings/versions/{version}/confirmation:
+    post:
+      operationId: confirmSettings
+      summary: Confirm a version that makes something weaker, as the second person
+      parameters:
+        - $ref: "#/components/parameters/Place"
+        - name: version
+          in: path
+          required: true
+          description: The exact version that was shown.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Confirmed, and in force for the next review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          description: |
+            `not-allowed`: the person may not change settings. `same-person`: they made this version
+            themselves. `fresh-sign-in-needed` and `foreign-origin` as for `saveSettings`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `not-waiting`: the version waits for nobody. `version-is-old`: the version it was made from is
+            not in force any more, and `newest` names the one that is.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Refusal"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/places/{place}/settings/comparison:
+    get:
+      operationId: compareSettings
+      summary: What is different between two versions of one place
+      parameters:
+        - $ref: "#/components/parameters/Place"
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Only what is different.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [differences]
+                properties:
+                  differences:
+                    type: array
+                    items:
+                      type: object
+                      required: [field]
+                      properties:
+                        field:
+                          type: string
+                        before:
+                          description: Missing when the place did not set it then.
+                        after:
+                          description: Missing when the place no longer sets it.
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "403":
+          $ref: "#/components/responses/NotAllowed"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/NotRead"
+  /api/v1/models:
+    get:
+      operationId: listModels
+      summary: The models that the installation allows and that can be chosen for an agent
+      responses:
+        "200":
+          description: The names the settings take. No address and no key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models]
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, title]
+                      properties:
+                        name:
+                          type: string
+                        title:
+                          type: string
+                          description: How it is called to people.
+        "401":
+          $ref: "#/components/responses/NotSignedIn"
+        "503":
+          $ref: "#/components/responses/NotRead"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: vizzori_session
+      description: Opened by signing in. Scripts of the page cannot read it.
+  parameters:
+    Place:
+      name: place
+      in: path
+      required: true
+      description: An `id` from `listPlaces`.
+      schema:
+        type: string
+  responses:
+    NotSignedIn:
+      description: No session, or one that has ended.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    NotAllowed:
+      description: The person is known and may not do this, or another site sent the call.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    NotFound:
+      description: "`place-unknown`: there is no such place, or the person may not see it. Which of the two is not said."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+    NotRead:
+      description: "`not-read`: the settings could not be read. Nothing was changed."
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Refusal"
+  schemas:
+    Place:
+      type: object
+      required: [id, level, name]
+      properties:
+        id:
+          type: string
+        level:
+          type: string
+          enum: [company, team, repository]
+        name:
+          type: string
+        above:
+          type: string
+          description: The `id` of the place above. Missing for the company.
+    Settings:
+      type: object
+      required: [place, version, fields]
+      properties:
+        place:
+          $ref: "#/components/schemas/Place"
+        version:
+          type: [string, "null"]
+          description: The version of this place that is in force, to be named in `madeFrom`. Null when nobody has set anything here.
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Setting"
+    Setting:
+      type: object
+      required: [field, value, from, locked, takes]
+      properties:
+        field:
+          type: string
+          description: The name of the setting, for example `reviewers.bugs.model`.
+        value:
+          description: What holds here.
+        from:
+          type: object
+          required: [level]
+          properties:
+            level:
+              type: string
+              enum: [release, company, team, repository]
+            version:
+              type: string
+              description: The version of that place, or the release.
+        locked:
+          type: object
+          required: [is]
+          properties:
+            is:
+              type: boolean
+            by:
+              type: string
+              description: The level that has the lock.
+            means:
+              type: string
+              enum: [exactly, at-most]
+        asked:
+          description: What this place set, when a lock or a ceiling does not let it count.
+        takes:
+          type: object
+          description: Which values can be set here, as a JSON schema. A ceiling is already in it.
+    Change:
+      type: object
+      required: [madeFrom, reason, set]
+      properties:
+        madeFrom:
+          type: [string, "null"]
+          description: The version this change was made from.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        set:
+          type: object
+          description: Each changed setting by its name, with its new value.
+          additionalProperties: true
+        giveBack:
+          type: array
+          description: Settings this place no longer sets. The level above counts again.
+          items:
+            type: string
+        lock:
+          type: array
+          description: Settings to lock at this place.
+          items:
+            type: string
+        unlock:
+          type: array
+          items:
+            type: string
+        evenIfItBreaks:
+          type: array
+          description: The places the person was told about in `breaks-below`.
+          items:
+            type: string
+    Version:
+      type: object
+      required: [version, number, author, at, reason, state]
+      properties:
+        version:
+          type: string
+          description: Never given twice, also after a restore.
+        number:
+          type: integer
+          description: For people. Counted for each place.
+        author:
+          type: string
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          description: Words of a person. Shown as plain text.
+        by:
+          type: string
+          enum: [page, command, import]
+        state:
+          type: string
+          enum: [in-force, waits, was-in-force, never-in-force]
+          description: Whether this version holds now, waits for a second person, held once, or never did.
+        weaker:
+          type: array
+          description: The settings that this version makes weaker.
+          items:
+            type: string
+        confirmedBy:
+          type: string
+          description: The second person. Missing when none was needed, or none has confirmed.
+    Flow:
+      type: object
+      required: [flow, version, steps]
+      properties:
+        flow:
+          type: string
+        version:
+          type: integer
+        steps:
+          type: array
+          items:
+            type: object
+            required: [id, by, fixed, answers]
+            properties:
+              id:
+                type: string
+              by:
+                type: string
+                enum: [agent, tool, person, publish]
+              who:
+                type: array
+                description: The agents that do this step. Those in shadow mode or off are among them.
+                items:
+                  type: string
+              gets:
+                type: array
+                items:
+                  type: string
+              fixed:
+                type: boolean
+              settings:
+                type: array
+                description: The settings that can be chosen here, by the names `getSettings` uses.
+                items:
+                  type: string
+              answers:
+                type: array
+                items:
+                  type: object
+                  required: [when, goes, from]
+                  properties:
+                    when:
+                      type: string
+                    about:
+                      type: array
+                      items:
+                        type: string
+                    goes:
+                      description: The next step, or what the core does, in its order. One that does not work yet says so.
+                    from:
+                      description: The level and version the rule comes from, `default`, or `code` for what no setting changes.
+                    fixed:
+                      type: boolean
+    Refusal:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: For example `not-signed-in`, `not-allowed`, `fresh-sign-in-needed`, `version-is-old`, `settings-wrong`.
+        message:
+          type: string
+          description: The reason in words, for a person.
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              lockedBy:
+                type: string
+        newest:
+          type: string
+        places:
+          type: array
+          items:
+            type: string
+security:
+  - session: []

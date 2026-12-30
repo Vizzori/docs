@@ -1,0 +1,133 @@
+// FEAT-8: architecture delta: the settings store and who reads it.
+//
+// Everything tagged #FEAT-8 is exactly what `loam archive` folds into
+// architecture/landscape.likec4. Everything else here is context for the diagram.
+//
+// The shape: one part inside the closed part opens the tables of the settings. The
+// page, the command and the Decider all ask there.
+
+specification {
+  // Declared so this file parses, and previews, alone. The styles copy the fleet
+  // map's; the archive copies elements and edges, never this block.
+  element softwareSystem
+  element container
+  element component
+  element database {
+    style {
+      shape storage
+    }
+  }
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+  tag FEAT-8
+}
+
+model {
+  // Placed by FEAT-7 too, with these descriptions word for word.
+  svc_page = softwareSystem 'vizzori-page' {
+    #FEAT-8
+    description 'What people see of vizzori in a browser: their own start page, and later the settings and the work of the agents. Has a repository of its own. Holds no key and decides nothing'
+    metadata { service 'vizzori-page' }
+
+    app = container 'Page in the browser' {
+      #FEAT-8
+      description "Shows what the closed part tells it and passes on what a person decides. Knows one address, the closed part's. Shows words of agents as plain text"
+    }
+  }
+
+  // Placed by FEAT-0, FEAT-1, FEAT-5, FEAT-6 and FEAT-7 too, with this description
+  // word for word (FEAT-1's adrs/0001). Only the parts inside are new here.
+  svc_vizzori = softwareSystem 'vizzori' {
+    #FEAT-8
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
+    metadata { service 'vizzori' }
+
+    // Placed by FEAT-1 and FEAT-6 too, with these descriptions word for word.
+    cli = container 'Command line' {
+      #FEAT-8
+      description 'The `vizzori review` command: reviews a branch on a laptop or one pull request by its number, replays old pull requests to measure the reviewer, and explains where each setting came from'
+    }
+    decider = container 'Decider' {
+      #FEAT-8
+      description 'Every couple of minutes asks which open pull requests have no result for their last commit, and starts a review of each. Opens a pass in sluice for each run and closes it afterwards. Limits how many runs a repository gets. Holds the key that manages passes, and no other'
+    }
+
+    // Placed by FEAT-5 and FEAT-7 too, with this description word for word. New is
+    // what is inside.
+    closedPart = container 'Closed part' {
+      #FEAT-8
+      description 'Learns who a person is and which groups they are in, keeps their session, and decides what they may do. Never sees a password'
+
+      settings = component 'Settings' {
+        #FEAT-8
+        description 'Merges what the release, the company, a team and a repository say, checks every change against locks, ceilings and rights, and keeps each as a version. The only part that opens the tables of the settings'
+      }
+    }
+
+    settingsTables = database 'Versions of the settings' {
+      #FEAT-8
+      description "The settings' tables in the one Postgres database of the closed part: every version of every level, with its author, time and reason. Rows are added and read, never changed. No key, no pass, no password"
+    }
+  }
+
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Asks which teams and repositories have settings' {
+    #FEAT-8
+    metadata { op 'listPlaces' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Reads the settings of a level, with the source of each value' {
+    #FEAT-8
+    metadata { op 'getSettings' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Lists the versions of a level' {
+    #FEAT-8
+    metadata { op 'listSettingsVersions' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Compares two versions' {
+    #FEAT-8
+    metadata { op 'compareSettings' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Saves a change as a new version' {
+    #FEAT-8
+    metadata { op 'saveSettings' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Confirms a weaker setting as the second person' {
+    #FEAT-8
+    metadata { op 'confirmSettings' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Asks which models can be chosen' {
+    #FEAT-8
+    metadata { op 'listModels' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Asks what to draw: the steps, who does each, where each answer leads' {
+    #FEAT-8
+    metadata { op 'getFlow' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Sends the person to sign in once more' {
+    #FEAT-8
+    metadata { op 'startFreshSignIn' }
+  }
+  svc_vizzori.decider -[calls]-> svc_vizzori.closedPart.settings 'Asks for the settings of a repository, when a task begins and before each run' {
+    #FEAT-8
+  }
+  svc_vizzori.cli -[calls]-> svc_vizzori.closedPart.settings 'Shows and changes settings, exports and imports a level' {
+    #FEAT-8
+  }
+  svc_vizzori.closedPart.settings -[readsWrites]-> svc_vizzori.settingsTables 'Adds a version, reads the versions in force' {
+    #FEAT-8
+  }
+}
+
+views {
+  view feat_8 {
+    title 'Architecture / The settings and who asks for them'
+    include svc_page.app, svc_vizzori, svc_vizzori.*, svc_vizzori.closedPart.settings
+  }
+}

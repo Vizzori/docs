@@ -2,7 +2,7 @@
 
 Date: 2026-12-22. This is a proposal; the owner decides. What the owner has already decided is marked with a date. The rest are proposals and defaults the owner can change (section 15). The short form of the decision is in [ADR 24](../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md); the details are here.
 
-**Changed 2026-12-23.** From stage 2 the settings, locks and reviewers a team writes itself live in the settings store in the closed part's database, not in a settings repository ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Where this note speaks of a settings repository, read the store. The file on the main branch stays for stage 1.
+**Changed 2026-12-23, and the order on 2026-12-30.** Once the settings store is there, right after the review service ([FEAT-8](../features/FEAT-8-the-settings-store/intent.md)), the settings and locks live there, and from stage 2 the reviewers a team writes itself. They live in the settings store in the closed part's database, not in a settings repository ([ADR 30](../architecture/adrs/0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). Where this note speaks of a settings repository, read the store. The file on the main branch stays for stage 1.
 
 **Changed 2026-12-27.** The owner accepted the [plan for building the review](review-plan.md), and [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md) was rewritten for the basic review: `bugs` alone, on GitHub. Section 7 is rewritten to match. In the other sections, read it this way:
 - `bugs` is a light agent, our own loop with read-only tools. `tool: claude-code`, its flags and its license matter only if `bugs` fails the replay and moves to a machine.
@@ -13,7 +13,7 @@ Date: 2026-12-22. This is a proposal; the owner decides. What the owner has alre
 **In short:**
 - Review is no longer one check but several reviewers. Each has its own task text and its own model.
 - vizzori ships 2 reviewers. `bugs` looks for defects, on Opus 5.5 by default. `naming` checks new names in the code against the team's glossary, on Haiku 5.5 by default (section 15).
-- A team changes them in one settings file. We read it from the main branch at stage 1 and from the settings store from stage 2, never from the PR.
+- A team changes them in one settings file. We read it from the main branch, and once the settings store is there from the store, never from the PR.
 - The review service has separate processes with different keys (section 7). A new reviewer does not change them.
 - A reviewer with no measurements of its own runs in shadow mode first. The owner turns it on once it has at least 20 marks and at least a third of its findings are worth fixing. `bugs` is on from the start: the trial measured it.
 - From stage 3 we describe our agents in the same shape. So agents differ from the start.
@@ -390,7 +390,7 @@ Since 2026-12-27 only the last two items hold up 1a. The Claude Code ones matter
 - ARCH-PIPELINE-ORDER: findings of different reviewers merge.
 - Shadow mode, and the scenario where a PR edits the glossary.
 
-**With the settings store (stage 2):**
+**With the settings store (right after the review service, since 2026-12-30):**
 - RULES-LAYERS and RULES-CITED come back: locks, the levels, and a finding that names the rule and the settings version behind it.
 - Q11 of the old FEAT-1: which kinds of finding nobody may switch off.
 

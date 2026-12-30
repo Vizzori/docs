@@ -49,7 +49,7 @@ commit), after the Collect job (below) checks by ancestry that the PR's base com
 the branch the PR goes to. A team with a settings repository keeps the file there, read at a
 recorded commit; if both exist, the settings repository wins. Each run is pinned to the settings
 commit it read. This is the rule of [0013](0013-read-from-base.md), which still describes plow,
-applied to stage-1 review. From stage 2 the settings live in the closed part's database instead
+applied to stage-1 review. Once the settings store is there, right after the review service, the settings live in the closed part's database instead
 ([0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)); a run records the versions it read. The file chooses but cannot widen reach. It may change a reviewer's
 model, tool, path scope (only narrower), finding cap, limits and mode, and add team notes from a
 small file read at the same commit. Only the definition sets the task text, inputs, kinds, evidence

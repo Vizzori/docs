@@ -40,7 +40,7 @@ see what happened:** when eight agents worked, they see eight, and why each was 
 - agents on machines, steps 9 and 10 of the plan. They get a feature of their own, together with the
   contract with shepherd. The proposal for that contract is section 5 of the plan;
 - what a reviewer is and how it answers. That is FEAT-1, and what follows it;
-- the settings store and the page. They use the same database, and their tables are described with them;
+- the settings store ([FEAT-8](../FEAT-8-the-settings-store/intent.md)) and the page ([FEAT-7](../FEAT-7-the-start-page/intent.md)). They use the same database, and their tables are described with them;
 - flows that people write or build on a page, triggers with a name, the pipeline of the team and a person's review of a pull request, which are steps 6a and 8a of the plan, and schedules. They are not in this feature yet. The rule that each trigger gets a task of its own is here already, because entries of the journal cannot be changed later;
 - asking and answering inside a pull request.
 

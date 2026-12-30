@@ -25,7 +25,7 @@ Requirement-ID: ARCH-COMPANY-SETTINGS
 - A new version SHALL hold from the next start of a task or a run. It SHALL need no restart of the service.
 - When the repositories, the allowed models or the limit for a month are missing, or the settings cannot be read, nothing new SHALL start. The service SHALL name each thing that is missing in its answer to whether it can work.
 - At its start and at every new version of the settings the service SHALL name, in the same answer, each agent that is on by default and whose model is not on the list. For a review these are its reviewers and its verifier.
-- What the installation set for a definition SHALL hold for every entry of a repository that uses it, whatever its name: off stays off, a limit is not raised, and a path that was left out stays out.
+- What the installation set for a definition SHALL hold for every entry of a repository that uses it, whatever its name: off stays off, a limit is not raised, and a path that was left out stays out. Once the settings store is there (FEAT-8), each of these values SHALL be a locked value of the company.
 - The file that is taken over SHALL be named by an absolute path and SHALL NOT lie in a repository on the list.
 - A setting of a repository SHALL NOT change a setting of the installation. No agent and no process that reads code under review SHALL be able to read or write them.
 
@@ -124,7 +124,7 @@ Requirement-ID: ARCH-COMPANY-WEAKER
 
 - A program SHALL compare the settings before and after, value by value, and SHALL say what became weaker. No agent SHALL be asked, and the person who makes the change SHALL NOT be the one who says it.
 - For every field of the settings the release SHALL say which direction is the weaker one, or that there is none. A check of the release SHALL fail when a field has no such line.
-- The comparison SHALL use the values in force after all levels were merged, so that a value that disappears counts, too.
+- The comparison SHALL use the values in force after all levels were merged, so that a value that disappears counts, too. A lock that is removed SHALL count also when no value in force changes.
 - The record of a weaker setting SHALL be stored before the setting takes effect. When it cannot be stored, the setting SHALL NOT take effect.
 - When Collect hands on settings from a new commit of the main branch, the Decider SHALL compare them with the ones it had before, also when several commits lie between them.
 

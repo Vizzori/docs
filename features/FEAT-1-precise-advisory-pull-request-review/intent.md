@@ -53,7 +53,8 @@ the [plan for building the review](../../research/review-plan.md), which the own
 - turning the review on for the teams of a company: which repositories, which models, who pays.
   That is [FEAT-9](../FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md), "A company
   turns the review on for its teams";
-- the settings store with its locks, a team's own reviewers, and learning from replies (stage 2);
+- the settings store with its locks, which is [FEAT-8](../FEAT-8-the-settings-store/intent.md), a team's
+  own reviewers, and learning from replies (stage 2);
 - audits of a whole project or an area, and choosing how deep to look;
 - a page to look at.
 
@@ -143,7 +144,8 @@ Whoever writes the feature that brings one back starts from that text.
 |---|---|
 | 1b, `naming` | RULES-CONVENTIONS |
 | 1d, the conversation | REVIEW-CONTEXT-TRUST, REVIEW-EXPECTATIONS, DIALOG-REVERIFY, REVIEW-FIX-CHECK |
-| Stage 2, the settings store and learning | RULES-LAYERS, RULES-CITED, LEARN-OUTCOMES, LEARN-REPLIES, LEARN-METRIC, LEARN-RULE-CANDIDATES, LEARN-RULE-VALIDATION, LEARN-RULE-LIFECYCLE, LEARN-RULE-EFFECTS, LEARN-GATE, LEARN-MISSED |
+| The settings store, [FEAT-8](../FEAT-8-the-settings-store/intent.md) | RULES-LAYERS, which is written there in new words |
+| Stage 2, learning | RULES-CITED, LEARN-OUTCOMES, LEARN-REPLIES, LEARN-METRIC, LEARN-RULE-CANDIDATES, LEARN-RULE-VALIDATION, LEARN-RULE-LIFECYCLE, LEARN-RULE-EFFECTS, LEARN-GATE, LEARN-MISSED |
 | Ideas, not planned yet | DEPTH-CONFIDENCE, DEPTH-BANDS, DEPTH-EXTENDED, AUDIT-REQUEST, AUDIT-ON-ESCALATION, LEARN-DEPTH-CALIBRATION |
 
 **Waiting with them, 6 architecture requirements:** ARCH-ASYNC-AUDIT, ARCH-OUTCOMES-FROM-FACTS,

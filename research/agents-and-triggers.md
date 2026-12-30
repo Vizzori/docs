@@ -189,7 +189,7 @@ per-day: 1
 
 ## 8. Questions
 
-The numbers go on from the other notes about the pages. Questions 24, 25, 30 and 31 are there, and 32 and 33 are here. **Open: 26, 27, 29 and 32.** What the others say is Decided on 2026-12-30. The wording is not accepted yet.
+The numbers go on from the other notes about the pages. Questions 24, 25, 30 and 31 are there, and 32 and 33 are here. **Open: 26, 27, 29 and 32.** The others were decided on 2026-12-30. The wording is not accepted yet.
 
 **26. Is an agent one for all harnesses, or does each harness have its own copy?** *Advice: one.* A better task or a cheaper model then works everywhere from the next run. Whoever needs it different makes a copy with a button. The price: a change for one harness is felt in the others, so the page lists them before saving.
 

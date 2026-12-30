@@ -236,7 +236,7 @@ Requirement-ID: COMPANY-WEAKER
 
 Whoever is judged by an agent can also want it to look away. That is allowed, and it is seen.
 
-- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer, a closed path is taken away.
+- These changes SHALL count as weaker: an agent that judges is turned off or put in shadow, a limit is raised, the paths that are looked at are narrowed, the list of repositories or the list of allowed models gets longer, a closed path is taken away, a lock is removed.
 - For each of them the record SHALL hold who made it, when, the value before and the value after.
 - Where the settings are a file of the repository, such a change SHALL count only once it is on the main branch. The pull request that brings it SHALL carry the mark "changed the check". The record SHALL name the account that merged it, as the code host gives it, or say that it is not known.
 - A weaker setting that reached the main branch without a pull request SHALL be recorded as such.

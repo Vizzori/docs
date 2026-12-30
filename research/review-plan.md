@@ -152,7 +152,7 @@ One at a time, each with a small plan of its own. The order is from the [Roadmap
 1. `naming` in shadow mode (1b).
 2. GitLab (1c).
 3. The conversation: read the description and the discussion, reply to an objection, ask one named person a question (1d).
-4. The settings store, locks, a team's own reviewers, learning from replies (stage 2).
+4. The settings store and locks, right after the review service since 2026-12-30 ([plan](admin-plan.md)). A team's own reviewers and learning from replies (stage 2).
 
 ## 6. How this departs from the other notes
 

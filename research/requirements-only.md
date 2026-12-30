@@ -23,7 +23,7 @@ A helper for teams that write code. It checks changes, calls the right person wh
 2. **[O]** Any code host: GitHub, GitLab, Bitbucket.
 3. **[O]** A team's requirements live anywhere: files, the task text, a tracker, any tool. There may be none.
 4. **[O]** Other teams will use it too. **[A]** Each has its own way of working.
-5. **[O]** People sign in with their company account: Keycloak, LDAP or FreeIPA.
+5. **[O]** People sign in with their company account (Keycloak, LDAP or FreeIPA), with an account of our own, or with several of these together. Own accounts and combining were added on 2026-12-30.
 6. **[O]** The pattern for the agent: Claude Code or Copilot in the cloud. The pattern for management: a web page, as in Rancher.
 
 **Status:** one person runs the project with the help of AI agents. The work computer runs Windows. A second person and the first outside team are not named yet. No deadline or budget is named.

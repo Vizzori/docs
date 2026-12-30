@@ -1,0 +1,118 @@
+// FEAT-5 — architecture delta: how people sign in.
+//
+// Everything tagged #FEAT-5 is exactly what `loam archive` folds into
+// architecture/landscape.likec4. Everything else here is context for the diagram.
+//
+// The shape: one part sees passwords, and it holds no right. The part that holds
+// the rights learns only who the person is, always the same way, whichever of
+// the three ways the person came by.
+
+specification {
+  // Declared so this file parses, and previews, alone. The styles copy the fleet
+  // map's; the archive copies elements and edges, never this block.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element softwareSystem
+  element container
+  element database {
+    style {
+      shape storage
+    }
+  }
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  relationship readsWrites {
+    color green
+    head normal
+    tail normal
+  }
+  tag FEAT-5
+  tag external
+}
+
+model {
+  member = person 'Person who signs in' {
+    #FEAT-5
+    description 'Anyone with an account in one of the ways the installation has turned on. Signing in gives them no right to change anything'
+  }
+
+  companyDirectory = softwareSystem 'Company directory' {
+    #FEAT-5 #external
+    description "Where a company keeps its people, their passwords and groups: FreeIPA, or another directory that speaks LDAP. vizzori only reads it. An installation may have none"
+  }
+
+  companyProvider = softwareSystem 'Company sign-in provider' {
+    #FEAT-5 #external
+    description 'A program that checks people for many others and speaks OpenID Connect, for example Keycloak. Asks for the password and the second factor in its own window. An installation may have none'
+  }
+
+  // Placed by FEAT-0 and FEAT-1 too, with this description word for word (FEAT-1's
+  // adrs/0001). Only the parts inside are new here.
+  svc_vizzori = softwareSystem 'vizzori' {
+    #FEAT-5
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
+    metadata { service 'vizzori' }
+
+    signin = container 'Sign-in window' {
+      #FEAT-5
+      description 'Keycloak, installed together with vizzori. Asks for a name and a password and checks them against own accounts and the company directory, or passes the person on to the company provider. The only part of vizzori that sees a password. Holds no right in vizzori'
+    }
+
+    closedPart = container 'Closed part' {
+      #FEAT-5
+      description 'Learns who a person is and which groups they are in, keeps their session, and decides what they may do. Never sees a password'
+    }
+
+    accounts = database 'Own accounts' {
+      #FEAT-5
+      description 'Accounts that an administrator created in vizzori, with hashes of their passwords'
+    }
+
+    sessions = database 'Sessions' {
+      #FEAT-5
+      description 'Who is signed in, by which way and until when, and the record of sign-ins and refusals. Tables in the one database of the closed part'
+    }
+  }
+
+  member -[calls]-> svc_vizzori.closedPart 'Opens vizzori, signs out' {
+    #FEAT-5
+  }
+  member -[calls]-> svc_vizzori.signin 'Enters a name and a password, or chooses the company provider' {
+    #FEAT-5
+  }
+  svc_vizzori.closedPart -[calls]-> svc_vizzori.signin 'Sends a person there, and asks who came back and with which groups. OpenID Connect' {
+    #FEAT-5
+  }
+  svc_vizzori.closedPart -[calls]-> companyProvider 'The same, when the company needs no way but its own provider. OpenID Connect' {
+    #FEAT-5
+  }
+  svc_vizzori.signin -[calls]-> companyProvider 'Passes a person on who chose the provider. OpenID Connect' {
+    #FEAT-5
+  }
+  svc_vizzori.signin -[calls]-> companyDirectory 'Checks a name and a password, reads groups. LDAP, encrypted, read-only' {
+    #FEAT-5
+  }
+  svc_vizzori.signin -[readsWrites]-> svc_vizzori.accounts 'Checks a password against its hash, stores a new hash' {
+    #FEAT-5
+  }
+  svc_vizzori.closedPart -[readsWrites]-> svc_vizzori.sessions 'Opens, checks and ends sessions' {
+    #FEAT-5
+  }
+}
+
+views {
+  view feat_5 {
+    title 'Architecture / Who takes part in signing in'
+    include *
+  }
+  view feat_5_vizzori of svc_vizzori {
+    title 'Architecture / The parts that sign a person in'
+    include *
+  }
+}

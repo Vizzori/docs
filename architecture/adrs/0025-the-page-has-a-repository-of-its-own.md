@@ -8,7 +8,8 @@ Date: 2026-12-22
 The page is the one place where people see and steer everything: what waits for them, each
 reviewer's line and cost, the review settings, and the agents' tasks with stop and resume
 ([services we need](../../research/services-we-need.md), section 4). It arrives at stage 4 together
-with the closed part. It holds no key: the closed part checks every decision made on it, and it
+with the closed part; since 2026-12-30 its first piece comes at stage 1
+([plan](../../research/admin-plan.md)). It holds no key: the closed part checks every decision made on it, and it
 shows the confirmation window for the sensitive ones (rule 9 there).
 
 [0023](0023-new-code-goes-into-vizzori.md) put the page in vizzori as a folder. It allows a
@@ -66,9 +67,9 @@ and pin the page's image next to the closed part's.
   dependency updates.
 - In this docs repository the page becomes a service of its own, because a repository's
   `loam.json` binds it to one boundary. The page's feature adds it to the map, with its edge to
-  vizzori's closed part, and may change this.
-- Whether the repository is public, like vizzori and sluice, is open. Until the owner says
-  otherwise, it is.
-- [0019](0019-the-console-holds-no-right.md) and
-  [0021](0021-people-sign-in-with-openid-connect-only.md) still describe plow's console. They are
-  rewritten with the page's feature; the rule that the page holds no right is kept above.
+  vizzori's closed part: [FEAT-7](../../features/FEAT-7-the-start-page/intent.md).
+- The repository is public, like vizzori and sluice, and is created when the page's code starts, with
+  sign-in and the start page. Both were decided on 2026-12-30.
+- That the page holds no right is decided in [0019](0019-the-console-holds-no-right.md), rewritten on
+  2026-12-30. Sign-in is decided in
+  [0021](0021-people-sign-in-with-openid-connect-only.md), rewritten on 2026-12-30.

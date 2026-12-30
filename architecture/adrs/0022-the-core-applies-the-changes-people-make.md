@@ -1,6 +1,6 @@
 # 22. People manage the platform in the console, and the core applies what they change
 
-Status: proposed
+Status: replaced on 2026-12-30. Changes go into the settings store and not into a config repository ([0030](0030-settings-agents-skills-and-flows-live-in-the-closed-parts-database.md)). That a change is in force at once, and that a weaker one needs a fresh sign-in and a second person, is in [0019](0019-the-console-holds-no-right.md) now. The text below describes the console of plow, which is not built
 Date: 2026-12-20
 
 ## Context

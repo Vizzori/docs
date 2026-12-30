@@ -414,7 +414,7 @@ The closed part has one Postgres database ([ADR 30](../architecture/adrs/0030-se
 - **Each part has its own tables and an account that writes only there.** The core cannot change a setting, and the page cannot write into the journal.
 - **Not in it:** keys of providers and of the code host, passes, images, code under review, and what an agent wrote. Records of runs stay files, and the journal says where they are.
 - **sluice keeps a database of its own,** because it is a product of its own.
-- The first change of the tables comes with step 2, together with the way later ones are made: numbered files, applied in order, each tried on a real Postgres. The page's plan uses the same way.
+- The first change of the tables comes with step 2, together with the way later ones are made: numbered files, applied in order, each tried on a real Postgres. The [plan of the page](admin-plan.md) uses the same way.
 - **How another part adds its tables:** a new file in `review/tables/` of the code, with the next number. One row of files serves all parts, so two branches that add one at the same time have to agree on the numbers. A file that was applied anywhere is never edited: the program refuses a database whose file is another one, and a database that is newer than itself.
 - **Accounts:** one owns the tables and applies the files. The core has `vizzori_core`, which can add to the tables of the journal and read them. Beside that it can only leave its sign of life, and keep the names of people in a table of their own, which can be emptied. Whoever installs vizzori makes the accounts, because a password cannot be in a file.
 - **One core leads at a time,** by the same connection that writes. When it loses the connection and another core led in between, it writes nothing any more and has to begin anew. It stops no run, because the runs belong to the newer core.
@@ -849,7 +849,7 @@ It starts when shepherd has passed gate 3a of [Running our own agents](own-agent
 
 **The page of a run.** It draws the graph from the call behind `vizzori task` (section 3.8), and takes what an agent did from the record of the run. If it needs a field that is not there, the journal gets it.
 
-**The page and the settings store.** Their plan is on a branch of its own and not merged yet.
+**The page and the settings store.** Their plan is [Plan for building the page](admin-plan.md), and the store is [FEAT-8](../features/FEAT-8-the-settings-store/intent.md).
 
 1. The set of reviewers, the levels, the locks and the form of a rule are in sections 3.4 and 3.5.
 2. A rule belongs to a step of the flow, so it is shown where the step is. While review is the only flow, the screen with the settings of the review is that place.
@@ -952,7 +952,7 @@ What is open is in section 12.6. The numbers in section 9 can be changed at any 
 - shepherd does not exist. Section 5 is our side of a contract that nobody else has read.
 - What a reviewer answers is a proposal of the reviewer's side, and only a part of it is written ([its note](reviewer-contract.md), section 8). We read it on 2026-12-30.
 - sluice cannot yet limit a pass to one model, and no request has gone through it to a real model.
-- How the page's plan stores and serves settings is a proposal as well, on a branch that is not merged. We read its draft of 2026-12-30.
+- How the page's plan stores and serves settings is described in [FEAT-8](../features/FEAT-8-the-settings-store/intent.md). No code of it is written.
 - That a cheap model with a strong one behind it is worth it is not measured. The planner's check sees a file that does not exist, and not a plan that is plainly bad. That is left to the person.
 - 30 seconds, 2, 10 and 15 minutes, "twice", "300 lines" and the sums of money in the examples are our numbers. There are no dates.
 
@@ -1030,7 +1030,7 @@ It also becomes a step that can be added to the flow `review`, beside the questi
 | Does the flow that comes with the release wait for the pipeline? | Not by itself. A team turns it on |
 | Does it ask a person to review? | Not by itself. A team turns it on. When the flow also waits for the pipeline, the person is asked only when it is green. After any other answer nobody is asked, and the graph says why. An author can take this condition away |
 | May an agent's code go out as a pull request when only the checks have judged it? | Yes. Its words may not |
-| How long | 30 minutes for a pipeline, a reminder to a person after a day. Both are numbers of the page's plan |
+| How long | 30 minutes for a pipeline, a reminder to a person after a day. Both are numbers of ours |
 
 **Rights at the code host.** Read in the documentation on 2026-12-30, and not tried:
 

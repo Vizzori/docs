@@ -46,8 +46,10 @@ will happen on the first day and what a month can cost at most.
 - what a reviewer and its tools do with a closed path, and the masking of keys. Both are in FEAT-1;
 - how good a reviewer has to be before a second team gets it. FEAT-1 measures
   it (R35). Here is only what an installation does with a release that has no such numbers;
-- the settings store with its levels and locks, sign-in, and teams on the page. Each is a feature of
-  its own. This feature says what has to hold once they are there;
+- the settings store with its levels and locks, which is [FEAT-8](../FEAT-8-the-settings-store/intent.md),
+  and sign-in, which is [FEAT-5](../FEAT-5-sign-in/intent.md). This feature says what has to hold once
+  they are there;
+- changing the settings of the installation on the page;
 - shares of machines for each team, which come with stage 5 of the roadmap;
 - bills, and prices that a team pays inside the company.
 
@@ -65,7 +67,8 @@ to the first task in it.
 
 Three words are used in one meaning only: [installation](glossary/installation.md),
 [team](glossary/team.md) and [weaker setting](glossary/weaker-setting.md). Task, run and flow mean
-what they mean in FEAT-6.
+what they mean in FEAT-6. [Level](../FEAT-8-the-settings-store/glossary/level.md) and
+[lock](../FEAT-8-the-settings-store/glossary/lock.md) mean what they mean in FEAT-8.
 
 **The numbers are provisional until the first measurement on a real model.**
 
@@ -80,7 +83,7 @@ The stages are those of the [roadmap](../../research/roadmap.md), the steps thos
 | 1a, step 4 of the core: many at once | COMPANY-AT-ONCE. COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED with "no team" and the one limit of the installation. COMPANY-WEAKER for files | ARCH-COMPANY-MONEY, ARCH-COMPANY-PAUSE, ARCH-COMPANY-WEAKER |
 | 1c, GitLab | The same, with groups of GitLab as patterns | |
 | Before the first company | | ARCH-COMPANY-LOAD |
-| 2, the settings store and another team | COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED for each team. COMPANY-SECOND-PERSON | ARCH-COMPANY-WEAKER for the database |
+| The [settings store](../../research/admin-plan.md), right after the review service | COMPANY-TEAM, COMPANY-MONTH and COMPANY-WARNED for each team. COMPANY-SECOND-PERSON | ARCH-COMPANY-WEAKER for the database |
 
 ## Business requirements and what keeps them
 
@@ -108,7 +111,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO4 | Whoever runs the service names the allowed models. A repository chooses among them, and another one is refused with the line that is wrong | COMPANY-MODELS |
 | CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
 | CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
-| CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from stage 2 | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
+| CO7 | A change that makes a review weaker is recorded with the person. In a file of the repository it is a pull request with the mark "changed the check". In the database it needs a second person, from the day the settings store is there | COMPANY-WEAKER, COMPANY-SECOND-PERSON |
 | CO8 | At most 60 runs at once in the installation, 12 in a repository and 4 for one piece of work, which for a review is one pull request. The parts of a split change count among those 4, so it goes four parts at a time. A pause holds for the key that got it | COMPANY-AT-ONCE, ARCH-COMPANY-PAUSE |
 | CO9 | The service is built for 600 reviewed commits in a working day of eight hours, with 60 runs at once and 200 repositories. It passes a trial on the fake model before the first company, and the numbers of the trial are kept with the release. No commit waits longer than 30 minutes for its first run. Until then 60 is provisional: by a rough estimate a commit with two reviewers takes 25 minutes of runs, and one with a split change 60. With a quarter of split changes that is about 42 at once on average, and the rest is for the busy hours | ARCH-COMPANY-LOAD |
 | CO24 | Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and can take none away | COMPANY-CLOSED-PATHS |
@@ -119,6 +122,8 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO30 | An installation whose release is marked as one for the first team only takes at most 20 repositories | COMPANY-REPOSITORIES |
 | CO32 | The closed paths of the installation are added to those of the release. A pattern means what it means in `.gitignore`, and one that is not understood is refused | COMPANY-CLOSED-PATHS |
 | CO33 | What the installation set for a definition holds for every entry that uses it. The file with its settings lies outside every repository on the list | ARCH-COMPANY-SETTINGS |
+| CO34 | The settings of the installation are values of the company level of the settings store that no level below can set. What they fix for a definition is a lock of the company | ARCH-COMPANY-SETTINGS |
+| CO35 | Removing a lock is a weaker setting | COMPANY-WEAKER |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -152,10 +157,14 @@ they are, this feature is the newer one where they differ.
 | FEAT-6, CORE-STOP: a person can stop everything of one repository | Used when a repository leaves the list (COMPANY-REPOSITORIES) |
 | FEAT-6, ARCH-CORE-JOURNAL: the first entry of a task names the repository | It names the team, too. While teams do not exist the field is empty, and that is read as "no team" |
 | FEAT-6, ARCH-CORE-WATCHED: whether the service can work, and its numbers | The list, the models and the limit are among what can be missing. The money of a month is among the numbers |
-| ADR 29 and the roadmap: the share of a team in the money comes with stage 5 | A team has a limit for a month from stage 2 (COMPANY-MONTH). The share of machines stays at stage 5 |
-| ADR 30: the company level of the settings store comes with stage 2 | Its values for repositories, models, closed paths, money and runs at once are built at stage 1a as the settings of the installation, in the tables the store takes over |
+| ADR 29 and the roadmap: the share of a team in the money comes with stage 5 | A team has a limit for a month once the settings store is there (COMPANY-MONTH). The share of machines stays at stage 5 |
+| ADR 30: the company level comes with the settings store, right after the review service | Its values for repositories, models, closed paths, money and runs at once are built at stage 1a as the settings of the installation, in the tables the store takes over |
+| FEAT-8, SETTINGS-FRESH-SIGN-IN: a weaker setting needs a fresh sign-in | Both hold. The person who makes the change signs in afresh, and a second person confirms it (COMPANY-SECOND-PERSON) |
+| FEAT-8, SETTINGS-CONFIRM: how a second person confirms | Leaned on |
 
-FEAT-1 is archived first, then FEAT-6, then this feature.
+FEAT-1 is archived first, then FEAT-6, then FEAT-5, FEAT-7 and FEAT-8, then this feature: its second
+person and its limits for each team need the settings store. The parts for stage 1a are built before
+that.
 
 ## Open questions
 
@@ -164,7 +173,7 @@ Work can begin without the answers. The last column is what is built until someb
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
 | CO17 | In which way are people told that money runs low? vizzori sends no mail and no chat message | COMPANY-WARNED | vizzori owner | A line of a fixed form and a number that the company's own monitoring reads. The warning also stands in `vizzori spend` and in the answer to whether the service can work. Messages to people come with the reminders of stage 2 |
-| CO18 | How does a second person prove who they are before people can sign in? The database of settings comes with stage 2, and signing in with stage 4 | COMPANY-SECOND-PERSON | vizzori owner | By their own account of the server. Two people who share one account count as one |
+| CO18 | How does a second person prove who they are when they use a command and not the page? | COMPANY-SECOND-PERSON | vizzori owner | On the page by signing in (FEAT-5). With a command by their own account of the server. Two people who share one account count as one |
 | CO19 | What happens in a team where only one person may administer? | COMPANY-SECOND-PERSON | vizzori owner | A weaker setting waits until a second person is named. Whoever runs the service may be the second one. Stopping work needs nobody |
 | CO20 | Which other changes are weaker: another model, `start` by hand only, a rule that lets doubtful findings go? | COMPANY-WEAKER, ARCH-COMPANY-WEAKER | vizzori owner | None of these. The store keeps them as versions like every change, and they need no second person |
 | CO21 | Does the command on a laptop obey the list of repositories, the models, the month and the closed paths of the installation? It needs no server, so it cannot ask | COMPANY-REPOSITORIES, COMPANY-MODELS, COMPANY-CLOSED-PATHS | vizzori owner, with whoever builds sluice | No. It obeys the closed paths in the file of the repository, and prints that the list of the installation was not applied. It reaches a model only through sluice, and what sluice allows for the person is what holds there |

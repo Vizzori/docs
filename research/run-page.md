@@ -117,7 +117,7 @@ The page holds names of files, pieces of code and the words of agents about it. 
 - Findings about security that nobody confirmed are on this page with their text. The message in the pull request still has only one line about them.
 - The page sorts nobody by spending ([ADR 18](../architecture/adrs/0018-spend-shown-by-outcome.md)).
 
-**How vizzori tells who may see it.** It has to know the person's login at the code host. With the login and the token that the administrator gave, it asks the host whether this login may read the repository. How a person is tied to a login is not decided; one way is that the person connects their account once, after signing in. It is question 12 of the page's plan and is settled together with the roles. The page of a run cannot be built before that.
+**How vizzori tells who may see it.** It has to know the person's login at the code host. With the login and the token that the administrator gave, it asks the host whether this login may read the repository. How a person is tied to a login is not decided; one way is that the person connects their account once, after signing in. It is question 12 of the [page's plan](admin-plan.md) and is settled together with the roles. The page of a run cannot be built before that.
 
 ## 6. What the owner decides
 

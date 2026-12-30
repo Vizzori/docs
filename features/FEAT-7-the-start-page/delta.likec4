@@ -1,0 +1,89 @@
+// FEAT-7: architecture delta: the page, and the first calls it makes.
+//
+// Everything tagged #FEAT-7 is exactly what `loam archive` folds into
+// architecture/landscape.likec4. Everything else here is context for the diagram.
+//
+// The shape: the page is a set of files that a browser loads from one image. It
+// talks to the closed part and to nobody else, with the session of the person who
+// is looking.
+
+specification {
+  // Declared so this file parses, and previews, alone. The styles copy the fleet
+  // map's; the archive copies elements and edges, never this block.
+  element person {
+    style {
+      shape person
+    }
+  }
+  element softwareSystem
+  element container
+  relationship calls {
+    color secondary
+    line solid
+    head normal
+  }
+  tag FEAT-7
+}
+
+model {
+  // Placed by FEAT-5 too, with this description word for word.
+  member = person 'Person who signs in' {
+    #FEAT-7
+    description 'Anyone with an account in one of the ways the installation has turned on. Signing in gives them no right to change anything'
+  }
+
+  svc_page = softwareSystem 'vizzori-page' {
+    #FEAT-7
+    description 'What people see of vizzori in a browser: their own start page, and later the settings and the work of the agents. Has a repository of its own. Holds no key and decides nothing'
+    metadata { service 'vizzori-page' }
+
+    app = container 'Page in the browser' {
+      #FEAT-7
+      description "Shows what the closed part tells it and passes on what a person decides. Knows one address, the closed part's. Shows words of agents as plain text"
+    }
+    files = container 'Files of the page' {
+      #FEAT-7
+      description 'An image that hands out the files of the page, with a policy that forbids the browser any other source. Runs no code of the page and reaches no other part'
+    }
+  }
+
+  // Placed by FEAT-0, FEAT-1, FEAT-5 and FEAT-6 too, with this description word for
+  // word (FEAT-1's adrs/0001).
+  svc_vizzori = softwareSystem 'vizzori' {
+    #FEAT-7
+    description "Judges one change, from a person or an agent, against what was asked and the team's rules, and works without plow. Ships a review service with an application programming interface (API), and a library and command-line tool (CLI) with the model-free checks and the spec-source adapters"
+    metadata { service 'vizzori' }
+
+    // Placed by FEAT-5 too, with this description word for word.
+    closedPart = container 'Closed part' {
+      #FEAT-7
+      description 'Learns who a person is and which groups they are in, keeps their session, and decides what they may do. Never sees a password'
+    }
+  }
+
+  member -[calls]-> svc_page.app 'Looks, chooses, signs out' {
+    #FEAT-7
+  }
+  svc_page.app -[calls]-> svc_page.files 'Is loaded from there' {
+    #FEAT-7
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Sends the person to sign in' {
+    #FEAT-7
+    metadata { op 'startSignIn' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Asks who is looking and what they may do' {
+    #FEAT-7
+    metadata { op 'getMe' }
+  }
+  svc_page.app -[calls]-> svc_vizzori.closedPart 'Ends the session' {
+    #FEAT-7
+    metadata { op 'signOut' }
+  }
+}
+
+views {
+  view feat_7 {
+    title 'Architecture / The page and the closed part'
+    include *, svc_page.*, svc_vizzori.*
+  }
+}

@@ -1,6 +1,6 @@
 # 30. Settings, agents, skills and flows live in the closed part's database
 
-Status: accepted on 2026-12-23 for the requirement (agents, skills and flows are built all the time, and anyone may make their own; they are not necessarily shared; everything lives in the database). Amends [0023](0023-new-code-goes-into-vizzori.md) (a team's settings repository made from a template), [0024](0024-review-is-a-set-of-configurable-reviewers.md) (the settings file and the settings repository), [0027](0027-heavy-agents-plug-in.md) (rules for images, machines and networks in the settings repository) and [0028](0028-work-is-a-flow-the-decider-runs.md) (flow files changed through a pull request, the builder opening one). The levels, who approves what, who sees what, export and the stage order are proposals the owner can change
+Status: accepted on 2026-12-23 for the requirement (agents, skills and flows are built all the time, and anyone may make their own; they are not necessarily shared; everything lives in the database). Amends [0023](0023-new-code-goes-into-vizzori.md) (a team's settings repository made from a template), [0024](0024-review-is-a-set-of-configurable-reviewers.md) (the settings file and the settings repository), [0027](0027-heavy-agents-plug-in.md) (rules for images, machines and networks in the settings repository) and [0028](0028-work-is-a-flow-the-decider-runs.md) (flow files changed through a pull request, the builder opening one). The stage order was changed on 2026-12-30: the store of the review settings and the page for them come at stage 1 ([plan](../../research/admin-plan.md)). The levels, who approves what, who sees what, export and the stage order are proposals the owner can change
 Date: 2026-12-23
 
 ## Context
@@ -76,30 +76,39 @@ records the commit it read.
 
 **By stage.**
 
-- Stage 1: as in [0024](0024-review-is-a-set-of-configurable-reviewers.md), the file on the
-  protected default branch. One team, no store yet.
-- Stage 2: the store comes with the agent that learns. Company, team and repository levels. The
-  owner or an administrator changes them by a command on the server. A team's file from stage 1 is
-  imported once.
+- Stage 1, first: as in [0024](0024-review-is-a-set-of-configurable-reviewers.md), the file on the
+  protected default branch. A command without a server keeps working by it. What holds for the whole
+  installation (repositories, teams, allowed models, closed paths, limits for a month, runs at once) is
+  taken over from a file on the server
+  ([FEAT-9](../../features/FEAT-9-a-company-turns-the-review-on-for-its-teams/intent.md)). These are
+  values of the company level, and only whoever runs the service changes them.
+- Stage 1, right after the review service: the store, for the settings of a review only. Company,
+  team and repository levels, locks and versions. An administrator changes all three by a command on
+  the server or on the page; everyone else looks. A setting that makes a review weaker waits for a
+  second person at every level. A team's file is imported once
+  ([FEAT-8](../../features/FEAT-8-the-settings-store/intent.md)).
+- Then flows that people draw from light agents, and the triggers that start them, as soon as the
+  core can lead them.
+- Stage 2: learned rules, with the agent that learns.
 - Stage 3: heavy agents' profiles, flows and the rules for images, machines and networks live in
   the store.
-- Stage 4: the page edits the store through the closed part. With sign-in through Keycloak the
-  personal level opens, and anyone makes their own agents, skills and flows. The flow builder saves
-  a new version instead of opening a pull request.
+- Stage 4: the personal level opens, and anyone makes their own agents, skills and flows. Everything
+  in the store can be changed on the page.
 
 ## Consequences
 
 - A team's settings repository and its template are no longer needed, on GitLab as well: since
   [0026](0026-triggers-wake-one-trusted-service.md) the CI file only wakes the service.
-- A piece of the closed part moves to stage 2: the store and its commands. At stage 2 the service
+- A piece of the closed part moves to stage 2, and since 2026-12-30 to stage 1: the store, its
+  commands, sign-in and the calls of the page. At stage 2 the service
   owns a database for the first time. At stage 1 it still has none. Replaced by
   [0032](0032-the-core-reacts-by-rules-and-keeps-a-journal.md): the database comes at stage 1.
 - We write ourselves what git gave for free: versions, comparison, restore, who changed what, and
   approval. Losing the database loses the settings, so it is backed up together with sluice's, and
   export to files is a second copy.
 - Approving a change to shared settings moves from a pull request on the host to vizzori. Until the
-  page exists there is no screen for it: a command and replies on the host stand in.
-- After stage 2 a pull request's `.vizzori/` folder is data only and is no longer read. The
+  page can do it there is no screen for it: a command and replies on the host stand in.
+- Once an installation has the store, a pull request's `.vizzori/` folder is data only and is no longer read. The
   "changed the check" mark still applies to tests, CI and the glossary file the store names.
 - The README, [0023](0023-new-code-goes-into-vizzori.md), [0024](0024-review-is-a-set-of-configurable-reviewers.md),
   [0027](0027-heavy-agents-plug-in.md) and [0028](0028-work-is-a-flow-the-decider-runs.md) are
