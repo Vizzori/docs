@@ -49,7 +49,7 @@ specification {
 model {
   operator = person 'Whoever runs the service' {
     #FEAT-9
-    description 'Decides for the whole installation: which repositories vizzori works for, which models are allowed, how much a month may cost and how many runs go on at once'
+    description 'Decides for the whole installation: which repositories vizzori works for, which models are allowed, which paths are never sent to a model, how much a month may cost and how many runs go on at once'
   }
 
   // Placed by FEAT-0, FEAT-1 and FEAT-6 too, with this description word for word
