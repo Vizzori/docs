@@ -44,7 +44,8 @@ will happen on the first day and what a month can cost at most.
 **Not in this feature:**
 
 - what a reviewer and its tools do with a closed path, and the masking of keys. Both are in FEAT-1;
-- how good a reviewer has to be before a second team gets it. That is measured on the reviewer's side;
+- how good a reviewer has to be before a second team gets it. FEAT-1 measures
+  it (R35). Here is only what an installation does with a release that has no such numbers;
 - the settings store with its levels and locks, sign-in, and teams on the page. Each is a feature of
   its own. This feature says what has to hold once they are there;
 - shares of machines for each team, which come with stage 5 of the roadmap;
@@ -103,7 +104,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 |---|---|---|
 | CO1 | Nothing is reviewed until its repository is on a list. The list is a setting of whoever runs the service, and a pattern for a group is allowed | COMPANY-REPOSITORIES |
 | CO2 | After a repository is added, only a pull request that is opened later or gets a new push is reviewed. What is open already is reviewed when a person asks | COMPANY-FROM-NOW-ON, ARCH-COMPANY-SEEN |
-| CO3 | Drafts and pull requests of bots are off by default, each with a setting | COMPANY-NOT-BY-ITSELF |
+| CO3 | Drafts and pull requests of bots are off by default, each with a setting. The mark "changed the check" is written all the same | COMPANY-NOT-BY-ITSELF |
 | CO4 | Whoever runs the service names the allowed models. A repository chooses among them, and another one is refused with the line that is wrong | COMPANY-MODELS |
 | CO5 | A repository belongs to one team from stage 1, and "no team" is a team. Until the settings hold teams, one limit for the whole installation does the work | COMPANY-TEAM, COMPANY-MONTH |
 | CO6 | A team has a limit for a month, and the company has one, too. People are told at 80 percent. When a limit is used up, new tasks do not start, and each pull request says why | COMPANY-MONTH, COMPANY-WARNED |
@@ -115,6 +116,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO26 | The limit of the installation for a month is not higher than the one sluice holds for the provider key | COMPANY-MONTH |
 | CO27 | Taking a closed path away is a weaker setting | COMPANY-WEAKER |
 | CO28 | Looking for work takes fewer than half of the requests a code host allows | ARCH-COMPANY-ROUND |
+| CO30 | An installation whose release is marked as one for the first team only takes at most 20 repositories | COMPANY-REPOSITORIES |
 
 **What was filled in while writing.** These follow from the decisions, and a person can change them:
 
@@ -123,7 +125,7 @@ Decided on 2026-12-30. The wording is not accepted yet. Every number is a defaul
 | CO10 | A limit is used up when the money of one more task does not fit any more, and not only at the last cent | So a month never costs more than its limit |
 | CO11 | Without a list of repositories, a list of models or a limit for a month, nothing starts, and the service names what is missing | [Decision 0011](../../architecture/adrs/0011-fail-closed.md): what cannot be checked does not go on |
 | CO12 | At stage 1 the settings of the installation are a file on the server, which a command takes over as a version | So there is a record of who changed what before the settings store exists |
-| CO13 | A pull request that is left out as old, as a draft or as one of a bot gets no message. A command says why | A message in each of them would be the noise this avoids |
+| CO13 | A pull request that is left out as old, as a draft or as one of a bot gets no message, except for the mark "changed the check" on a draft or on one of a bot. A command says why | A message in each of them would be the noise this avoids |
 | CO14 | Putting an agent that judges in shadow counts as weaker, like turning it off | Its findings are not in the message any more |
 
 ## What this leans on and changes elsewhere
@@ -133,13 +135,16 @@ they are, this feature is the newer one where they differ.
 
 | There | Here |
 |---|---|
-| FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. The numbers for runs at once take the place of the limit for an hour (COMPANY-AT-ONCE) |
+| FEAT-1, REVIEW-ROUND: the service reviews every open pull request that has no result for its last commit | Only in a repository on the list, not when it was open before the repository was added, and by default not a draft or one of a bot. How many go on at once, and how many in one repository, is here (COMPANY-AT-ONCE) |
 | FEAT-1, MODEL-CHOICE: a repository can change the model of a reviewer | Only to an allowed one (COMPANY-MODELS) |
 | FEAT-1: what a reviewer and its tools do with a closed path | Leaned on. Here is who sets the list (COMPANY-CLOSED-PATHS) |
 | FEAT-1, ARCH-PAUSE-PASSED-ON: until a pause of the gateway is over, no run starts for any pull request | Only runs on the same key wait (ARCH-COMPANY-PAUSE). While the review has one key, that is still every review. A pause of a code host stays as it is there |
-| FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is. The record of who merged it is new (COMPANY-WEAKER) |
+| FEAT-1, REVIEW-CHECK-CHANGED: a pull request that changes the settings gets the mark "changed the check" | Leaned on as it is, also for a draft and for a pull request of a bot, which get no review (COMPANY-NOT-BY-ITSELF). The record of who merged it is new (COMPANY-WEAKER) |
+| FEAT-1, REVIEW-REPLAY: an installation with a release for the first team only refuses more than 20 repositories | The same, and what happens when a pattern grows (COMPANY-REPOSITORIES) |
+| FEAT-1, RULES-REVIEWERS: a refused settings file gives way to the last one that could be read, and makes no list of closed paths shorter | Leaned on, also for a model that is not allowed (COMPANY-MODELS, COMPANY-CLOSED-PATHS) |
 | FEAT-1, REVIEW-MESSAGE: one message in a pull request | Leaned on. The line about a limit that is used up stands in it (COMPANY-MONTH) |
-| FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: money is set aside for a run, within the money of the task | The same, and before it the money of the task within the month (ARCH-COMPANY-MONEY) |
+| FEAT-6, CORE-BUDGET, ARCH-CORE-MONEY: money is set aside for a run, within the money of the task and the limit of a pull request for a day | The same, and before it the money of the task within the month. The more expensive run, which the task does not pay, is set aside from the month by itself (ARCH-COMPANY-MONEY) |
+| FEAT-6, CORE-TASK: a second task for a commit only when a person asks or a release ended the first | The same. What did not start for lack of money has not ended either, so its start after a raise is no second task (COMPANY-MONTH) |
 | FEAT-6, CORE-TASK: equal parts of a step start at the same time, up to the configured number | The numbers are named (COMPANY-AT-ONCE). A split change goes four parts at a time, as the flow in FEAT-6 shows |
 | FEAT-6, CORE-GRAPH: `vizzori tasks` lists the tasks of a pull request | It also says why a pull request has none, and what a run waits for |
 | FEAT-6, CORE-STOP: a person can stop everything of one repository | Used when a repository leaves the list (COMPANY-REPOSITORIES) |

@@ -29,6 +29,7 @@ A key that can read a repository is no decision to work for it.
 - An entry for one repository SHALL count before a pattern, and SHALL be able to turn that repository off. It SHALL hold the repository by the identifier the code host gives it, so that a new name changes nothing.
 - `vizzori repositories` SHALL list every repository that is on, since when, and by which entry. It SHALL also name those that the key of the service can read and that are not on. For each repository that is on it SHALL say whether what was open there is noted, and since when it could not be.
 - When a repository leaves the list, vizzori SHALL start nothing new for it and SHALL stop its tasks under way.
+- An installation whose release is marked as one for the first team only (REVIEW-REPLAY of FEAT-1) SHALL refuse a list that covers more than 20 repositories, and SHALL name the reason. When a pattern comes to cover one more later, that one SHALL get no work, and `vizzori repositories` SHALL say why.
 - The service SHALL write nothing into a repository that is not on the list. Only the message of a task that was stopped because its repository left the list SHALL still say so.
 
 #### Scenario: A repository nobody named
@@ -46,6 +47,12 @@ A key that can read a repository is no decision to work for it.
 - **Given** a list with the pattern `payments/*`, and an entry that turns `payments/archive` off
 - **When** `payments/archive` is renamed to `payments/old`, and a pull request is opened there
 - **Then** no task starts
+
+#### Scenario: A release for the first team only
+- **Given** an installation with a release that is marked as one for the first team only, and a list of 20 repositories
+- **When** a person takes over settings with a twenty-first
+- **Then** they are refused, and the reason names the mark of the release
+- **And** the 20 go on getting work
 
 #### Scenario: A repository leaves the list
 - **Given** a repository on the list with one task under way
@@ -81,7 +88,7 @@ Requirement-ID: COMPANY-NOT-BY-ITSELF
 - An author SHALL count as a bot when the code host says so, or when the settings name the account.
 - A draft that is marked as ready SHALL be treated like a pull request that is opened at that moment.
 - When a person asks for the work, it SHALL start for these pull requests, too.
-- A pull request that is left out for this reason SHALL get no message. `vizzori tasks` SHALL say why it has no task.
+- A pull request that is left out for this reason SHALL get no review and no findings. When it changes the check itself, it SHALL get a message with the mark "changed the check" all the same (REVIEW-CHECK-CHANGED of FEAT-1). Otherwise it SHALL get no message. `vizzori tasks` SHALL say why it has no task.
 
 #### Scenario: A draft becomes ready
 - **Given** a repository on the list, and a draft with three pushes and no task
@@ -93,6 +100,12 @@ Requirement-ID: COMPANY-NOT-BY-ITSELF
 - **When** vizzori looks for work
 - **Then** none of the fifty gets a task
 
+#### Scenario: A bot that changes the check
+- **Given** default settings, and a bot that opens a pull request which changes the definition of continuous integration (CI)
+- **When** vizzori looks for work
+- **Then** no agent runs for it
+- **And** its message carries the mark "changed the check" and names the file, and holds no findings
+
 ### Requirement: Only allowed models read the code
 Requirement-ID: COMPANY-MODELS
 
@@ -100,7 +113,7 @@ Models differ in how long their provider keeps what it was sent. So the choice i
 
 - The settings of the installation SHALL name every model that is allowed, by its provider and its exact name. The list SHALL be empty until a person fills it.
 - A repository SHALL be able to choose any of them for its agents, and no other.
-- Settings that name another model, directly or through an alias, SHALL be refused, with the line that is wrong and the models that are allowed.
+- Settings that name another model, directly or through an alias, SHALL be refused, with the line that is wrong and the models that are allowed. Work SHALL then go on with the last settings that could be read (RULES-REVIEWERS of FEAT-1).
 - No run SHALL start on a model that is not on the list, also when the settings of the repository were accepted before the list was changed.
 - An allowed model SHALL get no more than any other. A closed path stays closed for it, and a key stays masked.
 
@@ -124,7 +137,7 @@ Some files never go to a model. Which ones is decided once for all, and a team c
 - The settings of the installation SHALL hold the list of closed paths, which are never sent to a model. Only whoever runs the service SHALL be able to change it, and it SHALL hold for every repository.
 - A repository SHALL be able to add closed paths in its own settings. They SHALL hold for this repository only.
 - A repository SHALL NOT be able to take away a path that the installation closed. Settings with an entry that opens such a path SHALL be refused, with the line that is wrong.
-- Settings that are refused or cannot be read SHALL NOT make the list of closed paths shorter (RULES-REVIEWERS).
+- Settings that are refused or cannot be read SHALL NOT make the list of closed paths shorter. When nobody can read which paths they close, no work SHALL start in this repository (RULES-REVIEWERS of FEAT-1).
 - Every run SHALL get both lists as one. A path that is on either of them is closed.
 
 #### Scenario: A repository tries to open a closed path
