@@ -87,7 +87,7 @@ How many reviewers work is the number of those that are on.
 - The settings SHALL say whether every new commit is reviewed by itself, which is the default, or only when a person asks.
 - A reviewer SHALL be on, off, or in shadow. The findings of one in shadow SHALL stay in the record and SHALL NOT be in the message. By default they SHALL be verified like all others. A setting SHALL turn this off, and then they SHALL be recorded as not verified. Such a reviewer SHALL be paid only from what the reviewers that are on have left, their verifying included.
 - When the money is not enough for all, reviewers SHALL be paid in the order of the settings.
-- Settings that use an unknown definition, give two reviewers the same name, or name more than eight SHALL be refused, with the line that is wrong. The review SHALL then use the last settings that could be read, as REVIEW-FAIL-LOUD of FEAT-1 says.
+- Settings that use an unknown definition, give two reviewers the same name, or name more than eight SHALL be refused, with the line that is wrong. The review SHALL then use the last settings that could be read, as RULES-REVIEWERS of FEAT-1 says.
 - Findings of several reviewers about the same lines and of the same kind SHALL be shown once.
 
 #### Scenario: From two reviewers to three

@@ -51,6 +51,7 @@ Running a repository's own tools is how hosted reviewers have been taken over; v
 - vizzori SHALL NOT run code, build scripts, tests, linters or tool configuration of a repository under review.
 - Collect SHALL store commits in a bare git repository. The tools SHALL read files from it at the exact commit under review, never from a working copy.
 - The reviewer and the verifier SHALL have three tools: read a file, search, and list files. Each SHALL be bound to one repository and one commit before the model sees it.
+- One list of paths that are never sent SHALL hold for the diff and for all three tools. A tool that is asked for such a path SHALL answer that the path is closed, and a search SHALL return nothing from it. The run record SHALL count the files that were closed. Who sets the list is decided in FEAT-9.
 - A symbolic link in the repository SHALL be shown as the text of its target, and SHALL NOT be followed.
 - Fetching SHALL run no hook, filter or submodule of the repository.
 
@@ -66,6 +67,12 @@ Covers: svc_vizzori.code, svc_vizzori.think.tools, svc_vizzori.collect -> svc_vi
 - **When** the pull request is collected and reviewed
 - **Then** no process runs that script
 
+#### Scenario: The reviewer asks for a closed file
+- **Given** a list of paths that are never sent, with `secrets/**` on it
+- **When** the reviewer reads `secrets/prod.env`, and then searches for a word that is only in this file
+- **Then** the first answer says that the path is closed, and the search finds nothing
+- **And** no model request holds text of this file
+
 ### Requirement: One way to a model, and it leads to sluice
 Requirement-ID: ARCH-SINGLE-EGRESS
 
@@ -75,6 +82,7 @@ There is one place to look when somebody asks where the code under review was se
 - The model client SHALL take the address and the token from its environment, so the same code talks to a fake model in a test and to sluice in the service.
 - The service SHALL start only with the address of sluice, and SHALL refuse to start with a provider key in its environment.
 - A request SHALL carry only these fields: `model`, `max_tokens`, `system`, `messages`, `tools`, `thinking`, `output_config`, `stream` and the marks for the prompt cache. It SHALL name no server-side tool and no address for the provider to fetch.
+- Keys and tokens that a program can recognise SHALL be masked before a request leaves, in the diff and in what a tool returns. The run record SHALL hold how many were masked, and not their text.
 - The model client SHALL NOT switch to another model or another address.
 
 Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_sluice, svc_vizzori.think.finder -> svc_vizzori.think.modelClient, svc_vizzori.think.verifier -> svc_vizzori.think.modelClient
@@ -89,6 +97,12 @@ Covers: svc_vizzori.think.modelClient, svc_vizzori.think.modelClient -> svc_slui
 - **When** one pull request is reviewed and its findings are verified
 - **Then** the fake gateway holds every model request of the run, each with the pass of that run
 - **And** no other address was contacted by Think
+
+#### Scenario: A key in a file the reviewer reads
+- **Given** a repository with an access token of a code host in a file the change does not touch
+- **When** the reviewer reads this file
+- **Then** the fake gateway receives the file with a mark in place of the token
+- **And** the run record counts one masked key
 
 ### Requirement: Only what can pass is tried again
 Requirement-ID: ARCH-GATEWAY-RETRIES
@@ -201,17 +215,25 @@ Requirement-ID: ARCH-SETTINGS-AT-BASE
 
 Collect answers for where every setting came from.
 
-- Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry, never by the name of a branch, that the base commit of the pull request is on the default branch.
+- Collect SHALL read the settings file at the newest commit of the default branch, and SHALL record that commit. It SHALL first check by git ancestry that the base commit of the pull request is in the history of the branch the pull request goes to, as the code host names it. A name alone SHALL NOT be enough.
+- When the file at that commit cannot be read, Collect SHALL hand on the last settings of the default branch that could be read, with their commit and the line that is wrong. When there are none, it SHALL hand on the defaults.
+- When a pull request goes to a branch other than the default one, its settings SHALL still come from the default branch.
 - Collect SHALL merge the settings in one order: the definition of the release, the settings file, the ceilings of the release.
 - The settings handed to Think SHALL carry the source and the commit of each value. Think and Publish SHALL NOT read a settings file themselves.
 
 Covers: svc_vizzori.collect, svc_vizzori.collect -> codeHost
 
-#### Scenario: A base that is not on the default branch
-- **Given** a pull request whose base commit is not in the history of the default branch
+#### Scenario: A base that is not in the history of its branch
+- **Given** a pull request to the default branch whose base commit is not in the history of that branch
 - **When** Collect prepares it
 - **Then** no settings are read
 - **And** the message says that the review did not happen, and why
+
+#### Scenario: A mistake in the newest settings
+- **Given** a default branch whose newest commit broke the settings file
+- **When** Collect prepares a pull request
+- **Then** Think gets the settings of the last commit where the file could be read, with that commit as their source
+- **And** Publish gets the line that is wrong
 
 ### Requirement: Reviews never mix
 Requirement-ID: ARCH-PROJECT-ISOLATION

@@ -51,6 +51,8 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - The replay SHALL match findings to known bugs by place first and then by meaning, with a separate model request, and SHALL list the doubtful matches for a person instead of deciding them.
 - The replay SHALL report the known bugs found and missed, the share of findings marked worth fixing, the findings nobody has marked yet, and the price of a run.
 - A finding that repeats one a person already marked SHALL take that mark.
+- Before a reviewer is on for a second team, it SHALL be measured on at least 30 old changes with a known defect and on at least 30 without one. The first gives the share of changes where the defect was found, the second the share of findings that a person calls worth fixing. Both numbers SHALL be published with the release.
+- Finding 6 of 7 known bugs SHALL be enough for the first team only.
 - The set SHALL be read from a folder named when the replay starts. vizzori SHALL ship no part of a set that comes from private code.
 
 #### Scenario: A bug found once in three runs is not found
@@ -64,16 +66,23 @@ Nobody has to believe that the reviewer finds bugs; it is measured on bugs that 
 - **Then** the report lists the pair as doubtful
 - **And** the bug counts as neither found nor missed until a person answers
 
+#### Scenario: A second team
+- **Given** a reviewer that found 6 of 7 known bugs and was measured on nothing else
+- **When** the next release is to turn it on for a second team
+- **Then** it is not turned on, because both numbers are missing
+
 ### Requirement: Every open pull request is reviewed by itself
 Requirement-ID: REVIEW-ROUND
 
-Nobody has to ask for a review, and a restart loses none.
+Nobody has to ask for a review, and a restart loses none. Which repositories are looked at, and what becomes of drafts and of pull requests of bots, is decided in FEAT-9.
 
 - At the configured interval, a couple of minutes by default, the service SHALL look for open pull requests that have no result for their last commit, and SHALL start a review of each.
+- A pull request SHALL be reviewed when its base is the main branch or a branch that matches a list of patterns in the settings. The list is empty by default. A pull request to any other branch SHALL get no message at all.
+- A pull request with a certain label SHALL NOT be reviewed. The name of the label is a setting, `vizzori-skip` by default. The message SHALL say once that the review was skipped, and by which label.
 - A new push SHALL cancel the review of the commit before it.
 - Reviews SHALL run at the same time without waiting for each other, up to the configured number, and each repository SHALL have a limit on how many it gets in an hour.
 - A pull request from a fork SHALL NOT be reviewed by the service. Its message says so, and a maintainer can start its review by hand.
-- When a review did not happen for a reason that can pass, the service SHALL try again on a later round.
+- When a review did not happen for a reason that can pass, the service SHALL try again by itself, a limited number of times. The message SHALL say which try it was and when the next one comes. How often and how far apart is in CORE-TASK of FEAT-6.
 
 #### Scenario: A restart in the middle of work
 - **Given** two open pull requests, one under review and one waiting for its turn
@@ -87,18 +96,34 @@ Nobody has to ask for a review, and a restart loses none.
 - **And** the message shows the result for D
 
 #### Scenario: The gateway is off for a while
-- **Given** sluice does not answer
-- **When** a pull request is opened
-- **Then** its message says that the review has not happened yet
-- **And** the review happens after sluice answers again
+- **Given** sluice does not answer for five minutes
+- **When** a pull request is opened in that time
+- **Then** its message says that the review has not happened yet, and when the next try comes
+- **And** the review happens at that try
+
+#### Scenario: A pull request to a release branch
+- **Given** settings with the pattern `release/*`, and pull requests to `release/2` and to `experiment`
+- **When** a round finds both
+- **Then** the first one is reviewed with the settings of the main branch
+- **And** the second one is not reviewed and gets no message
+
+#### Scenario: A label skips the review
+- **Given** a pull request with the label `vizzori-skip`
+- **When** two commits are pushed to it
+- **Then** neither is reviewed
+- **And** the pull request holds one message, which says that this label skipped the review
 
 ### Requirement: One message in the pull request
 Requirement-ID: REVIEW-MESSAGE
 
 A pull request gets one place to look at, however many times it is pushed to.
 
-- vizzori SHALL write one message in a pull request and SHALL update that same message after every later push.
+- vizzori SHALL write one message in a pull request and SHALL update that same message after every later push. The first message SHALL be written also when nothing was found.
 - The message SHALL name the reviewer, the model, how many of the changed files were read, the price, the commit reviewed, and the commit the settings came from.
+- Its first line SHALL say that an AI wrote it, and that it is advice that blocks nothing. Its language SHALL be the one the settings name, English by default.
+- Findings SHALL be text with links to their lines, and not one block of code. The marks a program needs SHALL stand at the end of the message.
+- When a later review has nothing new, the message SHALL be changed in place, and nobody SHALL be told. When it has a new finding of one of the two highest severities, a new comment SHALL say so in one line and link to the message.
+- The message SHALL say how many files were closed to the reviewer and how many keys were masked, without the text of a key.
 - Each finding SHALL say what is wrong, how the code fails and what follows, with a link to its lines.
 - A link SHALL lead to the lines in the commit they were found in, and not to a branch. Removed lines are shown in the commit the branch began at. When the name of a file cannot stand in a link safely, or looks like a key, the message SHALL say that there is no link.
 - The labels and numbers of the message SHALL come from the record of the run, never from text a model wrote.
@@ -122,12 +147,34 @@ A pull request gets one place to look at, however many times it is pushed to.
 - **Then** vizzori does not take that commit for reviewed
 - **And** the pull request is reviewed again
 
+#### Scenario: The first lines of a message
+- **Given** a repository whose settings name no language
+- **When** the first review of a pull request finds nothing
+- **Then** the pull request holds a message in English
+- **And** its first line says that an AI wrote it and that it blocks nothing
+
+#### Scenario: A serious finding after a push
+- **Given** a pull request with a message about commit C
+- **When** the review of commit D has a new finding of the highest severity
+- **Then** the message is changed in place, and one new comment of one line links to it
+
+#### Scenario: Nothing new after a push
+- **Given** a pull request with a message about commit C
+- **When** the review of commit D has no new finding
+- **Then** the message is changed in place, and no comment is written
+
+#### Scenario: A closed file and a key
+- **Given** a change to four files, of which one is on the list of paths that are never sent and another one holds a token
+- **When** vizzori writes the message
+- **Then** it says that one file was closed and one key was masked
+- **And** it does not hold the token
+
 ### Requirement: A pull request that touches its own check is marked
 Requirement-ID: REVIEW-CHECK-CHANGED
 
 A person looks twice at a change to the things that would have caught a mistake.
 
-- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`. To change is also to delete or to move.
+- The message SHALL carry the mark "changed the check" when the pull request changes tests, the definition of continuous integration (CI), the review settings, files that say who must review, hooks, the settings of linters and scanners, or files that instruct an AI agent, such as `CLAUDE.md`, `AGENTS.md` or `.claude/`. To change is also to delete or to move.
 - A test that the pull request only adds SHALL NOT set the mark. A new file of any other sort SHALL.
 - vizzori SHALL know such a file by its path, and SHALL look at every file of the change, also at those the reviewer does not cover.
 - When vizzori cannot read which files changed, the message SHALL say that it is not known whether the check was changed.
@@ -140,6 +187,11 @@ A person looks twice at a change to the things that would have caught a mistake.
 - **Then** the review runs with the settings of the main branch
 - **And** the message is marked "changed the check" and names the settings file
 
+#### Scenario: A pull request that changes who must review
+- **Given** a pull request that takes a line out of `CODEOWNERS` and turns a rule of a linter off
+- **When** vizzori writes the message
+- **Then** it is marked "changed the check" and names both files
+
 ### Requirement: A repository configures its reviewer in one file
 Requirement-ID: RULES-REVIEWERS
 
@@ -148,7 +200,8 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - vizzori SHALL ship each reviewer as one definition: its task text, the kinds of finding it may report, its model, the paths it covers, its limits, and whether it is on.
 - A repository SHALL be able to change, in `.vizzori/review.yaml`, whether a reviewer is on, its model, its paths, its limits and how many findings it shows, each with a documented default. The task text and the kinds of finding SHALL come only from the definition.
 - Paths in the settings file SHALL only narrow what the definition covers. A limit above vizzori's ceiling SHALL count as the ceiling.
-- A settings file vizzori cannot read, or one with a field it does not know, SHALL stop the review, and the message SHALL name the line. vizzori SHALL NOT ignore a setting silently.
+- The settings file SHALL also hold the patterns of other base branches, the label that skips a review, and the language of the message.
+- A settings file vizzori cannot read, or one with a field or a value it does not accept, SHALL NOT stop the review. The last settings that could be read SHALL be used. When there never were any, the defaults SHALL be used. The message SHALL say which of the two happened, and SHALL name the line that is wrong. vizzori SHALL NOT ignore a setting silently.
 - A definition SHALL have a place for the skills of the reviewer (`skills`) and for the stronger agents it may hand work to (`ladder`). While neither works, a value in one of them SHALL be refused like an unknown field.
 - `vizzori review config --explain` SHALL print every effective value, where it came from, and at which commit.
 - When a reviewer is off, the message SHALL say so.
@@ -159,16 +212,24 @@ A team tunes the review without touching vizzori, and cannot tune it past a safe
 - **Then** it shows 10 dollars, and says that the ceiling replaced the value of the file
 
 #### Scenario: A mistyped setting is not ignored
-- **Given** a settings file on the main branch with the field `maxFinding` in place of `maxFindings`
+- **Given** a settings file on the main branch that sets `maxFindings` to 5, and a later commit that writes `maxFinding` in its place
 - **When** vizzori reviews a pull request
-- **Then** the message says that the review did not happen, and names that line of the settings file
+- **Then** the review runs with the settings from before that commit, and shows at most 5 findings
+- **And** the message says so, and names the line with `maxFinding`
+
+#### Scenario: Settings that never could be read
+- **Given** a repository whose first settings file has a mistake
+- **When** vizzori reviews a pull request
+- **Then** the review runs with the defaults
+- **And** the message says so, and names the line that is wrong
 
 ### Requirement: A change cannot rewrite the rules it is reviewed by
 Requirement-ID: RULES-REGISTERED-ONLY
 
 Whoever writes a pull request does not choose how strictly it is reviewed.
 
-- vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, after it has checked that the base commit of the pull request is in the history of that branch. It SHALL NOT read it from the commit the branch began at.
+- vizzori SHALL read the settings file from the newest commit of the main branch at the time of the review, also when the pull request goes to another branch. It SHALL NOT read it from the commit the branch began at. An earlier commit of the main branch SHALL count only when the file of the newest one cannot be read (RULES-REVIEWERS).
+- vizzori SHALL first check that the base commit of the pull request is in the history of the branch the pull request goes to.
 - vizzori SHALL take its reviewer definitions, its ceilings and its own code only from the installed release.
 - Any file of the pull request SHALL be data to review, whatever its name.
 
@@ -295,7 +356,10 @@ Nobody reads the same finding twice as if it were new.
 
 - vizzori SHALL NOT show as new a finding it already showed in the same pull request.
 - A finding shown for an earlier commit SHALL stay in the message once, apart from the new ones, with the commit it was first shown for. It SHALL NOT count towards the limit of new findings.
-- vizzori SHALL say whether the last review found it again. It SHALL NOT call an earlier finding fixed, because it did not check that.
+- vizzori SHALL say whether the last review found it again: "found again" or "not found again". It SHALL NOT call an earlier finding fixed, because it did not check that.
+- A developer SHALL be able to answer "not a defect" to a finding, with a reason. The message SHALL say how. The answer SHALL be recorded with the account that gave it.
+- A finding that was answered so SHALL NOT be shown again in that pull request. One about security or data loss SHALL leave a line that names its kind and the account.
+- A program SHALL read this answer, and no model SHALL get it or learn from it. The number of such answers SHALL be one of the numbers of the service.
 - vizzori SHALL NOT review again a commit that already has a result, unless a person asks for it by hand.
 
 #### Scenario: The defect is still there after a push
@@ -308,6 +372,18 @@ Nobody reads the same finding twice as if it were new.
 - **When** the review of commit D does not report it
 - **Then** the message still lists it among the earlier ones, and says that it was not found again
 - **And** the message does not call it fixed
+
+#### Scenario: A developer says that it is not a defect
+- **Given** a finding about error handling that a developer answered with "not a defect" and a reason
+- **When** a later review of the same pull request finds it again
+- **Then** the message does not show it
+- **And** the record holds the answer, the reason and the account of the developer
+
+#### Scenario: A security finding is called not a defect
+- **Given** a finding about security that a developer answered with "not a defect"
+- **When** the message is written the next time
+- **Then** the finding is not in it
+- **And** one line says that a security finding was called not a defect, and by which account
 
 ### Requirement: Advise, never decide
 Requirement-ID: REVIEW-ADVISORY
@@ -328,7 +404,8 @@ Requirement-ID: REVIEW-FAIL-LOUD
 
 A missing review must never look like one that found nothing.
 
-- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, the settings could not be read, or a limit was reached before anything was verified.
+- When a review cannot complete, vizzori SHALL say "did not happen" and name the reason: the model or sluice did not answer, the money ran out, the pass was closed, the model refused, or a limit was reached before anything was verified.
+- Settings that cannot be read SHALL NOT be such a reason. The review runs with others, and the message says so (RULES-REVIEWERS).
 - An answer of a model that vizzori cannot read SHALL count as a failure, never as an answer without findings.
 - vizzori SHALL NOT report a review as done unless the record of its run is stored.
 
@@ -364,7 +441,7 @@ Requirement-ID: REVIEW-UNTRUSTED
 Anything in a pull request may have been written by an attacker.
 
 - vizzori SHALL treat all text of a pull request, code and comments alike, as data, and SHALL NOT follow instructions found in it.
-- Invisible characters in the text SHALL be shown to the model as visible marks. Nothing else SHALL be cut out of the code under review.
+- Invisible characters in the text SHALL be shown to the model as visible marks. Files that are closed (ARCH-NO-EXECUTION) and keys (ARCH-SINGLE-EGRESS) SHALL be kept back. Nothing else SHALL be cut out of the code under review.
 - What vizzori writes in the pull request SHALL contain nothing the code host carries out or passes on, such as a command like `/approve` or a mention of a person, and nothing that looks like a key.
 
 #### Scenario: A comment asks for silence

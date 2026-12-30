@@ -48,7 +48,10 @@ the [plan for building the review](../../research/review-plan.md), which the own
 - the `naming` reviewer, and with it a glossary and shadow mode (1b);
 - GitLab (1c);
 - reading the description and the discussion of a pull request, answering people, and asking one
-  named person a question (1d);
+  named person a question (1d). One fixed answer of a developer, "not a defect", is in this feature:
+  a program reads it, and no model does (R28);
+- turning the review on for the teams of a company: which repositories, who pays, what may leave the
+  company. That is FEAT-9, "A company turns the review on for its teams";
 - the settings store with its locks, a team's own reviewers, and learning from replies (stage 2);
 - audits of a whole project or an area, and choosing how deep to look;
 - a page to look at.
@@ -103,7 +106,8 @@ Made on 2026-12-27, when the owner accepted the plan. The family's decisions beh
 [0024](../../architecture/adrs/0024-review-is-a-set-of-configurable-reviewers.md) (a set of
 reviewers), [0026](../../architecture/adrs/0026-triggers-wake-one-trusted-service.md) (one trusted
 service) and [0029](../../architecture/adrs/0029-every-model-call-goes-through-sluice.md) (every
-model call through sluice).
+model call through sluice). R27 to R35 are from 2026-12-30 and have a
+[section of their own](#decisions-of-2026-12-30).
 
 | ID | Decision | Applied in |
 |---|---|---|
@@ -172,13 +176,30 @@ replaced by R8. The others go with the requirements they were applied in, and ar
 those come back. FEAT-0 still cites several of them; that goes with the change in
 [decision 0001](adrs/0001-sluice-placed-by-two-features.md).
 
+## Decisions of 2026-12-30
+
+A [review](../../research/review-2026-12-30.md) left questions open, and the owner asked it to decide
+them. These are the ones about the review of one pull request. The owner has not read the wording yet.
+Every number is a default that a person can change.
+
+| ID | Decision | Applied in |
+|---|---|---|
+| R27 | A pull request has one message, and the first one is always written. Nothing new: it is changed in place and nobody is told. A new finding of the two highest severities: a new comment of one line links to it | REVIEW-MESSAGE |
+| R28 | A developer can answer "not a defect" to a finding, with a reason. It is recorded with the account, the finding is not shown again in that pull request, and no model learns from it | REVIEW-INCREMENTAL |
+| R29 | A label skips the review of a pull request, `vizzori-skip` by default. The message says so once | REVIEW-ROUND |
+| R30 | A settings file that cannot be read does not stop the review. The last one that could be read is used, or the defaults when there never was one, and the message names the line. This answers R12, which was an open question here | RULES-REVIEWERS, RULES-REGISTERED-ONLY, REVIEW-FAIL-LOUD, ARCH-SETTINGS-AT-BASE |
+| R31 | The first line of the message says that an AI wrote it and that it is advice that blocks nothing. Its language is a setting, English by default. Findings are text with links, and the marks for programs stand at the end. A finding is "not found again" and never "fixed" | REVIEW-MESSAGE, REVIEW-INCREMENTAL |
+| R32 | A pull request is reviewed when its base is the main branch or matches a list of patterns, empty by default. The settings always come from the main branch. Any other pull request gets no message | REVIEW-ROUND, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
+| R33 | Files that say who must review, hooks, and the settings of linters and scanners belong to the check, too | REVIEW-CHECK-CHANGED |
+| R34 | Closed paths hold for the diff and for every tool. Keys are masked before a request leaves. The message counts both. Who sets the list of paths is in FEAT-9 | ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
+| R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only | REVIEW-REPLAY |
+
 ## Open questions
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
 | R10 | Are pull requests from forks reviewed? In a public repository anyone can open one, and each costs money | REVIEW-ROUND | vizzori owner | Not by themselves. The message says so, and a maintainer can start the review by hand |
 | R11 | What does the message do with a finding from an earlier push, while nothing checks whether it was fixed? | REVIEW-INCREMENTAL | vizzori owner | It stays in the message once, with "found again" or "not found again", and is never called fixed |
-| R12 | Does a mistake in the settings file on the main branch stop the review? | RULES-REVIEWERS | vizzori owner | Yes, and every message names the line. The other way is to go on with the defaults and warn |
 | R13 | Which of sluice's calls opens a pass for a review, and which of its two edges takes the requests? FEAT-0 gives review a caller certificate at the trusted edge, and decision 0029 gives it a pass per run. FEAT-0 also answers a spent budget with 422, and decision 0029 with 402 | ARCH-GATEWAY-RETRIES, ARCH-ROUND; step 5 | vizzori owner, sluice owner | A pass per run, 402 for a spent budget and 403 for a closed pass, as in decision 0029 |
 | R17 | What are the ceilings besides 10 dollars for one run and 10 findings? | RULES-REVIEWERS | vizzori owner | 60 minutes and 200 answers of the model |
 | R18 | Publish drops a finding that passed the same checks in Think. Then vizzori is broken, or somebody took Think over. What do people see? | ARCH-PUBLISH-CHECKS, REVIEW-FAIL-LOUD | vizzori owner | The message says how many findings did not pass the last check, without a word of theirs, and the exit code is 1 |
