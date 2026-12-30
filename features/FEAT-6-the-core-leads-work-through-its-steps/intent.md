@@ -104,7 +104,7 @@ number is a default that a person can change.
 | C1 | Step 5 of the [review plan](../../research/review-plan.md) is built as the first piece of the core | Scope |
 | C2 | An agent answers and names what it was missing. The core reacts, by rules a person configures | CORE-RULES, ARCH-CORE-ANSWER |
 | C3 | An unsure verifier leads to one more verifier. When that one is unsure too, the finding stays in the record. This is the default | CORE-SECOND-OPINION |
-| C4 | When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what the pull request may still spend that day | CORE-STRONGER-AGENT |
+| C4 | When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what is left of the limit for the day of the review of this pull request (C44) | CORE-STRONGER-AGENT |
 | C5 | A big change is split into parts of related files, with one light agent for each and one more look at the joints. The sizes can be set | CORE-BIG-CHANGE |
 | C6 | The work of every agent is shown in a graph | CORE-GRAPH |
 | C7 | Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of flows | ARCH-CORE-DATABASE |

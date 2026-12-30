@@ -91,7 +91,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 - **What the review left open.** Decided on 2026-12-30. The wording is not accepted yet. Every number is a default that a person can change. In [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C19 to C32:
   - a review that failed for a reason that can pass is tried again, after ten minutes and after one hour more. A person can ask for a commit again, and one command asks for all that failed in an outage;
   - a release carries the flow before its own while tasks of it are under way;
-  - the money of a task is counted from the reviewers that are on, 6 dollars with two, a big change gets what its parts need, up to 30, and a pull request has one more limit for a day;
+  - the money of a task is counted from the reviewers that are on, 6 dollars with two, a big change gets what its parts need, up to 30, and the review of a pull request has one more limit for a day (C44);
   - a commit waits three quiet minutes before its review starts;
   - everything that waits has an end, and silence approves nothing;
   - one definition of a reviewer can work twice, on two models;

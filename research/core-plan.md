@@ -263,7 +263,7 @@ Until step 8 `person` does not work yet. A rule with a reaction that does not wo
 
 1. End without an end, or with one that hides something. An unconfirmed finding about security or data loss always leaves its line in the message.
 2. Show a refuted or unsure finding as a defect.
-3. Go above a ceiling or a lock, grant a right, or enlarge the budget. A `raise` may give a run more than the profile does, but every run that a rule adds is paid from the budget of the task. The one exception is the more expensive run for the whole repository, which is paid from the limit of the pull request for the day.
+3. Go above a ceiling or a lock, grant a right, or enlarge the budget. A `raise` may give a run more than the profile does, but every run that a rule adds is paid from the budget of the task. The one exception is the more expensive run for the whole repository, which is paid from the limit for the day of the review of this pull request (C44).
 4. Do more than twice `repeat`, `rest`, `supply`, `ask` or `raise` in one list, or `back` more than twice in a row.
 5. Give an agent much for its word. It has read a stranger's text, and that text may ask for everything. What an agent says it is missing leads to one `supply` for a branch by default, and to one `raise` for a whole task. Another repository is never opened that way.
 6. Come from a pull request. Rules are read like all settings, from the main branch.
@@ -926,7 +926,7 @@ All on 2026-12-30.
 
 1. Step 5 of the [review plan](review-plan.md) is built as the first piece of the core.
 2. When a verifier is unsure and nobody configured anything else, one more verifier is asked. If that one is unsure too, the finding stays in the record.
-3. When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what the pull request may still spend that day.
+3. When a reviewer needs the whole repository, the core starts the more expensive run by itself, once for a pull request and within what is left of the limit for the day of the review of this pull request (C44).
 4. Postgres from the start, one database for the core, the page, the settings of every person and the descriptions of harnesses.
 5. The contract with shepherd is agreed now, by section 5, before its code is written.
 6. Findings of a reviewer in shadow are verified, and a setting turns this off.

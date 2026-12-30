@@ -285,7 +285,7 @@ Requirement-ID: CORE-STRONGER-AGENT
 - **Then** one more expensive run starts, for the one that comes first in the settings
 
 #### Scenario: No money left for it
-- **Given** a pull request that may still spend 3 dollars today, and a more expensive run that may cost 5
+- **Given** a pull request whose review may still spend 3 dollars today, and a more expensive run that may cost 5
 - **When** a reviewer says that it needs the whole repository
 - **Then** no such run starts
 - **And** the message says that the whole repository was asked for and nobody read it
@@ -399,7 +399,7 @@ Two limits hold. Each task has money of its own. Over all tasks of one trigger f
 - **And** its review starts the next day without anyone asking
 
 #### Scenario: A person asks when the day is used up
-- **Given** a pull request that used up its limit for the day
+- **Given** a pull request whose review used up its limit for the day
 - **When** a person asks for a review of its last commit
 - **Then** they are refused, with the reason
 - **And** when they raise the limit, the review starts
