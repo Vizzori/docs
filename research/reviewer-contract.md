@@ -113,7 +113,7 @@ A skill is a text with a name for one kind of work, such as "our migrations" ([P
 
 ## 7. Steps
 
-Each step is one or two pull requests of up to 300 lines, with tests written first. For harrow, the list of checks is agreed before the checks are written.
+Each step is one or two pull requests of up to 300 lines, with tests written first. For the [test platform](test-platform.md), the list of checks is agreed before the checks are written.
 
 | Step | What works after it | How we check |
 |---|---|---|
