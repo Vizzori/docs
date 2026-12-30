@@ -17,7 +17,7 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 | [Plan for building the core: the decider, its flows and its rules](core-plan.md) | The program that leads work through its steps: boundaries, the shape of a flow, the rules for what follows an answer, splitting a big change, the graph of all runs, four examples, the contract with shepherd, ten steps. It begins as step 5 of the review plan | 2026-12-30 | Accepted by the owner on 2026-12-30, with Postgres from the start. The requirements are in [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md); no code yet |
 | [Which projects we need and what to call them](projects-and-names.md) | Which repositories stay live, what goes into vizzori as folders, where the name Vizzori comes from | 2026-12-21 | Current |
 | [Roadmap for several developers](team-roadmap.md) | Roles, parallel streams, waves with gates, what must not run in parallel, the page as a folder in vizzori or a repository of its own, questions for the owner | 2026-12-22 | Current. A proposal; the owner decides |
-| [Review of 2026-12-30](review-2026-12-30.md) | What eleven reviews by agents found in the documents, in the code of the review and of the core, and in the mock-up of the page: what was changed at once, and what it leaves to the owner, each with a default | 2026-12-30 | Current. A proposal; the owner has not read it |
+| [Review of 2026-12-30](review-2026-12-30.md) | What eleven reviews by agents found in the documents, in the code of the review and of the core, and in the mock-up of the page: what was changed at once, and what was decided afterwards | 2026-12-30 | Current. The open questions are decided; the owner has not read the wording |
 | [Where to start: review, then escalation, piece by piece](start-with-review.md) | A plan by pieces: review first, then a question to a person | 2026-12-20 | Partly outdated. What changed is in section 9 of [Services we need](services-we-need.md) |
 | [Two architectures: what to take from each](two-architectures-compared.md) | A comparison of our plan and the clean-sheet architecture. 5 changes from it went into the current notes | 2026-12-21 | Background |
 | [Architecture: code review, questions to people and an agent in the cloud](clean-sheet-architecture.md) | Written by a separate AI session that saw only the requirements | 2026-12-21 | Background |
@@ -84,7 +84,23 @@ Date: 2026-12-22. Here are research notes and proposals that we use to decide wh
 - **Postgres from the start:** one database for the core, the page, the settings and the descriptions of harnesses.
 - **The core does not know what a review is.** A trigger has a name and says which flow or which agent it starts. **An answer of an agent that nobody checked never goes into a pull request,** and no setting changes that. **A person can be asked to review a pull request in two ways,** by the flow and by hand. These three are in section 10 of the core plan, and in no ADR yet.
 - **The page of a run:** findings that are not in the pull request are shown in the person's cabinet, and texts are kept 90 days after the pull request is closed, as a setting ([The page of one pull request and its run](run-page.md)).
-- **Eleven reviews by agents looked at all of this the same day.** What they found, what was changed at once and what waits for the owner is in the [Review of 2026-12-30](review-2026-12-30.md). The owner has not read it yet.
+- **Eleven reviews by agents looked at all of this the same day.** What they found and what was changed at once is in the [Review of 2026-12-30](review-2026-12-30.md).
+- **What the review left open is decided, on the owner's word.** The owner has not read the wording yet, and every number is a default. In [FEAT-6](../features/FEAT-6-the-core-leads-work-through-its-steps/intent.md), C19 to C30:
+  - a review that failed for a reason that can pass is tried again, three times in all, and a person can ask for a commit again;
+  - a release carries the flow before its own while tasks of it are under way;
+  - the money of a task is counted from the reviewers that are on, 6 dollars with two, and a pull request has one more limit for a day;
+  - a commit waits three quiet minutes before its review starts;
+  - everything that waits has an end, and silence approves nothing;
+  - one definition of a reviewer can work twice, on two models;
+  - names of people are kept outside the journal, and a core that was replaced stops no run.
+- In [FEAT-1](../features/FEAT-1-precise-advisory-pull-request-review/intent.md), R27 to R35:
+  - a new comment only for a new serious finding, and a first line that says an AI wrote the message;
+  - the answer "not a defect", and a label that skips a review;
+  - a mistake in the settings does not stop the review;
+  - other base branches by a list of patterns;
+  - closed paths hold for the tools, and keys are masked before a request;
+  - more files count as "the check", and a second team needs a bigger measurement of the reviewer.
+- In FEAT-9, "A company turns the review on for its teams": which repositories are reviewed, what may leave the company, who pays, who may make a review weaker, and for which load it is built.
 
 ## Next
 
