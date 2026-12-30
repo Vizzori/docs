@@ -83,6 +83,7 @@ The family's decisions are [0019](../../architecture/adrs/0019-the-console-holds
 | P4 | The repository `vizzori-page` is created when the page's code starts, and it is public (decided on 2026-12-30) | ARCH-PAGE-REPOSITORY |
 | P5 | The page is a set of files, without a server of its own (accepted with the plan on 2026-12-30) | ARCH-PAGE-FILES |
 | P6 | The page is open only inside the company's network (accepted with the plan on 2026-12-30) | ARCH-PAGE-SERVED |
+| P11 | The start page tells an administrator which own accounts have a name that the directory has too (D7 in FEAT-5). Decided on 2026-12-30. The wording is not accepted yet | PAGE-START, ACCOUNT-ME |
 
 ## Open questions
 

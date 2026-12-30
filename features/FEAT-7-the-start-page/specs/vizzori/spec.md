@@ -17,6 +17,7 @@ Requirement-ID: ACCOUNT-ME
 Operations: getMe
 
 - vizzori SHALL tell a signed-in person their name, the way they signed in, until when their session lasts, and what they may do.
+- To an administrator it SHALL also name the own accounts whose name the directory has too (SIGNIN-OWN-ACCOUNTS of FEAT-5). When this could not be asked, it SHALL say so.
 - What they may do SHALL be true at the moment of the answer, and not when they signed in.
 - Without a session vizzori SHALL refuse, and SHALL say nothing about the installation or its people.
 

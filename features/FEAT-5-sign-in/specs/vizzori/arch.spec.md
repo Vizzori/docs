@@ -17,6 +17,7 @@ Requirement-ID: ARCH-SIGNIN-ONE-ISSUER
 
 - The closed part SHALL learn who a person is through OpenID Connect only, from one issuer that the installation names. The issuer is vizzori's own sign-in window, or the provider of a company that needs no other way.
 - The closed part SHALL contain no code for a directory, for own accounts or for one particular provider.
+- Whether a name is in the directory SHALL be asked of the sign-in window, and an own account SHALL be created, renamed and locked there. The closed part SHALL only pass the question on.
 - When the issuer does not answer, nobody new SHALL be signed in. Reviews, and the commands on the server, SHALL go on working.
 
 Covers: vizzori, svc_vizzori.closedPart, member -> svc_vizzori.closedPart, svc_vizzori.closedPart -> svc_vizzori.signin, svc_vizzori.closedPart -> companyProvider, svc_vizzori.signin -> companyProvider

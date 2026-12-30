@@ -115,6 +115,14 @@ components:
           items:
             type: string
             enum: [change-settings]
+        namesInTwoPlaces:
+          type: [array, "null"]
+          description: |
+            The own accounts whose name the directory has too. Until such an account is renamed, the
+            person of the directory cannot sign in. Only for an administrator. Null when it could not
+            be asked, for example because the directory does not answer.
+          items:
+            type: string
     Refusal:
       type: object
       required: [code, message]

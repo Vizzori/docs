@@ -24,6 +24,7 @@ The first thing a person sees is about them, and not about the installation.
 - It SHALL offer only the sections the person can open.
 - A section that does not exist yet SHALL be named "later", without a number or an example that looks real.
 - The start page SHALL NOT ask for an account at a code host.
+- To an administrator it SHALL say which own accounts have a name that the directory has too, that the person of the directory cannot sign in until the account is renamed, and how it is renamed. When this could not be asked, it SHALL say so.
 - Where the person's pull requests can be shown, they SHALL come before everything else.
 
 #### Scenario: The first visit
@@ -36,6 +37,12 @@ The first thing a person sees is about them, and not about the installation.
 - **Given** a person who is an administrator
 - **When** they open the start page
 - **Then** it says that they may change settings
+
+#### Scenario: One name in two places
+- **Given** an own account whose name the directory has too
+- **When** an administrator opens the start page
+- **Then** it names the account and says that the person of the directory cannot sign in until it is renamed
+- **And** a person who is no administrator sees nothing about it
 
 ### Requirement: What could not be read is said, and not guessed
 Requirement-ID: PAGE-NOT-KNOWN

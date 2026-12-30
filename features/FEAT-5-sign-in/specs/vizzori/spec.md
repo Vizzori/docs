@@ -91,12 +91,15 @@ Requirement-ID: SIGNIN-OWN-ACCOUNTS
 
 A team without a directory and without a provider can use vizzori too.
 
-- Only an administrator SHALL create an own account. Nobody SHALL be able to register by themselves.
+- On the page only an administrator SHALL create an own account. Whoever runs the service SHALL be able to create one by the command on the server. Nobody SHALL be able to register by themselves.
 - The first administrator SHALL be created by a command on the server.
 - The person SHALL set their password themselves, through a link that works once and for a limited time. A forgotten password is replaced the same way.
 - No account SHALL come with a password that is the same in every installation.
 - An administrator SHALL be able to lock an own account. Its sessions end at once.
-- An own account with the name of a person of the directory SHALL be refused when it is created. When the directory does not answer, the name cannot be checked: on the page the account SHALL be refused with this reason, and the command on the server SHALL still create it, marked as not checked, so that an installation whose directory is away can get a way in. When the directory answers again and has this name, the own account SHALL be locked until it is renamed, and the administrators SHALL be told.
+- An own account with the name of a person of the directory SHALL be refused when it is created. When the directory does not answer, the name cannot be checked: on the page the account SHALL be refused with this reason, and the command on the server SHALL still create it, marked as not checked, so that an installation whose directory is away can get a way in.
+- A name can still be in both places: the account was made unchecked, or the directory got the name later. Until the own account is renamed, the form SHALL take its password, and the person of the directory cannot sign in. No account SHALL be locked for it.
+- While a name is in both places, the start page of an administrator and the answer to whether the service can work SHALL say so and name the own account. The service SHALL go on working.
+- An administrator on the page, and whoever runs the service by the command on the server, SHALL be able to rename an own account. It SHALL keep its id and its rights.
 
 #### Scenario: A new person in a team without a directory
 - **Given** an installation with own accounts only
@@ -114,7 +117,14 @@ A team without a directory and without a provider can use vizzori too.
 - **Given** an installation with a directory and own accounts, and a directory that does not answer
 - **When** whoever runs the service creates an own account by the command on the server
 - **Then** the account is created and marked as not checked
-- **And** when the directory answers again and has the same name, the own account is locked until it is renamed
+- **And** a person signs in with it
+
+#### Scenario: The same name in the directory
+- **Given** an own account `anna`, and a directory that has a person `anna` too, because the account was made unchecked or the directory got the name later
+- **When** somebody enters `anna` in the form
+- **Then** only the password of the own account is accepted
+- **And** the start page of an administrator and the answer to whether the service can work name the account
+- **And** once the own account is renamed, the person of the directory signs in with their own password
 
 #### Scenario: Registering by oneself
 - **Given** an installation with own accounts turned on

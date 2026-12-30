@@ -45,8 +45,8 @@ What Keycloak can do was read in [its manual](https://www.keycloak.org/docs/late
   joins them. An equal e-mail address proves nothing.
 - **Giving the right of an administrator is a weaker setting.** On the page it waits for a second
   person.
-- **Own accounts are created by an administrator only.** The first one is created by a command on
-  the server.
+- **Own accounts are created by an administrator, or by whoever runs the service.** The first one is
+  created by a command on the server, and so is one that is needed while the directory is away.
 
 ## Consequences
 
