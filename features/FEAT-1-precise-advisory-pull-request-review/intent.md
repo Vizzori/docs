@@ -191,7 +191,7 @@ Every number is a default that a person can change.
 | R31 | The first line of the message says that an AI wrote it and that it is advice that blocks nothing. Its language is a setting, English by default. Findings are text with links, and the marks for programs stand at the end. A finding is "not found again" and never "fixed" | REVIEW-MESSAGE, REVIEW-INCREMENTAL |
 | R32 | A pull request is reviewed when its base is the main branch or matches a list of patterns, empty by default. The settings always come from the main branch. Any other pull request gets no message | REVIEW-ROUND, RULES-REGISTERED-ONLY, ARCH-SETTINGS-AT-BASE |
 | R33 | Files that say who must review, hooks, and the settings of linters and scanners belong to the check, too | REVIEW-CHECK-CHANGED |
-| R34 | Closed paths hold for the diff and for every tool. Keys are masked before a request leaves. The message counts both. The list of paths is a setting | RULES-REVIEWERS, ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
+| R34 | Closed paths hold for the diff and for every tool. Keys are masked before a request leaves. The message counts both. Whoever runs the service sets the list of closed paths for the installation. A repository can add paths and take none away | RULES-REVIEWERS, ARCH-NO-EXECUTION, ARCH-SINGLE-EGRESS, REVIEW-UNTRUSTED, REVIEW-MESSAGE |
 | R35 | Before a reviewer is on for a second team, it is measured on at least 30 old changes with a known defect and 30 without, and both numbers are published with the release. 6 of 7, as in R2, is enough for the first team only | REVIEW-REPLAY |
 
 ## Open questions
