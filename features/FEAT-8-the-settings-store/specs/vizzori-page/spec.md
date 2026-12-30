@@ -99,16 +99,24 @@ Requirement-ID: PAGE-HISTORY
 ### Requirement: The start page tells an administrator what the settings need
 Requirement-ID: PAGE-SETTINGS-NOTICE
 
-Nobody opens the history of two hundred repositories to find the one change that waits.
+Nobody opens the history of two hundred repositories to find the one change that waits. And on the first
+day nothing is reviewed until the installation has what it needs.
 
 - The start page SHALL tell an administrator how many versions of the settings wait for a second person and at which levels, and SHALL lead to each of them.
-- When none waits, it SHALL say nothing about it. When this could not be read, it SHALL say so.
+- While the repositories, the models or the limit for a month are missing, the page SHALL say so to an administrator, and that whoever runs the service sets them by the command.
+- When no version waits, it SHALL say nothing about it. When this could not be read, it SHALL say so.
 
 #### Scenario: One change waits
 - **Given** a repository with a version that another administrator made and that waits
 - **When** an administrator opens the start page
 - **Then** it says that one version waits, and names the repository
 - **And** from there they reach the version and can confirm or refuse it
+
+#### Scenario: The first day
+- **Given** a new installation that has repositories and models, and no limit for a month
+- **When** the first administrator signs in
+- **Then** the start page says that the limit for a month is missing, so that nothing is reviewed yet
+- **And** it says that whoever runs the service sets it by the command
 
 ### Requirement: The same harness can be read as a list
 Requirement-ID: PAGE-HARNESS-LIST

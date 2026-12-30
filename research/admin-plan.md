@@ -101,7 +101,7 @@ The first piece of the closed part's folder in vizzori, and the first screen of 
 - **Two calls:** who I am and what I may do, and sign out. vizzori ships them as an OpenAPI file in its release.
 - **The `vizzori-page` repository** is created here, with branch protection, CODEOWNERS and CI that holds no key. The client and the stand-in are built from the OpenAPI file of a pinned release.
 - **The start page** shows the person's name, their rights and the sections open to them. What does not exist yet is marked "later", without invented numbers.
-- Before anything else we try Keycloak by hand: FreeIPA, own accounts and another provider at once; a directory that is down; how soon a locked person loses access; a second factor; a fresh sign-in on demand. Step 5 rests on the last two.
+- Before anything else we try Keycloak by hand: FreeIPA, own accounts and another provider at once; a directory that is down; how soon a locked person loses access; a second factor, and whether each way can show that one was used; a fresh sign-in on demand. Step 5 rests on the last two.
 
 **Check,** with a fake provider of sign-in and in a real browser: 401 without a session; a person sees their own name; after signing out the old cookie opens nothing; a request from another site changes nothing; when the closed part is silent, the page says "we don't know"; the image holds no key.
 

@@ -81,6 +81,7 @@ full, so it shows more than this feature.
 | A mistake is found when it is saved, and nothing typed is lost | SETTINGS-REFUSED, PAGE-SAVE | vizzori spec.md, vizzori-page spec.md |
 | A stolen session cannot raise a limit | SETTINGS-FRESH-SIGN-IN | vizzori spec.md |
 | On the page nobody makes a review weaker alone, and what was changed on the server is marked | SETTINGS-CONFIRM, PAGE-SAVE, PAGE-HISTORY | vizzori spec.md, vizzori-page spec.md |
+| An administrator sees why nothing is reviewed yet | PAGE-SETTINGS-NOTICE | vizzori-page spec.md |
 | No change waits for ever, and whoever can confirm it hears of it | SETTINGS-CONFIRM, PAGE-SETTINGS-NOTICE | vizzori spec.md, vizzori-page spec.md |
 | A change works from the next review on | SETTINGS-IN-FORCE, ARCH-SETTINGS-READ | vizzori spec.md, arch.spec.md |
 | A lock never stops working silently | SETTINGS-NOT-READ | vizzori spec.md |
@@ -114,6 +115,8 @@ Decided on 2026-12-30. The wording is not accepted yet.
 | T19 | Such a skill is read once at the start of a task, and every run of the task gets this text. With the store it comes from the newest commit of the main branch at that moment. A file that is missing or cannot be used, and a pull request that changes it, are treated as in R62 of FEAT-1 | SETTINGS-FILE-OR-STORE, SETTINGS-IN-FORCE |
 | T20 | Settings that cannot be read are a reason that can pass. The task tries again as CORE-TASK of FEAT-6 says, and no other way starts it again by itself | SETTINGS-NOT-READ |
 | T21 | Until there are more roles, a person who administers a team in FEAT-9 is any administrator. Both limits for a month, that of the installation and that of a team, are set and raised by whoever runs the service (CO37 in FEAT-9) | SETTINGS-WHO |
+| T23 | A lock that keeps a reviewer on holds for its own entry and for the definition this entry uses. A lock that comes from the settings of the installation is removed only by whoever runs the service | SETTINGS-LOCKS |
+| T24 | While the repositories, the models or the limit for a month are missing, the page says so to an administrator, and that whoever runs the service sets them by the command | PAGE-SETTINGS-NOTICE |
 
 ## What this changes in FEAT-1, FEAT-6 and FEAT-9
 

@@ -54,7 +54,7 @@ paths:
         "200":
           description: |
             In the order company, teams, repositories. Whoever is no administrator gets the company only,
-            without `waiting`.
+            without `waiting` and `missing`.
           content:
             application/json:
               schema:
@@ -65,6 +65,15 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Place"
+                  missing:
+                    type: array
+                    description: |
+                      What the installation still lacks, so that nothing starts. Whoever runs the service
+                      sets it by a command on the server. Empty when all is there. Only for an
+                      administrator.
+                    items:
+                      type: string
+                      enum: [repositories, models, month-limit]
         "401":
           $ref: "#/components/responses/NotSignedIn"
   /api/v1/places/{place}/settings:

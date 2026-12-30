@@ -59,6 +59,7 @@ the window for each way and for all of them together.
 | The ways can be combined, and one that is down does not stop the rest | SIGNIN-WAYS, ARCH-SIGNIN-ONE-ISSUER | spec.md, arch.spec.md |
 | Combining them lets nobody pass for somebody else | SIGNIN-SEPARATE-PEOPLE, ARCH-STABLE-IDS | spec.md, arch.spec.md |
 | Taking over the page or the closed part yields no passwords | ARCH-PASSWORD-PLACE | arch.spec.md |
+| A stolen password is not enough to change how a company reviews | SIGNIN-SECOND-FACTOR | spec.md |
 | Signing in and having a right are two things | SIGNIN-NO-RIGHT-BY-DEFAULT | spec.md |
 | A person who left loses access, and guessing does not help | ARCH-SESSION, SIGNIN-REFUSAL | arch.spec.md, spec.md |
 | A person begins at their own start page | SIGNIN-START | spec.md |
@@ -75,12 +76,12 @@ The family's decision is
 | D3 | The sign-in window looks like that of Grafana: a card in the middle of a dark page, a name and a password, and under them a button for each provider (decided on 2026-12-30) | The mock-up |
 | D4 | Keycloak checks the passwords. It is installed together with vizzori and dressed as its sign-in window; vizzori has no code of its own for passwords or directories (decided on 2026-12-30) | ARCH-SIGNIN-ONE-ISSUER, ARCH-PASSWORD-PLACE |
 | D5 | Everyone who has an account in a way that is on may sign in. Signing in gives no right to change anything (decided on 2026-12-30; it was question S2) | SIGNIN-NO-RIGHT-BY-DEFAULT |
+| D6 | An administrator has a second factor, whichever way they come. A way that cannot show that one was used gives no right to make a setting weaker, and the settings of sign-in say so. For everyone else it can be turned on. It was question S3. Decided on 2026-12-30. The wording is not accepted yet | SIGNIN-SECOND-FACTOR |
+| D7 | An own account with the name of a person of the directory is refused when it is created. When the directory gets a name later that an own account has already, the form expects the password of the own account, because Keycloak looks there first, until an administrator renames it. It was question S5. Decided on 2026-12-30. The wording is not accepted yet | SIGNIN-OWN-ACCOUNTS |
 
 ## Open questions
 
 | ID | Question | Blocks | Owner | Current default |
 |---|---|---|---|---|
-| S3 | Who needs a second factor? | SIGNIN-DIRECTORY, SIGNIN-OWN-ACCOUNTS | vizzori owner | Administrators, whichever way they come. For the others it can be turned on |
 | S4 | How soon does a person who was locked lose access? | ARCH-SESSION, SIGNIN-NO-RIGHT-BY-DEFAULT | vizzori owner | 15 minutes. Not checked yet with FreeIPA behind Keycloak |
-| S5 | The same name is in the directory and among own accounts. Whose password does the form expect? | SIGNIN-WAYS, SIGNIN-SEPARATE-PEOPLE | vizzori owner | That of the own account, because Keycloak looks there first. The person from the directory cannot get in until an administrator renames the own account |
 | S6 | Can several directories be connected at once? | SIGNIN-WAYS | vizzori owner | One directory and any number of providers. With several directories in Keycloak, one that does not answer stops the search in the next |

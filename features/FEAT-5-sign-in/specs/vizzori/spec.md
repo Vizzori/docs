@@ -96,12 +96,19 @@ A team without a directory and without a provider can use vizzori too.
 - The person SHALL set their password themselves, through a link that works once and for a limited time. A forgotten password is replaced the same way.
 - No account SHALL come with a password that is the same in every installation.
 - An administrator SHALL be able to lock an own account. Its sessions end at once.
+- An own account with the name of a person of the directory SHALL be refused when it is created. When the directory does not answer, the name cannot be checked, and the account SHALL be refused with this reason.
 
 #### Scenario: A new person in a team without a directory
 - **Given** an installation with own accounts only
 - **When** an administrator creates an account and hands over its link
 - **Then** the person sets a password and signs in
 - **And** the same link does not work a second time
+
+#### Scenario: A name that the directory has
+- **Given** an installation with a directory and own accounts, and a person `anna` in the directory
+- **When** an administrator creates an own account with the name `anna`
+- **Then** it is refused, and the reason is named
+- **And** the person from the directory signs in as before
 
 #### Scenario: Registering by oneself
 - **Given** an installation with own accounts turned on
@@ -136,6 +143,25 @@ Who somebody is and what they may do are two questions.
 - **When** they sign in for the first time
 - **Then** they see their own start page
 - **And** a request of theirs to change review settings is refused
+
+### Requirement: An administrator has a second factor
+Requirement-ID: SIGNIN-SECOND-FACTOR
+
+A stolen password alone must not be enough to change how a company reviews.
+
+- An administrator SHALL have a second factor, whichever way they come. A way that cannot show that one was used SHALL NOT give the right to make a setting weaker, and the settings of sign-in SHALL say so.
+- For everyone else an administrator SHALL be able to turn a second factor on.
+
+#### Scenario: A provider that does not say it
+- **Given** a provider that does not tell vizzori whether a second factor was used
+- **When** an administrator who came through it makes a setting weaker
+- **Then** it is refused, and the reason is named
+- **And** the settings of sign-in say next to this provider that it gives no right to make a setting weaker
+
+#### Scenario: An administrator from the directory
+- **Given** an administrator who signs in with the name and the password of the directory
+- **When** they sign in for the first time
+- **Then** they have to set up a second factor before they can change anything
 
 ### Requirement: A refused sign-in tells an attacker nothing
 Requirement-ID: SIGNIN-REFUSAL

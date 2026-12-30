@@ -46,7 +46,8 @@ Requirement-ID: SETTINGS-LOCKS
 
 - An administrator SHALL be able to lock a value of the company.
 - A lock on a number SHALL be a ceiling: a lower level can go below it and not above. A lock on anything else SHALL mean exactly that value.
-- A lock on a definition SHALL hold for every entry that uses it, whatever the name of the entry: what is locked as off stays off, a ceiling and a locked model hold, and a path that was left out stays out. A lock that keeps a reviewer on SHALL hold for its own entry.
+- A lock on a definition SHALL hold for every entry that uses it, whatever the name of the entry: what is locked as off stays off, a ceiling and a locked model hold, and a path that was left out stays out. A lock that keeps a reviewer on SHALL hold for its own entry and for the definition this entry uses.
+- A lock SHALL be removed only at the level where it was set. A lock that comes from the settings of the installation is removed only by whoever runs the service.
 - A lock on the set of reviewers SHALL mean that nobody below adds one, or turns one on or off.
 - A change below that goes past a lock SHALL be refused, and the refusal SHALL name the level that has the lock.
 - When a lock comes later than a value below it that goes past it, the lock SHALL win at once. The value below SHALL stay in its version and SHALL be shown as not in force.
@@ -67,6 +68,16 @@ Requirement-ID: SETTINGS-LOCKS
 - **Given** a company that locks 1 dollar for a run of `bugs`
 - **When** a repository adds an entry of another name that uses the definition `bugs` and asks for 3 dollars
 - **Then** it is refused, and the refusal names the company
+
+#### Scenario: Another definition under a locked name
+- **Given** a company that locks the entry `bugs`, which uses the definition `bugs`, as on
+- **When** a repository keeps the entry on and gives it another definition
+- **Then** it is refused, and the refusal names the company
+
+#### Scenario: A lock of the installation
+- **Given** a definition that the settings of the installation turned off
+- **When** an administrator removes this lock on the page
+- **Then** it is refused, and the refusal says that only whoever runs the service removes it
 
 ### Requirement: Every value says where it comes from
 Requirement-ID: SETTINGS-SOURCE
@@ -172,6 +183,7 @@ A session left open on a desk is not enough to raise a limit.
 - It SHALL count as such a change also when it comes from bringing back an old version or from setting a value back to that of the level above.
 - Without a fresh sign-in the change SHALL be refused, with the changes that ask for it. All other changes SHALL need none.
 - vizzori SHALL ask for the password and the second factor only in its sign-in window.
+- When the way a person came by cannot show that a second factor was used, the change SHALL be refused, and the refusal SHALL say so (SIGNIN-SECOND-FACTOR of FEAT-5).
 
 #### Scenario: A limit raised from an open session
 - **Given** an administrator who signed in an hour ago
