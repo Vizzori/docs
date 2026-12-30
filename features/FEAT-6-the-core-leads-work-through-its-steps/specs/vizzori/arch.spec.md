@@ -46,6 +46,8 @@ Requirement-ID: ARCH-CORE-JOURNAL
 - The first entry of a task SHALL name, each as a field of its own, the code host, the repository by the identifier the code host gives it, what the task is about, what started it, and the team. The field of the team SHALL stay empty until there are teams.
 - An entry SHALL name a person only by an identifier that says nothing about the person. The name, and the account an answer came from, SHALL be kept in a table of their own, where they can be changed and emptied.
 - The time of every entry SHALL be read back from the journal, so that a limit of time and a wait for a person go on after a restart and do not begin anew. Time while the service did not run SHALL NOT count against a limit of working time.
+- Time in which a core led SHALL count up to its last sign of life. A core SHALL leave one with every entry and at least every five seconds, also when nothing happens.
+- A program that runs again in a new try SHALL get the results that count now, and not what it got or said before. A result that was replaced SHALL be handed to nobody.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 
@@ -59,6 +61,17 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **Given** a run that was silent and was replaced by a new one
 - **When** the old one delivers its result
 - **Then** the result is refused, and the journal says so
+
+#### Scenario: A core that dies while an agent works
+- **Given** a task with a limit of sixty minutes, and a core that wrote its last entry in minute ten and died in minute fifty
+- **When** another core takes over an hour later
+- **Then** the task has about ten minutes left
+
+#### Scenario: The findings are sorted again
+- **Given** a first try in which one reviewer finished, one failed, and a program sorted what there was
+- **When** the second reviewer finishes in the second try, and the program sorts again
+- **Then** it gets the results of both reviewers, and not its own result of the first try
+- **And** the next step gets only the new result
 
 #### Scenario: A wait that is longer than the life of the service
 - **Given** a question to a person that has waited twenty hours of its one day
@@ -84,13 +97,14 @@ One Postgres database serves the core, the settings and the page, and none of th
 - Every write to the journal SHALL check, inside the same transaction, that the newest shift belongs to this core.
 - A core that learns that another one took its place SHALL stop leading. It SHALL NOT stop a run, because the runs belong to the newer core.
 - Inside a process, a task SHALL have one leader at a time.
-- When the service sits behind a connection pooler that cannot hold a lock for a session, it SHALL say so at its start, and SHALL NOT start.
+- When the service sits behind a connection pooler that cannot hold a lock for a session, or that has too few connections for it, it SHALL say so at its start, within a bounded time, and SHALL NOT start.
 - Tables SHALL be changed only by numbered files that are applied in their order. Each SHALL be tried on a real Postgres, from every older state. The core SHALL NOT start with tables that are older than its release needs, and SHALL name the file that is missing.
-- An entry SHALL carry the version of its form. A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know.
+- An entry SHALL carry the version of its form. A release SHALL read every entry an earlier release wrote. Fields SHALL only be added to an entry, and a release SHALL pass over a field it does not know and SHALL NOT write it again.
 - Until the first release the tables and the form of an entry MAY change without a way for old data. The numbered file that changes them SHALL say so.
 - A kind of entry or a value this release does not know SHALL set the task aside, with a line for whoever runs the service. So SHALL a journal that cannot be read. The other tasks SHALL go on.
 - The core SHALL NOT give a run a name that sluice already knows, also after the database was restored from a copy. So the name SHALL end with a tag that is given by chance for each connection to the database, and the journal SHALL keep it.
 - Nothing SHALL be added to the journal of a task that has lost entries.
+- An entry SHALL name a finding only by its number or by its identity, in the form the journal has for each. A result that is longer than an entry may be SHALL count as one that cannot be read.
 - `vizzori review` on a laptop SHALL need no database.
 
 Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
@@ -116,7 +130,7 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 #### Scenario: A field of a later release
 - **Given** a task with an entry that has a field this release does not know
 - **When** the service starts
-- **Then** the task goes on, and the field is passed over
+- **Then** the task is led to its end, and the field is in no entry this release writes
 
 #### Scenario: A core that was replaced
 - **Given** a core that lost its connection, and a second one that leads since then
@@ -129,6 +143,12 @@ Covers: svc_vizzori.journal, svc_vizzori.decider.door -> svc_vizzori.journal
 - **When** the service starts
 - **Then** it stops with an error that names the reason
 
+#### Scenario: A pooler with one connection
+- **Given** a database that is reached through a pooler with a single connection
+- **When** the service starts
+- **Then** it stops by itself with an error that names the pooler
+- **And** it does not say that the database is away
+
 ### Requirement: After a restart, what is not known is asked and not assumed
 Requirement-ID: ARCH-CORE-RESTART
 
@@ -137,7 +157,7 @@ Requirement-ID: ARCH-CORE-RESTART
 - A run nobody can say anything about SHALL be shown as unknown, and never as running. Nothing SHALL take its place before its pass is closed.
 - A question to a person SHALL stay open, and SHALL NOT be asked a second time.
 - When the service is told to end, the core SHALL start nothing new and SHALL let the runs under way end, for a configured time, ten minutes by default. Only then SHALL it end them. The page on how to start the service SHALL name the time that whatever runs it has to allow for this, because many end a process after 30 or 90 seconds.
-- A run that restarts of the service interrupted three times in a row inside one try SHALL count as failed for good. Neither a rule nor a later try SHALL start it again. The message SHALL say why.
+- A run that restarts of the service interrupted three times in a row inside one try SHALL count as failed for good, whatever else was lost before them in this try and whoever does the run, a program and the step that is always done among them. Neither a rule nor a later try SHALL start it again. The message SHALL say why. When it was the step that writes the message, only the graph can say so.
 - After three losses in a row for any other cause no rule SHALL start the run a fourth time in this try. The next try SHALL be able to start it again. The count of losses SHALL begin anew with each try of the task.
 
 Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
@@ -165,6 +185,11 @@ Covers: svc_vizzori.decider.door, svc_vizzori.decider.door -> svc_vizzori.think
 - **Then** the run counts as failed, and no later try starts it
 - **And** the message says why
 
+#### Scenario: Restarts interrupt a program
+- **Given** a program that sorts the findings, and three restarts of the service in a row that interrupted it in one try
+- **When** the next try begins
+- **Then** the program is not started again
+
 ### Requirement: An agent answers, and what it says is kept apart from what was measured
 Requirement-ID: ARCH-CORE-ANSWER
 
@@ -186,14 +211,14 @@ Covers: svc_vizzori.decider.door -> svc_vizzori.think
 ### Requirement: Money is set aside before a run
 Requirement-ID: ARCH-CORE-MONEY
 
-- When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count.
+- When a task begins, the core SHALL set its whole money aside from the limit for a day that holds over one piece of work of its trigger. For a review that is one pull request. After the task has ended, only what it cost SHALL count. A task that goes on since the day before SHALL count in the new day, too. A task nobody can read SHALL count with its whole money on the day it was led.
 - Before a run the core SHALL set its whole limit aside from the money of the task, and SHALL open the pass with exactly this limit. The limit of a run that is not paid from the money of the task SHALL be set aside from the limit for the day.
 - After a run the core SHALL count what sluice says it cost. When sluice answers and cannot say, the whole limit SHALL count as spent.
 - A run that failed because a model, sluice, a code host or the database did not answer SHALL count with what sluice says it cost as soon as sluice answers again, and with nothing when no pass was opened for it. Until then its limit SHALL stay set aside, and the next try SHALL wait for that answer.
-- The core SHALL ask for that cost for a day at most, also after a restart. After that the whole limit SHALL count as spent, and the tries SHALL go on.
+- The core SHALL ask for that cost for a day at most, also after a restart, and after the task has ended or was stopped. The limit for the day SHALL follow the answer. After that day the whole limit SHALL count as spent, and the tries SHALL go on. A task SHALL NOT stay open for this answer alone.
 - A run whose limit does not fit SHALL wait while other runs of the task are under way. When none is, and it still does not fit, it SHALL NOT start.
 - The core SHALL time every run by a clock of its own, which ends a run that hangs.
-- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, for a pause or for a free place, and the pause before a further try SHALL NOT count.
+- The core SHALL also hold the limit on the time of a task itself. Time while the service did not run, time spent waiting for a person, for a pause or for a free place, and the pause before a further try SHALL NOT count. The core SHALL look at the time that is left before it starts an agent, also right after a restart.
 
 Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 
@@ -213,6 +238,16 @@ Covers: svc_vizzori.decider.engine, svc_vizzori.decider.door
 - **When** a day has passed without an answer
 - **Then** the 2 dollars count as spent
 - **And** the next try begins with the 4 that are left
+
+#### Scenario: The cost is known after the task has ended
+- **Given** a task that a newer commit stopped, and in it a failed run with a limit of 2 dollars whose cost nobody could say
+- **When** sluice says an hour later that it cost nothing
+- **Then** the 2 dollars are free again in the limit for the day
+
+#### Scenario: A task nobody can read still counts
+- **Given** a task with 6 dollars that was set aside today, and a limit of 7 for the day
+- **When** a person asks for the commit again, with a task that may cost 2
+- **Then** they are refused, because 6 of the 7 dollars count as spent
 
 #### Scenario: No free place for an hour
 - **Given** a task with a limit of sixty minutes that worked for ten, and then waited an hour for a free place

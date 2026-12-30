@@ -23,7 +23,7 @@ The same work is never done twice, and one failure does not take the rest with i
 
 - However often rounds and triggers ask for a commit of a pull request, it SHALL get one task.
 - A second task for the same commit SHALL be made in two cases only: a person asks for the commit again after its task ended, or a release ended its task (ARCH-CORE-VERSIONS). At most one task for a commit SHALL be under way.
-- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of the commit SHALL be led.
+- A task that was set aside (ARCH-CORE-DATABASE) SHALL NOT hold up its pull request. The message SHALL say that the review did not happen. A newer commit, and a person who asks, SHALL still get a new task. When a later release can read the task that was set aside, only the newest task of the commit SHALL be led. When a newer commit came in the meantime, the task that was set aside SHALL end and SHALL NOT be led on. An older commit that a person asked for again SHALL NOT count as a newer one.
 - A commit SHALL be taken into work only after it stayed the newest one of its pull request for a quiet time, three minutes by default. The time SHALL be counted from the moment a round first saw the commit. Zero SHALL turn the wait off. A person who asks for a review by hand SHALL NOT wait.
 - It SHALL start the steps of a review in their order, and the equal parts of a step at the same time, up to the configured number.
 - A reviewer that fails SHALL NOT stop the others. The message SHALL be written even when every reviewer failed.
@@ -90,6 +90,12 @@ The same work is never done twice, and one failure does not take the rest with i
 - **Given** a pull request whose task was set aside, because this release does not know one of its entries
 - **When** a newer commit is pushed
 - **Then** the newer commit gets a task of its own
+
+#### Scenario: A task that can be read again after a newer commit
+- **Given** a task that was set aside, and a newer commit of the same pull request that was reviewed since then
+- **When** a release starts that can read the older task
+- **Then** the older task ends, because a newer one took its place
+- **And** no agent is started for it
 
 #### Scenario: A person asks for the commit again
 - **Given** a commit whose task ended as failed

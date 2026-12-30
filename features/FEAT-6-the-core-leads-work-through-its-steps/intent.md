@@ -95,7 +95,7 @@ the plan.
 
 The family's decision is
 [0032](../../architecture/adrs/0032-the-core-reacts-by-rules-and-keeps-a-journal.md). C1 to C9 and C18
-were made on 2026-12-30. C19 to C32: Decided on 2026-12-30. The wording is not accepted yet. Every
+were made on 2026-12-30. C19 to C38: Decided on 2026-12-30. The wording is not accepted yet. Every
 number is a default that a person can change.
 
 | ID | Decision | Applied in |
@@ -124,6 +124,12 @@ number is a default that a person can change.
 | C30 | Until the first release the tables and the form of an entry may change without a way for old data | ARCH-CORE-DATABASE |
 | C31 | A task may work for 60 minutes. Waiting for a person, a pause, a free place or the next try does not count | CORE-REVIEWER-SET, ARCH-CORE-MONEY |
 | C32 | Closed paths hold for everything the core hands to an agent: the parts, the joints, what was missing and the reports | ARCH-CORE-PREPARE, CORE-BIG-CHANGE, CORE-MISSING |
+| C33 | A core leaves a sign of life every five seconds. What a task worked under a core that died counts up to the last one, so at most about five seconds are lost | ARCH-CORE-JOURNAL |
+| C34 | A task ends without waiting for a price. The core asks for it afterwards, also after a restart, and the money of the day follows. A task nobody can read counts with its whole money | ARCH-CORE-MONEY |
+| C35 | Three restarts in a row in one try are final for every kind of run, the step that writes the message among them | ARCH-CORE-RESTART |
+| C36 | A program that runs again gets the results that count now. An agent that is tried again has the same work as before | ARCH-CORE-JOURNAL |
+| C37 | The check for a pooler ends in a bounded time. One with too few connections is refused like one that cannot hold a lock | ARCH-CORE-DATABASE |
+| C38 | A task that was set aside ends when a newer commit came, as soon as a release can read it | CORE-TASK |
 
 ## What this changes in FEAT-1
 
@@ -182,7 +188,7 @@ A review of this feature, of the plan and of the code of steps 1 and 2 added wha
 | ARCH-CORE-WATCHED, new | Whether the service can work, numbers for monitoring, lines of one form, a page for whoever runs it |
 
 The review also left six questions, RV1 to RV6. The
-decisions are C19 to C32 in the table "Decisions" above. Decided on 2026-12-30. The wording is not
+decisions are C19 to C32 in the table "Decisions" above. C33 to C38 come from the second review of the code. Decided on 2026-12-30. The wording is not
 accepted yet. Every number is a default that a person can change. All of them stay provisional until
 the first measurement on a real model.
 
